@@ -9,7 +9,7 @@
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 shrink-0">
         <button
           @click="fetchLeads"
           :disabled="loading"
@@ -20,13 +20,65 @@
         </button>
 
         <button
+          type="button"
+          @click="openBulkModal"
+          class="btn btn-secondary btn-sm flex items-center gap-1.5 px-3 py-2 font-bold"
+        >
+          <ListPlus class="w-4 h-4" />
+          <span>Bulk</span>
+        </button>
+
+        <button
           @click="openCreateLeadModal"
-          class="btn btn-primary btn-sm flex items-center gap-1.5 px-3.5 py-2"
+          class="btn btn-primary btn-sm flex items-center gap-1.5 px-3 py-2"
         >
           <Plus class="w-4 h-4" />
-          <span>Lead Baru</span>
+          <span>Baru</span>
         </button>
       </div>
+    </div>
+
+    <!-- EVALUATION SCORECARD (TAP TO FILTER) -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <button
+        type="button"
+        @click="toggleQuickCommFilter('Contacted')"
+        class="card p-2.5 text-left transition border"
+        :class="commFilter === 'Contacted' ? 'border-[var(--accent)]' : 'theme-border'"
+      >
+        <div class="text-[10px] font-bold uppercase theme-text-muted">Contacted</div>
+        <div class="text-base font-black mt-0.5">{{ evalStats.contacted }} <span class="text-[11px] font-normal theme-text-muted">/ {{ leads.length }}</span></div>
+      </button>
+
+      <button
+        type="button"
+        @click="toggleQuickCommFilter('Replied')"
+        class="card p-2.5 text-left transition border"
+        :class="commFilter === 'Replied' ? 'border-emerald-500' : 'theme-border'"
+      >
+        <div class="text-[10px] font-bold uppercase text-emerald-500">Replied</div>
+        <div class="text-base font-black mt-0.5 text-emerald-500">{{ evalStats.replied }} <span class="text-[11px] font-bold">({{ evalStats.replyRate }}%)</span></div>
+      </button>
+
+      <button
+        type="button"
+        @click="toggleQuickCommFilter('No Response')"
+        class="card p-2.5 text-left transition border"
+        :class="commFilter === 'No Response' ? 'border-amber-500' : 'theme-border'"
+      >
+        <div class="text-[10px] font-bold uppercase text-amber-500">No Response</div>
+        <div class="text-base font-black mt-0.5 text-amber-500">{{ evalStats.noResponse }} <span class="text-[11px] font-bold">({{ evalStats.noResponseRate }}%)</span></div>
+      </button>
+
+      <button
+        type="button"
+        @click="appStatusFilter = appStatusFilter === 'REGISTERED' ? 'ALL' : 'REGISTERED'"
+        class="card p-2.5 text-left transition border"
+        :class="appStatusFilter === 'REGISTERED' ? 'border-blue-500' : 'theme-border'"
+      >
+        <div class="text-[10px] font-bold uppercase text-blue-400">Daftar / Trial</div>
+        <div class="text-base font-black mt-0.5 text-blue-400">{{ registeredLeadsCount }} <span class="text-[11px] font-bold">({{ evalStats.regRate }}%)</span></div>
+      </button>
     </div>
 
     <!-- ULTRA-FAST QUICK PASTE BAR -->
@@ -87,6 +139,32 @@
         >
           <span>{{ tab.label }}</span>
           <span class="text-[10px] opacity-80">({{ getFollowUpTabCount(tab.value) }})</span>
+        </button>
+      </div>
+
+      <!-- QUICK COMM STATUS PILLS -->
+      <div class="flex gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          @click="commFilter = 'ALL'"
+          class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors"
+          :class="commFilter === 'ALL'
+            ? 'bg-zinc-200 text-zinc-900 border-zinc-200 dark:bg-zinc-100 dark:text-zinc-900'
+            : 'theme-bg theme-border theme-text-muted hover:theme-text'"
+        >
+          Status: Semua ({{ leads.length }})
+        </button>
+        <button
+          v-for="cs in COMM_STATUS_OPTIONS"
+          :key="cs"
+          type="button"
+          @click="commFilter = commFilter === cs ? 'ALL' : cs"
+          class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors"
+          :class="commFilter === cs
+            ? 'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)]'
+            : 'theme-bg theme-border theme-text-muted hover:theme-text'"
+        >
+          {{ cs }} ({{ getCommCount(cs) }})
         </button>
       </div>
 
@@ -260,6 +338,37 @@
           placeholder="Tulis catatan singkat..."
           class="w-full text-xs theme-bg-sec border theme-border rounded-lg px-3 py-2 focus:outline-none focus:border-[var(--accent)]"
         />
+
+        <!-- 1-TAP QUICK STATUS CHIPS -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            @click="updateLeadField(lead, 'comm_status', 'Replied')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition"
+            :class="lead.comm_status === 'Replied'
+              ? 'bg-emerald-500 text-white border-emerald-500'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'"
+          >
+            ✓ Replied
+          </button>
+          <button
+            type="button"
+            @click="updateLeadField(lead, 'comm_status', 'No Response')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition"
+            :class="lead.comm_status === 'No Response'
+              ? 'bg-amber-500 text-white border-amber-500'
+              : 'border-amber-500/30 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'"
+          >
+            No Response
+          </button>
+          <button
+            type="button"
+            @click="quickSetFollowUp(lead, 3)"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border theme-border theme-bg-sec theme-text-muted hover:theme-text transition"
+          >
+            +FU 3h
+          </button>
+        </div>
 
         <!-- DUAL STATUS SELECTORS -->
         <div class="grid grid-cols-2 gap-2">
@@ -535,6 +644,90 @@
         </div>
       </div>
     </Teleport>
+
+    <!-- MODAL BULK INPUT USERNAMES -->
+    <Teleport to="body">
+      <div v-if="showBulkModal" class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
+        <div class="card w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 space-y-4 theme-bg max-h-[92dvh] overflow-y-auto">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold">Bulk Input Username Threads</h3>
+              <p class="text-[11px] theme-text-muted">Tempel banyak @username atau link Threads sekaligus untuk input / evaluasi.</p>
+            </div>
+            <button type="button" @click="showBulkModal = false" class="p-1.5 theme-text-muted hover:theme-text">
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+
+          <form @submit.prevent="submitBulkLeads" class="space-y-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-bold">Daftar Username / Link *</label>
+                <span class="text-[11px] font-bold text-emerald-500">
+                  {{ bulkParsed.total }} unik ({{ bulkParsed.newItems.length }} baru, {{ bulkParsed.existingItems.length }} sudah ada)
+                </span>
+              </div>
+              <textarea
+                v-model="bulkForm.rawText"
+                rows="5"
+                placeholder="@username1&#10;@username2&#10;https://www.threads.net/@username3&#10;atau pisahkan dengan koma / spasi..."
+                class="input w-full text-xs font-mono"
+                required
+              ></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold mb-1">Set Status Komunikasi</label>
+                <select v-model="bulkForm.comm_status" class="input w-full text-xs font-bold">
+                  <option v-for="cs in COMM_STATUS_OPTIONS" :key="cs" :value="cs">{{ cs }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1">Outreach Channel</label>
+                <select v-model="bulkForm.outreach_channel" class="input w-full text-xs">
+                  <option v-for="ch in CHANNEL_OPTIONS" :key="ch" :value="ch">{{ ch }}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold mb-1">Jadwal Follow-up</label>
+                <select v-model.number="bulkForm.followupDays" class="input w-full text-xs">
+                  <option :value="0">Tanpa Jadwal FU</option>
+                  <option :value="2">+2 Hari dari sekarang</option>
+                  <option :value="3">+3 Hari dari sekarang</option>
+                  <option :value="5">+5 Hari dari sekarang</option>
+                  <option :value="7">+7 Hari dari sekarang</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1">Niche / Tag Batch (Opsional)</label>
+                <input v-model.trim="bulkForm.niche" type="text" placeholder="Contoh: Kreator, Batch Nov 28" class="input w-full text-xs" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold mb-1">Catatan Batch (Opsional)</label>
+              <input v-model.trim="bulkForm.notes" type="text" placeholder="Contoh: DM template A - belum dibalas 3 hari" class="input w-full text-xs" />
+            </div>
+
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border theme-border theme-bg-sec cursor-pointer text-xs">
+              <input v-model="bulkForm.updateExisting" type="checkbox" class="rounded" />
+              <span>Update status & catatan jika username sudah ada di CRM ({{ bulkParsed.existingItems.length }} akun)</span>
+            </label>
+
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" @click="showBulkModal = false" class="btn btn-secondary btn-sm">Batal</button>
+              <button type="submit" :disabled="savingBulk || bulkParsed.total === 0" class="btn btn-primary btn-sm px-4 font-bold">
+                {{ savingBulk ? 'Memproses...' : `Proses ${bulkParsed.total} Username` }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -544,7 +737,7 @@ import { supabase } from '../../lib/supabase'
 import { useNotify } from '../../composables/useNotify'
 import {
   Plus, ExternalLink, Trash2, Search, RefreshCw,
-  SlidersHorizontal, History, Edit3, X, Send, Zap
+  SlidersHorizontal, History, Edit3, X, Send, Zap, ListPlus
 } from 'lucide-vue-next'
 
 interface CrmLead {
@@ -627,6 +820,167 @@ const convFilter = ref('ALL')
 const channelFilter = ref('ALL')
 const appStatusFilter = ref('ALL')
 const searchQuery = ref('')
+
+const showBulkModal = ref(false)
+const savingBulk = ref(false)
+const bulkForm = ref({
+  rawText: '',
+  comm_status: 'No Response',
+  outreach_channel: 'Cold DM',
+  interest_level: 'Medium',
+  followupDays: 0,
+  niche: '',
+  notes: '',
+  updateExisting: true,
+})
+
+const evalStats = computed(() => {
+  const total = leads.value.length
+  const contacted = leads.value.filter(l => l.comm_status !== 'Not Contacted').length
+  const replied = leads.value.filter(l => l.comm_status === 'Replied').length
+  const noResponse = leads.value.filter(l => l.comm_status === 'No Response').length
+  const replyRate = contacted > 0 ? Math.round((replied / contacted) * 100) : 0
+  const noResponseRate = contacted > 0 ? Math.round((noResponse / contacted) * 100) : 0
+  const regRate = total > 0 ? Math.round((registeredLeadsCount.value / total) * 100) : 0
+  return { contacted, replied, noResponse, replyRate, noResponseRate, regRate }
+})
+
+function getCommCount(status: string): number {
+  return leads.value.filter(l => l.comm_status === status).length
+}
+
+function toggleQuickCommFilter(status: string) {
+  commFilter.value = commFilter.value === status ? 'ALL' : status
+}
+
+const bulkParsed = computed(() => {
+  const tokens = bulkForm.value.rawText
+    .split(/[\s,;]+/)
+    .map(t => t.trim())
+    .filter(Boolean)
+  const seen = new Set<string>()
+  const newItems: { handle: string; url: string }[] = []
+  const existingItems: CrmLead[] = []
+
+  for (const tok of tokens) {
+    const { handle, url } = parseThreadsInput(tok)
+    if (!handle || !/^[a-z0-9._]+$/.test(handle) || seen.has(handle)) continue
+    seen.add(handle)
+    const found = leads.value.find(l => l.threads_handle === handle)
+    if (found) {
+      existingItems.push(found)
+    } else {
+      newItems.push({ handle, url })
+    }
+  }
+  return { newItems, existingItems, total: newItems.length + existingItems.length }
+})
+
+function openBulkModal() {
+  bulkForm.value.rawText = ''
+  showBulkModal.value = true
+}
+
+async function submitBulkLeads() {
+  if (bulkParsed.value.total === 0 || savingBulk.value) return
+  savingBulk.value = true
+  try {
+    const nowIso = new Date().toISOString()
+    const nextFuIso = bulkForm.value.followupDays > 0
+      ? new Date(Date.now() + bulkForm.value.followupDays * 86400000).toISOString()
+      : null
+    let addedCount = 0
+    let updatedCount = 0
+
+    if (bulkParsed.value.newItems.length > 0) {
+      const insertRows = bulkParsed.value.newItems.map(({ handle, url }) => {
+        const matched = getIxieraUser(handle)
+        const initialConv = matched
+          ? (['starter', 'pro', 'business', 'agency', 'paid_credit', 'paid_byok'].includes(matched.plan)
+              ? 'Paid'
+              : matched.plan === 'trial'
+              ? 'Trial Started'
+              : 'Potential')
+          : 'Potential'
+        return {
+          threads_handle: handle,
+          threads_url: url,
+          status: bulkForm.value.comm_status,
+          comm_status: bulkForm.value.comm_status,
+          conversion_status: initialConv,
+          outreach_channel: bulkForm.value.outreach_channel,
+          interest_level: bulkForm.value.interest_level,
+          niche: bulkForm.value.niche,
+          notes: bulkForm.value.notes,
+          last_contacted_at: nowIso,
+          next_followup_at: nextFuIso,
+        }
+      })
+
+      const { data: inserted, error: insErr } = await supabase
+        .from('crm_leads')
+        .insert(insertRows)
+        .select()
+      if (insErr) throw insErr
+      if (inserted && inserted.length > 0) {
+        leads.value = [...(inserted as CrmLead[]), ...leads.value]
+        addedCount = inserted.length
+      }
+    }
+
+    if (bulkForm.value.updateExisting && bulkParsed.value.existingItems.length > 0) {
+      const ids = bulkParsed.value.existingItems.map(l => l.id)
+      const updPayload: Record<string, any> = {
+        comm_status: bulkForm.value.comm_status,
+        status: bulkForm.value.comm_status,
+        last_contacted_at: nowIso,
+      }
+      if (bulkForm.value.niche) updPayload.niche = bulkForm.value.niche
+      if (bulkForm.value.notes) updPayload.notes = bulkForm.value.notes
+      if (nextFuIso) updPayload.next_followup_at = nextFuIso
+
+      const { data: updated, error: updErr } = await supabase
+        .from('crm_leads')
+        .update(updPayload)
+        .in('id', ids)
+        .select()
+      if (updErr) throw updErr
+      if (updated) {
+        const updMap = new Map((updated as CrmLead[]).map(u => [u.id, u]))
+        leads.value = leads.value.map(l => updMap.get(l.id) || l)
+        updatedCount = updated.length
+      }
+    }
+
+    showBulkModal.value = false
+    bulkForm.value.rawText = ''
+    showToast(
+      `Bulk selesai: ${addedCount} baru, ${updatedCount} diupdate (${bulkForm.value.comm_status})`,
+      'success'
+    )
+  } catch (err: any) {
+    showToast('Gagal bulk input: ' + err.message, 'error')
+  } finally {
+    savingBulk.value = false
+  }
+}
+
+async function quickSetFollowUp(lead: CrmLead, days: number) {
+  const nextFuIso = new Date(Date.now() + days * 86400000).toISOString()
+  const prev = lead.next_followup_at
+  lead.next_followup_at = nextFuIso
+  try {
+    const { error } = await supabase
+      .from('crm_leads')
+      .update({ next_followup_at: nextFuIso })
+      .eq('id', lead.id)
+    if (error) throw error
+    showToast(`FU @${lead.threads_handle} diset +${days} hari`, 'success')
+  } catch (err: any) {
+    lead.next_followup_at = prev
+    showToast('Gagal set FU: ' + err.message, 'error')
+  }
+}
 
 const showLeadModal = ref(false)
 const editingLead = ref<CrmLead | null>(null)
