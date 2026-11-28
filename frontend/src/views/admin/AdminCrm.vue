@@ -81,6 +81,83 @@
       </button>
     </div>
 
+      <!-- ACTION BAR: SYNC KONVERSI & BREAKDOWN EVALUASI -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          @click="showEvalBreakdown = !showEvalBreakdown"
+          class="btn btn-secondary btn-sm flex items-center gap-1.5 text-xs font-bold"
+          :class="{ 'border-[var(--accent)]': showEvalBreakdown }"
+        >
+          <BarChart3 class="w-3.5 h-3.5" />
+          <span>{{ showEvalBreakdown ? 'Tutup Evaluasi' : 'Evaluasi Channel & Template' }}</span>
+        </button>
+
+        <button
+          v-if="pendingSyncLeads.length > 0"
+          type="button"
+          @click="syncAllConversions"
+          :disabled="syncingConversions"
+          class="btn btn-sm bg-emerald-500 text-white hover:opacity-90 flex items-center gap-1.5 text-xs font-bold"
+        >
+          <CheckCircle2 class="w-3.5 h-3.5" />
+          <span>{{ syncingConversions ? 'Menyinkronkan...' : `Sync ${pendingSyncLeads.length} Konversi (Trial/Paid)` }}</span>
+        </button>
+      </div>
+
+      <!-- COLLAPSIBLE CHANNEL & TEMPLATE BREAKDOWN -->
+      <div v-if="showEvalBreakdown" class="card p-3.5 space-y-4 border theme-border">
+        <div class="space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">Performa per Channel</div>
+          <div v-if="channelBreakdown.length === 0" class="text-xs theme-text-muted">Belum ada data channel.</div>
+          <div v-else class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b theme-border text-[10px] uppercase theme-text-muted">
+                  <th class="py-1.5 pr-2">Channel</th>
+                  <th class="py-1.5 px-2 text-right">Contacted</th>
+                  <th class="py-1.5 px-2 text-right">Replied</th>
+                  <th class="py-1.5 pl-2 text-right">Daftar</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y theme-border">
+                <tr v-for="row in channelBreakdown" :key="row.channel">
+                  <td class="py-1.5 pr-2 font-bold">{{ row.channel }}</td>
+                  <td class="py-1.5 px-2 text-right theme-text-muted">{{ row.contacted }}/{{ row.total }}</td>
+                  <td class="py-1.5 px-2 text-right font-bold text-emerald-500">{{ row.replied }} ({{ row.replyRate }}%)</td>
+                  <td class="py-1.5 pl-2 text-right font-bold text-blue-400">{{ row.registered }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t theme-border">
+          <div class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">Performa Template 1-Tap Outreach</div>
+          <div v-if="templateBreakdown.length === 0" class="text-xs theme-text-muted">Belum ada riwayat penggunaan template.</div>
+          <div v-else class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b theme-border text-[10px] uppercase theme-text-muted">
+                  <th class="py-1.5 pr-2">Template</th>
+                  <th class="py-1.5 px-2 text-right">Terkirim</th>
+                  <th class="py-1.5 px-2 text-right">Replied</th>
+                  <th class="py-1.5 pl-2 text-right">Daftar</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y theme-border">
+                <tr v-for="row in templateBreakdown" :key="row.key">
+                  <td class="py-1.5 pr-2 font-bold">{{ row.name }}</td>
+                  <td class="py-1.5 px-2 text-right theme-text-muted">{{ row.used }}</td>
+                  <td class="py-1.5 px-2 text-right font-bold text-emerald-500">{{ row.replied }} ({{ row.replyRate }}%)</td>
+                  <td class="py-1.5 pl-2 text-right font-bold text-blue-400">{{ row.registered }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
     <!-- ULTRA-FAST QUICK PASTE BAR -->
     <form @submit.prevent="quickAddLead" class="card p-3 flex flex-col sm:flex-row gap-2">
       <input
@@ -241,6 +318,87 @@
 
     <!-- LEADS CARDS -->
     <div v-else class="space-y-3">
+      <!-- ANTREAN SATSET (NEXT LEAD FOCUS BAR) -->
+      <div v-if="nextQueueLead" class="card p-3.5 border border-[var(--accent)]/40 theme-bg-sec space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+            <Zap class="w-3.5 h-3.5" />
+            <span>Antrean Berikutnya ({{ queueLeads.length }} tersisa)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              v-if="skippedQueueIds.length > 0"
+              type="button"
+              @click="skippedQueueIds = []"
+              class="text-[11px] underline theme-text-muted hover:theme-text"
+            >
+              Reset ({{ skippedQueueIds.length }} dilewati)
+            </button>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded theme-bg border theme-border">
+              {{ nextQueueLead.comm_status }}
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-sm truncate">@{{ nextQueueLead.threads_handle }}</div>
+            <div class="text-[11px] theme-text-muted truncate">
+              {{ nextQueueLead.outreach_channel || 'Cold DM' }}{{ nextQueueLead.niche ? ` • ${nextQueueLead.niche}` : '' }}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              @click="skipQueueLead(nextQueueLead.id)"
+              class="btn btn-secondary btn-sm px-2.5 py-2 flex items-center gap-1 text-xs"
+              title="Lewati sementara"
+            >
+              <SkipForward class="w-3.5 h-3.5" />
+              <span>Lewati</span>
+            </button>
+            <button
+              type="button"
+              @click="processQueueLead(nextQueueLead)"
+              :disabled="outreachingId === nextQueueLead.id"
+              class="btn btn-primary btn-sm px-3 py-2 flex items-center gap-1.5 text-xs font-bold"
+            >
+              <Zap class="w-3.5 h-3.5" />
+              <span>{{ outreachingId === nextQueueLead.id ? '...' : 'Salin & Buka' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATCH FILTER ACTION BAR -->
+      <div class="card p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold theme-text-muted">{{ filteredLeads.length }} tampil</span>
+          <button
+            type="button"
+            @click="copyFilteredHandles"
+            class="btn btn-secondary btn-sm px-2.5 py-1.5 flex items-center gap-1 text-xs font-bold"
+          >
+            <Copy class="w-3.5 h-3.5" />
+            <span>Salin @username</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <select v-model="batchTargetStatus" class="input text-xs font-bold py-1.5 px-2">
+            <option v-for="cs in COMM_STATUS_OPTIONS" :key="cs" :value="cs">{{ cs }}</option>
+          </select>
+          <button
+            type="button"
+            @click="applyBatchStatusToFiltered"
+            :disabled="batchUpdating || filteredLeads.length === 0"
+            class="btn btn-primary btn-sm px-2.5 py-1.5 text-xs font-bold shrink-0"
+          >
+            {{ batchUpdating ? '...' : 'Set Semua' }}
+          </button>
+        </div>
+      </div>
       <div
         v-for="lead in filteredLeads"
         :key="lead.id"
@@ -732,12 +890,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { supabase } from '../../lib/supabase'
-import { useNotify } from '../../composables/useNotify'
 import {
   Plus, ExternalLink, Trash2, Search, RefreshCw,
-  SlidersHorizontal, History, Edit3, X, Send, Zap, ListPlus
+  SlidersHorizontal, History, Edit3, X, Send, Zap, ListPlus,
+  BarChart3, CheckCircle2, Copy, SkipForward
 } from 'lucide-vue-next'
 
 interface CrmLead {
@@ -805,6 +961,7 @@ const selectedTemplateId = ref('')
 const autoFollowUpDays = ref<number>(3)
 const outreachingId = ref('')
 const interactionCounts = ref<Record<string, number>>({})
+const interactionLogs = ref<{ lead_id: string; outcome_notes: string | null }[]>([])
 const ixieraAccountMap = ref<Record<string, IxieraAccountMatch>>({})
 const loading = ref(true)
 const saving = ref(false)
@@ -979,6 +1136,193 @@ async function quickSetFollowUp(lead: CrmLead, days: number) {
   } catch (err: any) {
     lead.next_followup_at = prev
     showToast('Gagal set FU: ' + err.message, 'error')
+  }
+}
+
+const showEvalBreakdown = ref(false)
+const syncingConversions = ref(false)
+const batchTargetStatus = ref('No Response')
+const batchUpdating = ref(false)
+const skippedQueueIds = ref<string[]>([])
+
+const pendingSyncLeads = computed(() => {
+  const list: { lead: CrmLead; targetStatus: string }[] = []
+  for (const lead of leads.value) {
+    const match = getIxieraUser(lead.threads_handle)
+    if (!match) continue
+    const suggested = getSuggestedConversion(lead, match)
+    if (suggested) list.push({ lead, targetStatus: suggested })
+  }
+  return list
+})
+
+async function syncAllConversions() {
+  if (pendingSyncLeads.value.length === 0 || syncingConversions.value) return
+  syncingConversions.value = true
+  try {
+    const nowIso = new Date().toISOString()
+    const paidIds = pendingSyncLeads.value.filter(x => x.targetStatus === 'Paid').map(x => x.lead.id)
+    const trialIds = pendingSyncLeads.value.filter(x => x.targetStatus === 'Trial Started').map(x => x.lead.id)
+
+    const tasks: PromiseLike<any>[] = []
+    if (paidIds.length > 0) {
+      tasks.push(
+        supabase
+          .from('crm_leads')
+          .update({ conversion_status: 'Paid', last_contacted_at: nowIso })
+          .in('id', paidIds)
+      )
+    }
+    if (trialIds.length > 0) {
+      tasks.push(
+        supabase
+          .from('crm_leads')
+          .update({ conversion_status: 'Trial Started', last_contacted_at: nowIso })
+          .in('id', trialIds)
+      )
+    }
+
+    const results = await Promise.all(tasks)
+    for (const r of results) {
+      if (r.error) throw r.error
+    }
+
+    const paidSet = new Set(paidIds)
+    const trialSet = new Set(trialIds)
+    for (const lead of leads.value) {
+      if (paidSet.has(lead.id)) {
+        lead.conversion_status = 'Paid'
+        lead.last_contacted_at = nowIso
+      } else if (trialSet.has(lead.id)) {
+        lead.conversion_status = 'Trial Started'
+        lead.last_contacted_at = nowIso
+      }
+    }
+    showToast(`Sync ${paidIds.length + trialIds.length} status konversi selesai!`, 'success')
+  } catch (err: any) {
+    showToast('Gagal sync konversi: ' + err.message, 'error')
+  } finally {
+    syncingConversions.value = false
+  }
+}
+
+const channelBreakdown = computed(() => {
+  return CHANNEL_OPTIONS.map(ch => {
+    const items = leads.value.filter(l => (l.outreach_channel || 'Cold DM') === ch)
+    const contacted = items.filter(l => l.comm_status !== 'Not Contacted').length
+    const replied = items.filter(l => l.comm_status === 'Replied').length
+    const registered = items.filter(l => !!getIxieraUser(l.threads_handle)).length
+    const replyRate = contacted > 0 ? Math.round((replied / contacted) * 100) : 0
+    return { channel: ch, total: items.length, contacted, replied, registered, replyRate }
+  }).filter(row => row.total > 0)
+})
+
+const templateBreakdown = computed(() => {
+  const leadById = new Map(leads.value.map(l => [l.id, l]))
+  const buckets = new Map<string, { key: string; name: string; leadIds: Set<string> }>()
+
+  buckets.set('__default__', {
+    key: '__default__',
+    name: 'Default: Sapaan Kenalan',
+    leadIds: new Set<string>(),
+  })
+  for (const tpl of templates.value) {
+    buckets.set(tpl.name, {
+      key: tpl.id,
+      name: `[${tpl.category}] ${tpl.name}`,
+      leadIds: new Set<string>(),
+    })
+  }
+
+  for (const log of interactionLogs.value) {
+    const note = (log.outcome_notes || '').trim()
+    if (!note.startsWith('1-Tap Outreach')) continue
+    if (note === '1-Tap Outreach') {
+      buckets.get('__default__')?.leadIds.add(log.lead_id)
+      continue
+    }
+    const m = note.match(/^1-Tap Outreach \((.+)\)$/)
+    if (m && m[1]) {
+      const tplName = m[1]
+      if (!buckets.has(tplName)) {
+        buckets.set(tplName, { key: tplName, name: tplName, leadIds: new Set<string>() })
+      }
+      buckets.get(tplName)!.leadIds.add(log.lead_id)
+    }
+  }
+
+  return Array.from(buckets.values())
+    .map(b => {
+      const matchedLeads = Array.from(b.leadIds)
+        .map(id => leadById.get(id))
+        .filter((l): l is CrmLead => !!l)
+      const used = matchedLeads.length
+      const replied = matchedLeads.filter(l => l.comm_status === 'Replied').length
+      const registered = matchedLeads.filter(l => !!getIxieraUser(l.threads_handle)).length
+      const replyRate = used > 0 ? Math.round((replied / used) * 100) : 0
+      return { key: b.key, name: b.name, used, replied, registered, replyRate }
+    })
+    .filter(r => r.used > 0 || r.key !== '__default__')
+    .sort((a, b) => b.used - a.used || b.replyRate - a.replyRate)
+})
+
+const queueLeads = computed(() => {
+  const skipped = new Set(skippedQueueIds.value)
+  return filteredLeads.value.filter(l => !skipped.has(l.id))
+})
+
+const nextQueueLead = computed(() => queueLeads.value[0] || null)
+
+function skipQueueLead(id: string) {
+  if (!skippedQueueIds.value.includes(id)) {
+    skippedQueueIds.value.push(id)
+  }
+}
+
+async function processQueueLead(lead: CrmLead) {
+  await executeOneTapOutreach(lead)
+  skipQueueLead(lead.id)
+}
+
+async function copyFilteredHandles() {
+  if (filteredLeads.value.length === 0) return
+  const text = filteredLeads.value.map(l => `@${l.threads_handle}`).join('\n')
+  await copyTextSafe(text)
+  showToast(`${filteredLeads.value.length} @username disalin!`, 'success')
+}
+
+async function applyBatchStatusToFiltered() {
+  const targets = filteredLeads.value
+  if (targets.length === 0 || batchUpdating.value) return
+  if (!confirm(`Ubah status komunikasi ${targets.length} lead hasil filter menjadi "${batchTargetStatus.value}"?`)) return
+
+  batchUpdating.value = true
+  try {
+    const nowIso = new Date().toISOString()
+    const ids = targets.map(l => l.id)
+    const { error } = await supabase
+      .from('crm_leads')
+      .update({
+        comm_status: batchTargetStatus.value,
+        status: batchTargetStatus.value,
+        last_contacted_at: nowIso,
+      })
+      .in('id', ids)
+    if (error) throw error
+
+    const idSet = new Set(ids)
+    for (const lead of leads.value) {
+      if (idSet.has(lead.id)) {
+        lead.comm_status = batchTargetStatus.value
+        lead.status = batchTargetStatus.value
+        lead.last_contacted_at = nowIso
+      }
+    }
+    showToast(`${ids.length} lead diubah -> ${batchTargetStatus.value}`, 'success')
+  } catch (err: any) {
+    showToast('Gagal batch update: ' + err.message, 'error')
+  } finally {
+    batchUpdating.value = false
   }
 }
 
@@ -1234,7 +1578,7 @@ async function fetchLeads() {
   try {
     const [leadsRes, countsRes] = await Promise.all([
       supabase.from('crm_leads').select('*').order('last_contacted_at', { ascending: false }),
-      supabase.from('crm_interactions').select('lead_id'),
+      supabase.from('crm_interactions').select('lead_id, outcome_notes'),
       fetchIxieraAccountsMap(),
     ])
 
@@ -1247,8 +1591,10 @@ async function fetchLeads() {
     }
 
     leads.value = (leadsRes.data || []) as CrmLead[]
+    const logs = (countsRes.data || []) as { lead_id: string; outcome_notes: string | null }[]
+    interactionLogs.value = logs
     const map: Record<string, number> = {}
-    for (const row of countsRes.data || []) {
+    for (const row of logs) {
       map[row.lead_id] = (map[row.lead_id] || 0) + 1
     }
     interactionCounts.value = map
@@ -1653,6 +1999,10 @@ async function executeOneTapOutreach(lead: CrmLead) {
     lead.last_contacted_at = nowIso
     lead.next_followup_at = nextFuIso
     interactionCounts.value[lead.id] = (interactionCounts.value[lead.id] || 0) + 1
+    interactionLogs.value.push({
+      lead_id: lead.id,
+      outcome_notes: tpl ? `1-Tap Outreach (${tpl.name})` : '1-Tap Outreach',
+    })
     showToast(`Pesan @${handle} tersalin${autoFollowUpDays.value > 0 ? ` & FU +${autoFollowUpDays.value}h` : ''}!`, 'success')
   } catch (err: any) {
     showToast('Pesan tersalin, gagal update log: ' + err.message, 'error')
