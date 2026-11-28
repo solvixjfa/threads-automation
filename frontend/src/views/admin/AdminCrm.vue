@@ -890,6 +890,9 @@
 </template>
 
 <script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { supabase } from '../../lib/supabase'
+import { useNotify } from '../../composables/useNotify'
 import {
   Plus, ExternalLink, Trash2, Search, RefreshCw,
   SlidersHorizontal, History, Edit3, X, Send, Zap, ListPlus,
