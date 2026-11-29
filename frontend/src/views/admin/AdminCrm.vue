@@ -418,6 +418,15 @@
                 <ExternalLink class="w-3.5 h-3.5 theme-text-muted" />
               </a>
 
+              <span
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded border"
+                :class="isInstagramLead(lead)
+                  ? 'bg-pink-500/15 text-pink-400 border-pink-500/30'
+                  : 'theme-bg-sec theme-border theme-text-muted'"
+              >
+                {{ isInstagramLead(lead) ? 'IG' : 'Threads' }}
+              </span>
+
               <span class="text-[10px] font-bold px-2 py-0.5 rounded theme-bg-sec border theme-border">
                 {{ lead.outreach_channel || 'Cold DM' }}
               </span>
@@ -939,7 +948,7 @@ interface IxieraAccountMatch {
   sibling_handles: string[]
 }
 
-const CHANNEL_OPTIONS = ['Cold DM', 'Contextual Comment', 'Contextual Reply', 'Inbound', 'Referral', 'Other']
+const CHANNEL_OPTIONS = ['Cold DM', 'Contextual Comment', 'Contextual Reply', 'Instagram DM', 'Instagram Comment', 'Inbound', 'Referral', 'Other']
 const INTEREST_OPTIONS = ['Low', 'Medium', 'High']
 const COMM_STATUS_OPTIONS = ['Not Contacted', 'Contacted', 'Replied', 'No Response', 'Not Interested', 'Follow-up Needed']
 const CONV_STATUS_OPTIONS = ['Potential', 'Interested', 'Trial Started', 'Activated', 'Paid', 'Not Proceeding']
@@ -1023,7 +1032,7 @@ const bulkParsed = computed(() => {
   const existingItems: CrmLead[] = []
 
   for (const tok of tokens) {
-    const { handle, url } = parseThreadsInput(tok)
+    const { handle, url } = parseThreadsInput(tok, bulkForm.value.outreach_channel)
     if (!handle || !/^[a-z0-9._]+$/.test(handle) || seen.has(handle)) continue
     seen.add(handle)
     const found = leads.value.find(l => l.threads_handle === handle)
@@ -1431,18 +1440,42 @@ function fromLocalDatetimeInput(localStr: string): string | null {
   return isNaN(d.getTime()) ? null : d.toISOString()
 }
 
-function parseThreadsInput(raw: string): { handle: string; url: string } {
+function isInstagramLead(lead: Pick<CrmLead, 'threads_url' | 'outreach_channel'>): boolean {
+  const url = (lead.threads_url || '').toLowerCase()
+  const ch = (lead.outreach_channel || '').toLowerCase()
+  return url.includes('instagram.com') || url.includes('ig.me') || ch.includes('instagram')
+}
+
+function parseThreadsInput(
+  raw: string,
+  channelHint = ''
+): { handle: string; url: string; platform: 'threads' | 'instagram' } {
   const cleaned = raw.trim()
-  const match = cleaned.match(/threads\.(?:net|com)\/@([a-zA-Z0-9._]+)/i)
-  if (match && match[1]) {
-    const handle = match[1].toLowerCase()
-    const url = cleaned.startsWith('http') ? cleaned : `https://${cleaned}`
-    return { handle, url }
+
+  const threadsMatch = cleaned.match(/threads\.(?:net|com)\/@([a-zA-Z0-9._]+)/i)
+  if (threadsMatch && threadsMatch[1]) {
+    const handle = threadsMatch[1].toLowerCase()
+    return { handle, url: `https://www.threads.net/@${handle}`, platform: 'threads' }
   }
+
+  const igDmMatch = cleaned.match(/ig\.me\/m\/([a-zA-Z0-9._]+)/i)
+  if (igDmMatch && igDmMatch[1]) {
+    const handle = igDmMatch[1].toLowerCase()
+    return { handle, url: `https://www.instagram.com/${handle}/`, platform: 'instagram' }
+  }
+
+  const igMatch = cleaned.match(/instagram\.com\/([a-zA-Z0-9._]+)/i)
+  if (igMatch && igMatch[1] && !['p', 'reel', 'reels', 'stories', 'explore', 'direct'].includes(igMatch[1].toLowerCase())) {
+    const handle = igMatch[1].toLowerCase()
+    return { handle, url: `https://www.instagram.com/${handle}/`, platform: 'instagram' }
+  }
+
   const handle = cleaned.replace(/^@+/, '').split('/')[0].split('?')[0].toLowerCase()
+  const isIg = channelHint.toLowerCase().includes('instagram')
   return {
     handle,
-    url: `https://www.threads.net/@${handle}`,
+    url: isIg ? `https://www.instagram.com/${handle}/` : `https://www.threads.net/@${handle}`,
+    platform: isIg ? 'instagram' : 'threads',
   }
 }
 
@@ -1610,7 +1643,11 @@ async function fetchLeads() {
 
 async function quickAddLead() {
   if (!quickUrl.value) return
-  const { handle, url } = parseThreadsInput(quickUrl.value)
+  const { handle, url, platform } = parseThreadsInput(quickUrl.value, quickChannel.value)
+  const effectiveChannel =
+    platform === 'instagram' && !quickChannel.value.toLowerCase().includes('instagram')
+      ? 'Instagram DM'
+      : quickChannel.value
   if (!handle) {
     showToast('Format link atau username tidak valid', 'error')
     return
@@ -1638,7 +1675,7 @@ async function quickAddLead() {
         threads_handle: handle,
         threads_url: url,
         status: 'Contacted',
-        outreach_channel: quickChannel.value,
+        outreach_channel: effectiveChannel,
         comm_status: 'Contacted',
         conversion_status: initialConv,
         interest_level: 'Medium',
@@ -1699,7 +1736,7 @@ function closeLeadModal() {
 
 async function saveLeadModal() {
   if (!leadForm.value.urlOrHandle) return
-  const { handle, url } = parseThreadsInput(leadForm.value.urlOrHandle)
+  const { handle, url } = parseThreadsInput(leadForm.value.urlOrHandle, leadForm.value.outreach_channel)
   if (!handle) {
     showToast('Format link atau username tidak valid', 'error')
     return
