@@ -44,11 +44,42 @@
           </div>
           <RouterLink
             to="/admin/crm"
-            exact-active-class="theme-bg-sec font-bold theme-text border theme-border"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm theme-text-muted hover:theme-text transition-colors"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors"
+            :class="route.path === '/admin/crm' ? 'theme-bg-sec font-bold theme-text border theme-border' : 'theme-text-muted hover:theme-text'"
           >
             <MessageSquare class="w-4 h-4 shrink-0" />
             <span>Pipeline Leads</span>
+          </RouterLink>
+
+          <div class="pl-7 pr-2 py-1 space-y-1">
+            <RouterLink
+              v-for="pl in CRM_PLATFORMS"
+              :key="pl.key"
+              :to="pl.key === 'all' ? { path: '/admin/crm' } : { path: '/admin/crm', query: { platform: pl.key } }"
+              class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors"
+              :class="isPlatformNavActive(pl.key)
+                ? 'bg-[var(--accent)] text-[var(--accent-text)] font-bold'
+                : 'theme-text-muted hover:theme-text hover:theme-bg-sec'"
+            >
+              <span>{{ pl.label }}</span>
+            </RouterLink>
+          </div>
+
+          <RouterLink
+            to="/admin/live-chat"
+            active-class="theme-bg-sec font-bold theme-text border theme-border"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm theme-text-muted hover:theme-text transition-colors"
+          >
+            <MessageCircle class="w-4 h-4 shrink-0" />
+            <span>Live Chat</span>
+          </RouterLink>
+          <RouterLink
+            to="/admin/email-leads"
+            active-class="theme-bg-sec font-bold theme-text border theme-border"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm theme-text-muted hover:theme-text transition-colors"
+          >
+            <Mail class="w-4 h-4 shrink-0" />
+            <span>Email Leads</span>
           </RouterLink>
           <RouterLink
             to="/admin/templates"
@@ -142,12 +173,27 @@
               <RouterLink
                 to="/admin/crm"
                 @click="drawerOpen = false"
-                exact-active-class="theme-bg-sec font-bold theme-text border theme-border"
-                class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm theme-text-muted hover:theme-text transition-colors"
+                class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm transition-colors"
+                :class="route.path === '/admin/crm' ? 'theme-bg-sec font-bold theme-text border theme-border' : 'theme-text-muted hover:theme-text'"
               >
                 <MessageSquare class="w-4 h-4 shrink-0" />
                 <span>Pipeline Leads</span>
               </RouterLink>
+
+              <div class="pl-8 pr-2 py-1 space-y-1">
+                <RouterLink
+                  v-for="pl in CRM_PLATFORMS"
+                  :key="pl.key"
+                  :to="pl.key === 'all' ? { path: '/admin/crm' } : { path: '/admin/crm', query: { platform: pl.key } }"
+                  @click="drawerOpen = false"
+                  class="block px-3 py-1.5 rounded-lg text-xs transition-colors"
+                  :class="isPlatformNavActive(pl.key)
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)] font-bold'
+                    : 'theme-text-muted hover:theme-text hover:theme-bg-sec'"
+                >
+                  {{ pl.label }}
+                </RouterLink>
+              </div>
               <RouterLink
                 to="/admin/live-chat"
                 @click="drawerOpen = false"
@@ -206,33 +252,54 @@
 
       <!-- SOLID MOBILE TOP BAR -->
       <header
-        class="md:hidden h-14 border-b theme-border theme-bg sticky top-0 z-20 shrink-0 px-4 flex items-center justify-between gap-3"
+        class="md:hidden border-b theme-border theme-bg sticky top-0 z-20 shrink-0"
         style="background-color: var(--bg-elevated);"
       >
-        <div class="flex items-center gap-3 min-w-0">
-          <button
-            @click="drawerOpen = true"
-            class="p-2 -ml-2 rounded-lg border theme-border theme-bg-sec theme-text active:scale-95 transition-transform"
-            aria-label="Buka sidebar"
-          >
-            <Menu class="w-5 h-5" />
-          </button>
-          <div class="min-w-0">
-            <div class="text-[10px] font-bold uppercase tracking-wider theme-text-muted leading-none">
-              {{ currentGroupLabel }}
-            </div>
-            <div class="text-sm font-black truncate mt-0.5">
-              {{ currentPageTitle }}
+        <div class="h-14 px-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button
+              @click="drawerOpen = true"
+              class="p-2 -ml-2 rounded-lg border theme-border theme-bg-sec theme-text active:scale-95 transition-transform"
+              aria-label="Buka sidebar"
+            >
+              <Menu class="w-5 h-5" />
+            </button>
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold uppercase tracking-wider theme-text-muted leading-none">
+                {{ currentGroupLabel }}
+              </div>
+              <div class="text-sm font-black truncate mt-0.5">
+                {{ currentPageTitle }}
+              </div>
             </div>
           </div>
+
+          <RouterLink
+            to="/dashboard"
+            class="text-xs font-bold px-2.5 py-1.5 rounded-lg border theme-border theme-bg-sec theme-text shrink-0"
+          >
+            App
+          </RouterLink>
         </div>
 
-        <RouterLink
-          to="/dashboard"
-          class="text-xs font-bold px-2.5 py-1.5 rounded-lg border theme-border theme-bg-sec theme-text shrink-0"
+        <!-- NAVBAR PLATFORM SWITCHER (KHUSUS /admin/crm) -->
+        <nav
+          v-if="route.path === '/admin/crm'"
+          class="px-3 pb-2.5 pt-0.5 flex items-center gap-1.5 overflow-x-auto"
+          aria-label="Filter Platform CRM"
         >
-          App
-        </RouterLink>
+          <RouterLink
+            v-for="pl in CRM_PLATFORMS"
+            :key="pl.key"
+            :to="pl.key === 'all' ? { path: '/admin/crm' } : { path: '/admin/crm', query: { platform: pl.key } }"
+            class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors"
+            :class="isPlatformNavActive(pl.key)
+              ? 'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)]'
+              : 'theme-bg-sec theme-border theme-text-muted hover:theme-text'"
+          >
+            {{ pl.shortLabel }}
+          </RouterLink>
+        </nav>
       </header>
 
       <div class="p-4 md:p-8 max-w-5xl w-full mx-auto pb-24 flex-1">
@@ -250,8 +317,23 @@ import {
   TrendingUp, ArrowLeft, Menu, X
 } from 'lucide-vue-next'
 
+const CRM_PLATFORMS = [
+  { key: 'all', label: 'Semua Platform', shortLabel: 'Semua' },
+  { key: 'threads', label: 'Threads', shortLabel: 'Threads' },
+  { key: 'instagram', label: 'Instagram', shortLabel: 'Instagram' },
+  { key: 'x', label: 'X / Twitter', shortLabel: 'X' },
+  { key: 'tiktok', label: 'TikTok', shortLabel: 'TikTok' },
+  { key: 'linkedin', label: 'LinkedIn', shortLabel: 'LinkedIn' },
+]
+
 const route = useRoute()
 const drawerOpen = ref(false)
+
+function isPlatformNavActive(key: string): boolean {
+  if (route.path !== '/admin/crm') return false
+  const q = String(route.query.platform || 'all').toLowerCase()
+  return q === key
+}
 
 watch(() => route.fullPath, () => {
   drawerOpen.value = false
