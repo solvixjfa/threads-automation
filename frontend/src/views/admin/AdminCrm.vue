@@ -163,12 +163,19 @@
       <input
         v-model.trim="quickUrl"
         type="text"
-        placeholder="Paste link Threads atau @username lalu simpan..."
+        :placeholder="`Paste link ${getPlatformConfig(quickPlatform).label} atau @username...`"
         class="input flex-1 text-sm"
         required
       />
       <div class="flex gap-2">
-        <select v-model="quickChannel" class="input text-xs font-bold flex-1 sm:w-40">
+        <select
+          v-model="quickPlatform"
+          @change="quickChannel = getPlatformConfig(quickPlatform).defaultChannel"
+          class="input text-xs font-bold w-28 sm:w-32"
+        >
+          <option v-for="pl in PLATFORMS" :key="pl.key" :value="pl.key">{{ pl.label }}</option>
+        </select>
+        <select v-model="quickChannel" class="input text-xs font-bold flex-1 sm:w-36">
           <option v-for="ch in CHANNEL_OPTIONS" :key="ch" :value="ch">{{ ch }}</option>
         </select>
         <button type="submit" :disabled="saving || !quickUrl" class="btn btn-primary btn-sm px-4 shrink-0">
@@ -204,6 +211,31 @@
 
     <!-- FOLLOW-UP PILLS & SEARCH -->
     <div class="space-y-2.5">
+      <!-- PLATFORM TABS -->
+      <div class="flex gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          @click="platformFilter = 'ALL'"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border transition-colors"
+          :class="platformFilter === 'ALL'
+            ? 'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)]'
+            : 'theme-bg theme-border theme-text-muted hover:theme-text'"
+        >
+          Semua Platform ({{ leads.length }})
+        </button>
+        <button
+          v-for="pl in PLATFORMS"
+          :key="pl.key"
+          type="button"
+          @click="selectPlatformTab(pl.key)"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border transition-colors"
+          :class="platformFilter === pl.key
+            ? 'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)]'
+            : 'theme-bg theme-border theme-text-muted hover:theme-text'"
+        >
+          {{ pl.label }} ({{ getPlatformCount(pl.key) }})
+        </button>
+      </div>
       <div class="flex gap-1.5 overflow-x-auto pb-1">
         <button
           v-for="tab in FOLLOWUP_TABS"
@@ -372,31 +404,59 @@
       </div>
 
       <!-- BATCH FILTER ACTION BAR -->
-      <div class="card p-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-bold theme-text-muted">{{ filteredLeads.length }} tampil</span>
-          <button
-            type="button"
-            @click="copyFilteredHandles"
-            class="btn btn-secondary btn-sm px-2.5 py-1.5 flex items-center gap-1 text-xs font-bold"
-          >
-            <Copy class="w-3.5 h-3.5" />
-            <span>Salin @username</span>
-          </button>
+      <div class="card p-2.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold theme-text-muted mr-1">{{ filteredLeads.length }} tampil</span>
+            <button
+              type="button"
+              @click="copyFilteredHandles"
+              class="btn btn-secondary btn-sm px-2.5 py-1.5 flex items-center gap-1 text-xs font-bold"
+            >
+              <Copy class="w-3.5 h-3.5" />
+              <span>Salin @</span>
+            </button>
+            <button
+              type="button"
+              @click="deleteFilteredLeads"
+              :disabled="batchDeleting || filteredLeads.length === 0"
+              class="btn btn-sm px-2.5 py-1.5 flex items-center gap-1 text-xs font-bold bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white transition"
+            >
+              <Trash2 class="w-3.5 h-3.5" />
+              <span>{{ batchDeleting ? 'Menghapus...' : `Hapus (${filteredLeads.length})` }}</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <select v-model="batchTargetStatus" class="input text-xs font-bold py-1.5 px-2">
+              <option v-for="cs in COMM_STATUS_OPTIONS" :key="cs" :value="cs">{{ cs }}</option>
+            </select>
+            <button
+              type="button"
+              @click="applyBatchStatusToFiltered"
+              :disabled="batchUpdating || filteredLeads.length === 0"
+              class="btn btn-primary btn-sm px-2.5 py-1.5 text-xs font-bold shrink-0"
+            >
+              {{ batchUpdating ? '...' : 'Set Status' }}
+            </button>
+          </div>
         </div>
 
-        <div class="flex items-center gap-1.5">
-          <select v-model="batchTargetStatus" class="input text-xs font-bold py-1.5 px-2">
-            <option v-for="cs in COMM_STATUS_OPTIONS" :key="cs" :value="cs">{{ cs }}</option>
-          </select>
-          <button
-            type="button"
-            @click="applyBatchStatusToFiltered"
-            :disabled="batchUpdating || filteredLeads.length === 0"
-            class="btn btn-primary btn-sm px-2.5 py-1.5 text-xs font-bold shrink-0"
-          >
-            {{ batchUpdating ? '...' : 'Set Semua' }}
-          </button>
+        <div class="flex items-center justify-between gap-2 pt-2 border-t theme-border">
+          <span class="text-[11px] theme-text-muted">Pindah platform hasil filter:</span>
+          <div class="flex items-center gap-1.5">
+            <select v-model="batchTargetPlatform" class="input text-xs font-bold py-1 px-2">
+              <option v-for="pl in PLATFORMS" :key="pl.key" :value="pl.key">{{ pl.label }}</option>
+            </select>
+            <button
+              type="button"
+              @click="applyBatchPlatformToFiltered"
+              :disabled="batchUpdating || filteredLeads.length === 0"
+              class="btn btn-secondary btn-sm px-2.5 py-1 text-xs font-bold shrink-0"
+            >
+              {{ batchUpdating ? '...' : 'Pindah Platform' }}
+            </button>
+          </div>
         </div>
       </div>
       <div
@@ -420,11 +480,9 @@
 
               <span
                 class="text-[10px] font-bold px-1.5 py-0.5 rounded border"
-                :class="isInstagramLead(lead)
-                  ? 'bg-pink-500/15 text-pink-400 border-pink-500/30'
-                  : 'theme-bg-sec theme-border theme-text-muted'"
+                :class="getLeadPlatformConfig(lead).badgeClass"
               >
-                {{ isInstagramLead(lead) ? 'IG' : 'Threads' }}
+                {{ getLeadPlatformConfig(lead).label }}
               </span>
 
               <span class="text-[10px] font-bold px-2 py-0.5 rounded theme-bg-sec border theme-border">
@@ -608,15 +666,27 @@
           </div>
 
           <form @submit.prevent="saveLeadModal" class="space-y-3">
-            <div>
-              <label class="block text-xs font-bold mb-1">Link Threads atau @Username *</label>
-              <input
-                v-model.trim="leadForm.urlOrHandle"
-                type="text"
-                placeholder="https://www.threads.net/@username atau @username"
-                class="input w-full text-sm"
-                required
-              />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold mb-1">Platform</label>
+                <select
+                  v-model="leadForm.platform"
+                  @change="leadForm.outreach_channel = getPlatformConfig(leadForm.platform).defaultChannel"
+                  class="input w-full text-sm font-bold"
+                >
+                  <option v-for="pl in PLATFORMS" :key="pl.key" :value="pl.key">{{ pl.label }}</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold mb-1">Link Profil atau @Username *</label>
+                <input
+                  v-model.trim="leadForm.urlOrHandle"
+                  type="text"
+                  placeholder="@username atau link profil sosmed..."
+                  class="input w-full text-sm"
+                  required
+                />
+              </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -818,8 +888,8 @@
         <div class="card w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 space-y-4 theme-bg max-h-[92dvh] overflow-y-auto">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-base font-bold">Bulk Input Username Threads</h3>
-              <p class="text-[11px] theme-text-muted">Tempel banyak @username atau link Threads sekaligus untuk input / evaluasi.</p>
+              <h3 class="text-base font-bold">Bulk Input Username</h3>
+                <p class="text-[11px] theme-text-muted">Pilih platform tujuan lalu tempel daftar @username atau link profil.</p>
             </div>
             <button type="button" @click="showBulkModal = false" class="p-1.5 theme-text-muted hover:theme-text">
               <X class="w-5 h-5" />
@@ -828,6 +898,24 @@
 
           <form @submit.prevent="submitBulkLeads" class="space-y-3">
             <div>
+                <label class="block text-xs font-bold mb-1">Platform Tujuan *</label>
+                <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                  <button
+                    v-for="pl in PLATFORMS"
+                    :key="pl.key"
+                    type="button"
+                    @click="setBulkPlatform(pl.key)"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold border text-center transition"
+                    :class="bulkForm.platform === pl.key
+                      ? 'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)]'
+                      : 'theme-bg-sec theme-border theme-text-muted hover:theme-text'"
+                  >
+                    {{ pl.label }}
+                  </button>
+                </div>
+              </div>
+
+              <div>
               <div class="flex items-center justify-between mb-1">
                 <label class="text-xs font-bold">Daftar Username / Link *</label>
                 <span class="text-[11px] font-bold text-emerald-500">
@@ -948,7 +1036,70 @@ interface IxieraAccountMatch {
   sibling_handles: string[]
 }
 
-const CHANNEL_OPTIONS = ['Cold DM', 'Contextual Comment', 'Contextual Reply', 'Instagram DM', 'Instagram Comment', 'Inbound', 'Referral', 'Other']
+type PlatformKey = 'threads' | 'instagram' | 'x' | 'tiktok' | 'linkedin'
+
+interface PlatformConfig {
+  key: PlatformKey
+  label: string
+  defaultChannel: string
+  badgeClass: string
+  buildUrl: (handle: string) => string
+}
+
+const PLATFORMS: PlatformConfig[] = [
+  {
+    key: 'threads',
+    label: 'Threads',
+    defaultChannel: 'Threads DM',
+    badgeClass: 'theme-bg-sec theme-border theme-text-muted',
+    buildUrl: (h) => `https://www.threads.net/@${h}`,
+  },
+  {
+    key: 'instagram',
+    label: 'Instagram',
+    defaultChannel: 'Instagram DM',
+    badgeClass: 'bg-pink-500/15 text-pink-400 border-pink-500/30',
+    buildUrl: (h) => `https://www.instagram.com/${h}/`,
+  },
+  {
+    key: 'x',
+    label: 'X / Twitter',
+    defaultChannel: 'X DM',
+    badgeClass: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+    buildUrl: (h) => `https://x.com/${h}`,
+  },
+  {
+    key: 'tiktok',
+    label: 'TikTok',
+    defaultChannel: 'TikTok DM',
+    badgeClass: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
+    buildUrl: (h) => `https://www.tiktok.com/@${h}`,
+  },
+  {
+    key: 'linkedin',
+    label: 'LinkedIn',
+    defaultChannel: 'LinkedIn DM',
+    badgeClass: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+    buildUrl: (h) => `https://www.linkedin.com/in/${h}/`,
+  },
+]
+
+const CHANNEL_OPTIONS = [
+  'Threads DM',
+  'Threads Comment',
+  'Threads Reply',
+  'Instagram DM',
+  'Instagram Comment',
+  'X DM',
+  'TikTok DM',
+  'LinkedIn DM',
+  'Cold DM',
+  'Contextual Comment',
+  'Contextual Reply',
+  'Inbound',
+  'Referral',
+  'Other',
+]
 const INTEREST_OPTIONS = ['Low', 'Medium', 'High']
 const COMM_STATUS_OPTIONS = ['Not Contacted', 'Contacted', 'Replied', 'No Response', 'Not Interested', 'Follow-up Needed']
 const CONV_STATUS_OPTIONS = ['Potential', 'Interested', 'Trial Started', 'Activated', 'Paid', 'Not Proceeding']
@@ -980,9 +1131,11 @@ const saving = ref(false)
 const accessDenied = ref(false)
 
 const quickUrl = ref('')
-const quickChannel = ref('Cold DM')
+const quickPlatform = ref<PlatformKey>('threads')
+const quickChannel = ref('Threads DM')
 
 const showFilters = ref(false)
+const platformFilter = ref<'ALL' | PlatformKey>('ALL')
 const followUpFilter = ref('ALL')
 const commFilter = ref('ALL')
 const convFilter = ref('ALL')
@@ -993,9 +1146,10 @@ const searchQuery = ref('')
 const showBulkModal = ref(false)
 const savingBulk = ref(false)
 const bulkForm = ref({
+  platform: 'threads' as PlatformKey,
   rawText: '',
   comm_status: 'No Response',
-  outreach_channel: 'Cold DM',
+  outreach_channel: 'Threads DM',
   interest_level: 'Medium',
   followupDays: 0,
   niche: '',
@@ -1032,8 +1186,8 @@ const bulkParsed = computed(() => {
   const existingItems: CrmLead[] = []
 
   for (const tok of tokens) {
-    const { handle, url } = parseThreadsInput(tok, bulkForm.value.outreach_channel)
-    if (!handle || !/^[a-z0-9._]+$/.test(handle) || seen.has(handle)) continue
+    const { handle, url } = parseThreadsInput(tok, bulkForm.value.platform)
+    if (!handle || !/^[a-z0-9._-]+$/.test(handle) || seen.has(handle)) continue
     seen.add(handle)
     const found = leads.value.find(l => l.threads_handle === handle)
     if (found) {
@@ -1047,6 +1201,9 @@ const bulkParsed = computed(() => {
 
 function openBulkModal() {
   bulkForm.value.rawText = ''
+  if (platformFilter.value !== 'ALL') {
+    setBulkPlatform(platformFilter.value)
+  }
   showBulkModal.value = true
 }
 
@@ -1099,9 +1256,11 @@ async function submitBulkLeads() {
 
     if (bulkForm.value.updateExisting && bulkParsed.value.existingItems.length > 0) {
       const ids = bulkParsed.value.existingItems.map(l => l.id)
+      const cfg = getPlatformConfig(bulkForm.value.platform)
       const updPayload: Record<string, any> = {
         comm_status: bulkForm.value.comm_status,
         status: bulkForm.value.comm_status,
+        outreach_channel: bulkForm.value.outreach_channel,
         last_contacted_at: nowIso,
       }
       if (bulkForm.value.niche) updPayload.niche = bulkForm.value.niche
@@ -1154,7 +1313,9 @@ async function quickSetFollowUp(lead: CrmLead, days: number) {
 const showEvalBreakdown = ref(false)
 const syncingConversions = ref(false)
 const batchTargetStatus = ref('No Response')
+const batchTargetPlatform = ref<PlatformKey>('instagram')
 const batchUpdating = ref(false)
+const batchDeleting = ref(false)
 const skippedQueueIds = ref<string[]>([])
 
 const pendingSyncLeads = computed(() => {
@@ -1338,11 +1499,75 @@ async function applyBatchStatusToFiltered() {
   }
 }
 
+async function applyBatchPlatformToFiltered() {
+  const targets = filteredLeads.value
+  if (targets.length === 0 || batchUpdating.value) return
+  const cfg = getPlatformConfig(batchTargetPlatform.value)
+  if (!confirm(`Ubah ${targets.length} lead hasil filter ke platform "${cfg.label}" (${cfg.defaultChannel})?`)) return
+
+  batchUpdating.value = true
+  try {
+    const nowIso = new Date().toISOString()
+    const rows = targets.map(l => ({
+      id: l.id,
+      threads_handle: l.threads_handle,
+      threads_url: cfg.buildUrl(l.threads_handle),
+      outreach_channel: cfg.defaultChannel,
+      last_contacted_at: nowIso,
+    }))
+
+    const { error } = await supabase
+      .from('crm_leads')
+      .upsert(rows, { onConflict: 'id' })
+    if (error) throw error
+
+    const map = new Map(rows.map(r => [r.id, r]))
+    for (const lead of leads.value) {
+      const u = map.get(lead.id)
+      if (u) {
+        lead.threads_url = u.threads_url
+        lead.outreach_channel = u.outreach_channel
+        lead.last_contacted_at = u.last_contacted_at
+      }
+    }
+    showToast(`${targets.length} lead dipindah ke ${cfg.label}!`, 'success')
+  } catch (err: any) {
+    showToast('Gagal pindah platform: ' + err.message, 'error')
+  } finally {
+    batchUpdating.value = false
+  }
+}
+
+async function deleteFilteredLeads() {
+  const targets = filteredLeads.value
+  if (targets.length === 0 || batchDeleting.value) return
+  if (!confirm(`Hapus permanen ${targets.length} lead yang sedang tampil beserta seluruh riwayatnya?`)) return
+
+  batchDeleting.value = true
+  try {
+    const ids = targets.map(l => l.id)
+    const { error } = await supabase
+      .from('crm_leads')
+      .delete()
+      .in('id', ids)
+    if (error) throw error
+
+    const idSet = new Set(ids)
+    leads.value = leads.value.filter(l => !idSet.has(l.id))
+    showToast(`${ids.length} lead berhasil dihapus`, 'success')
+  } catch (err: any) {
+    showToast('Gagal hapus massal: ' + err.message, 'error')
+  } finally {
+    batchDeleting.value = false
+  }
+}
+
 const showLeadModal = ref(false)
 const editingLead = ref<CrmLead | null>(null)
 const leadForm = ref({
+  platform: 'threads' as PlatformKey,
   urlOrHandle: '',
-  outreach_channel: 'Cold DM',
+  outreach_channel: 'Threads DM',
   niche: '',
   pain_point: '',
   interest_level: 'Medium',
@@ -1440,16 +1665,45 @@ function fromLocalDatetimeInput(localStr: string): string | null {
   return isNaN(d.getTime()) ? null : d.toISOString()
 }
 
-function isInstagramLead(lead: Pick<CrmLead, 'threads_url' | 'outreach_channel'>): boolean {
+function getPlatformConfig(key: PlatformKey): PlatformConfig {
+  return PLATFORMS.find(p => p.key === key) || PLATFORMS[0]
+}
+
+function detectLeadPlatform(lead: Pick<CrmLead, 'threads_url' | 'outreach_channel'>): PlatformKey {
   const url = (lead.threads_url || '').toLowerCase()
   const ch = (lead.outreach_channel || '').toLowerCase()
-  return url.includes('instagram.com') || url.includes('ig.me') || ch.includes('instagram')
+  if (url.includes('instagram.com') || url.includes('ig.me') || ch.includes('instagram')) return 'instagram'
+  if (url.includes('x.com') || url.includes('twitter.com') || ch.startsWith('x ') || ch === 'x dm') return 'x'
+  if (url.includes('tiktok.com') || ch.includes('tiktok')) return 'tiktok'
+  if (url.includes('linkedin.com') || ch.includes('linkedin')) return 'linkedin'
+  return 'threads'
+}
+
+function getLeadPlatformConfig(lead: Pick<CrmLead, 'threads_url' | 'outreach_channel'>): PlatformConfig {
+  return getPlatformConfig(detectLeadPlatform(lead))
+}
+
+function getPlatformCount(key: PlatformKey): number {
+  return leads.value.filter(l => detectLeadPlatform(l) === key).length
+}
+
+function selectPlatformTab(key: PlatformKey) {
+  platformFilter.value = platformFilter.value === key ? 'ALL' : key
+  if (platformFilter.value !== 'ALL') {
+    quickPlatform.value = platformFilter.value
+    quickChannel.value = getPlatformConfig(platformFilter.value).defaultChannel
+  }
+}
+
+function setBulkPlatform(key: PlatformKey) {
+  bulkForm.value.platform = key
+  bulkForm.value.outreach_channel = getPlatformConfig(key).defaultChannel
 }
 
 function parseThreadsInput(
   raw: string,
-  channelHint = ''
-): { handle: string; url: string; platform: 'threads' | 'instagram' } {
+  preferredPlatform: PlatformKey = 'threads'
+): { handle: string; url: string; platform: PlatformKey } {
   const cleaned = raw.trim()
 
   const threadsMatch = cleaned.match(/threads\.(?:net|com)\/@([a-zA-Z0-9._]+)/i)
@@ -1470,12 +1724,30 @@ function parseThreadsInput(
     return { handle, url: `https://www.instagram.com/${handle}/`, platform: 'instagram' }
   }
 
+  const xMatch = cleaned.match(/(?:x\.com|twitter\.com)\/([a-zA-Z0-9_]+)/i)
+  if (xMatch && xMatch[1] && !['home', 'explore', 'search', 'messages', 'i', 'intent'].includes(xMatch[1].toLowerCase())) {
+    const handle = xMatch[1].toLowerCase()
+    return { handle, url: `https://x.com/${handle}`, platform: 'x' }
+  }
+
+  const ttMatch = cleaned.match(/tiktok\.com\/@([a-zA-Z0-9._]+)/i)
+  if (ttMatch && ttMatch[1]) {
+    const handle = ttMatch[1].toLowerCase()
+    return { handle, url: `https://www.tiktok.com/@${handle}`, platform: 'tiktok' }
+  }
+
+  const liMatch = cleaned.match(/linkedin\.com\/in\/([a-zA-Z0-9._-]+)/i)
+  if (liMatch && liMatch[1]) {
+    const handle = liMatch[1].toLowerCase()
+    return { handle, url: `https://www.linkedin.com/in/${handle}/`, platform: 'linkedin' }
+  }
+
   const handle = cleaned.replace(/^@+/, '').split('/')[0].split('?')[0].toLowerCase()
-  const isIg = channelHint.toLowerCase().includes('instagram')
+  const cfg = getPlatformConfig(preferredPlatform)
   return {
     handle,
-    url: isIg ? `https://www.instagram.com/${handle}/` : `https://www.threads.net/@${handle}`,
-    platform: isIg ? 'instagram' : 'threads',
+    url: cfg.buildUrl(handle),
+    platform: cfg.key,
   }
 }
 
@@ -1522,6 +1794,7 @@ function getInterestBadgeClass(level: string): string {
 
 const filteredLeads = computed(() => {
   return leads.value.filter(lead => {
+    if (platformFilter.value !== 'ALL' && detectLeadPlatform(lead) !== platformFilter.value) return false
     if (followUpFilter.value !== 'ALL' && getFollowUpCategory(lead) !== followUpFilter.value) return false
     if (commFilter.value !== 'ALL' && lead.comm_status !== commFilter.value) return false
     if (convFilter.value !== 'ALL' && lead.conversion_status !== convFilter.value) return false
@@ -1643,10 +1916,10 @@ async function fetchLeads() {
 
 async function quickAddLead() {
   if (!quickUrl.value) return
-  const { handle, url, platform } = parseThreadsInput(quickUrl.value, quickChannel.value)
+  const { handle, url, platform } = parseThreadsInput(quickUrl.value, quickPlatform.value)
   const effectiveChannel =
-    platform === 'instagram' && !quickChannel.value.toLowerCase().includes('instagram')
-      ? 'Instagram DM'
+    platform !== quickPlatform.value
+      ? getPlatformConfig(platform).defaultChannel
       : quickChannel.value
   if (!handle) {
     showToast('Format link atau username tidak valid', 'error')
@@ -1697,9 +1970,11 @@ async function quickAddLead() {
 
 function openCreateLeadModal() {
   editingLead.value = null
+  const defaultPl: PlatformKey = platformFilter.value !== 'ALL' ? platformFilter.value : 'threads'
   leadForm.value = {
+    platform: defaultPl,
     urlOrHandle: '',
-    outreach_channel: 'Cold DM',
+    outreach_channel: getPlatformConfig(defaultPl).defaultChannel,
     niche: '',
     pain_point: '',
     interest_level: 'Medium',
@@ -1715,6 +1990,7 @@ function openCreateLeadModal() {
 function openEditLeadModal(lead: CrmLead) {
   editingLead.value = lead
   leadForm.value = {
+    platform: detectLeadPlatform(lead),
     urlOrHandle: lead.threads_url || `@${lead.threads_handle}`,
     outreach_channel: lead.outreach_channel || 'Cold DM',
     niche: lead.niche || '',
@@ -1736,7 +2012,7 @@ function closeLeadModal() {
 
 async function saveLeadModal() {
   if (!leadForm.value.urlOrHandle) return
-  const { handle, url } = parseThreadsInput(leadForm.value.urlOrHandle, leadForm.value.outreach_channel)
+  const { handle, url } = parseThreadsInput(leadForm.value.urlOrHandle, leadForm.value.platform)
   if (!handle) {
     showToast('Format link atau username tidak valid', 'error')
     return
@@ -1997,7 +2273,8 @@ async function executeOneTapOutreach(lead: CrmLead) {
   if (outreachingId.value) return
   outreachingId.value = lead.id
   const tpl = templates.value.find(t => t.id === selectedTemplateId.value)
-  const rawTemplate = tpl?.content || 'Halo @username, salam kenal! Lihat konten kamu di Threads relevan banget sama kreator/bisnis yang lagi bangun audiens konsisten.'
+  const plCfg = getLeadPlatformConfig(lead)
+  const rawTemplate = tpl?.content || `Halo @username, salam kenal! Lihat konten kamu di ${plCfg.label} relevan banget sama kreator/bisnis yang lagi bangun audiens konsisten.`
   const handle = lead.threads_handle.replace(/^@/, '')
   const personalizedMsg = rawTemplate
     .replace(/\{\{\s*username\s*\}\}/gi, `@${handle}`)
@@ -2006,7 +2283,7 @@ async function executeOneTapOutreach(lead: CrmLead) {
     .replace(/@username\b/gi, `@${handle}`)
 
   await copyTextSafe(personalizedMsg)
-  window.open(lead.threads_url || `https://www.threads.net/@${handle}`, '_blank', 'noopener,noreferrer')
+  window.open(lead.threads_url || plCfg.buildUrl(handle), '_blank', 'noopener,noreferrer')
 
   try {
     const now = new Date()
