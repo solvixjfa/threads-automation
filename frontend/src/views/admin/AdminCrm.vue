@@ -435,7 +435,7 @@
             {{ selectedLeadIds.length > 0 ? `${selectedLeadIds.length} lead dicentang` : 'Pindah platform hasil filter:' }}
           </span>
           <div class="flex items-center gap-1.5">
-            <select v-model="batchTargetPlatform" class="input text-xs font-bold py-1 px-2">
+            <select v-model="batchTargetPlatform" class="input text-xs font-bold py-1.5 px-2.5 min-w-[130px]">
               <option v-for="pl in PLATFORMS" :key="pl.key" :value="pl.key">{{ pl.label }}</option>
             </select>
             <button
@@ -452,7 +452,7 @@
 
       <!-- CARDS -->
       <CrmLeadCard
-        v-for="lead in filteredLeads"
+        v-for="lead in visibleLeads"
         :key="lead.id"
         :lead="lead"
         :selected="selectedLeadIds.includes(lead.id)"
@@ -468,6 +468,28 @@
         @open-history="openHistoryModal"
         @open-edit="openEditLeadModal"
       />
+
+      <div v-if="filteredLeads.length > 0" class="flex flex-wrap items-center justify-between gap-2 pt-2 pb-6 text-xs theme-text-muted">
+        <span>Menampilkan <b>{{ visibleLeads.length }}</b> dari <b>{{ filteredLeads.length }}</b> lead (query & tampil max 5)</span>
+        <div class="flex items-center gap-2">
+          <button
+            v-if="displayLimit > MAX_VISIBLE_CARDS"
+            type="button"
+            @click="resetVisibleLimit"
+            class="btn btn-secondary btn-sm px-2.5 py-1 text-xs"
+          >
+            Ringkas (5)
+          </button>
+          <button
+            v-if="remainingHiddenCount > 0"
+            type="button"
+            @click="loadMoreCards"
+            class="btn btn-secondary btn-sm px-3 py-1 text-xs font-bold"
+          >
+            Muat +5 lagi ({{ remainingHiddenCount }} sisa)
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- MODALS -->
@@ -580,7 +602,125 @@ const batchTargetStatus = ref('No Response')
 const batchTargetPlatform = ref<PlatformKey>('instagram')
 const batchUpdating = ref(false)
 const batchDeleting = ref(false)
+const MAX_VISIBLE_CARDS = 5
+const displayLimit = ref<number>(MAX_VISIBLE_CARDS)
+const visibleCards = ref<CrmLead[]>([])
+const interactionLogsLoaded = ref(false)
 const skippedQueueIds = ref<string[]>([])
+const sessionProcessedIds = ref<string[]>([])
+
+async function fetchVisibleCards() {
+  try {
+    let q = supabase
+      .from('crm_leads')
+      .select('*')
+      .order('last_contacted_at', { ascending: false })
+
+    if (platformFilter.value === 'threads') {
+      q = q.ilike('threads_url', '%threads.%')
+    } else if (platformFilter.value === 'instagram') {
+      q = q.ilike('threads_url', '%instagram.com%')
+    } else if (platformFilter.value === 'x') {
+      q = q.or('threads_url.ilike.%x.com%,threads_url.ilike.%twitter.com%')
+    } else if (platformFilter.value === 'tiktok') {
+      q = q.ilike('threads_url', '%tiktok.com%')
+    } else if (platformFilter.value === 'linkedin') {
+      q = q.ilike('threads_url', '%linkedin.com%')
+    }
+
+    if (commFilter.value !== 'ALL') {
+      q = q.eq('comm_status', commFilter.value)
+    } else {
+      // Prioritaskan Not Contacted lebih dulu agar langsung muncul di 5 teratas
+      q = supabase
+        .from('crm_leads')
+        .select('*')
+        .order('comm_status', { ascending: false })
+        .order('last_contacted_at', { ascending: false })
+
+      if (platformFilter.value === 'threads') {
+        q = q.ilike('threads_url', '%threads.%')
+      } else if (platformFilter.value === 'instagram') {
+        q = q.ilike('threads_url', '%instagram.com%')
+      } else if (platformFilter.value === 'x') {
+        q = q.or('threads_url.ilike.%x.com%,threads_url.ilike.%twitter.com%')
+      } else if (platformFilter.value === 'tiktok') {
+        q = q.ilike('threads_url', '%tiktok.com%')
+      } else if (platformFilter.value === 'linkedin') {
+        q = q.ilike('threads_url', '%linkedin.com%')
+      }
+    }
+
+    if (convFilter.value !== 'ALL') q = q.eq('conversion_status', convFilter.value)
+    if (channelFilter.value !== 'ALL') q = q.eq('outreach_channel', channelFilter.value)
+
+    if (searchQuery.value.trim()) {
+      const term = searchQuery.value.trim().replace(/^@/, '')
+      q = q.or(`threads_handle.ilike.%${term}%,niche.ilike.%${term}%,notes.ilike.%${term}%`)
+    }
+
+    const fetchCap = Math.min(displayLimit.value + sessionProcessedIds.value.length + 10, 50)
+    const { data, error } = await q.limit(fetchCap)
+    if (error) throw error
+
+    const shiftedSet = new Set(sessionProcessedIds.value)
+    const autoShiftActive = commFilter.value === 'ALL' && !searchQuery.value.trim()
+    let rows = ((data || []) as CrmLead[]).filter(row => {
+      if (autoShiftActive && shiftedSet.has(row.id)) return false
+      if (platformFilter.value !== 'ALL' && detectLeadPlatform(row) !== platformFilter.value) return false
+      if (followUpFilter.value !== 'ALL' && getFollowUpCategory(row) !== followUpFilter.value) return false
+      const matchedApp = getIxieraUser(row.threads_handle)
+      if (appStatusFilter.value === 'REGISTERED' && !matchedApp) return false
+      if (appStatusFilter.value === 'MULTI_ACCOUNT' && (!matchedApp || matchedApp.account_count <= 1)) return false
+      if (appStatusFilter.value === 'UNREGISTERED' && !!matchedApp) return false
+      return true
+    })
+
+    if (autoShiftActive) {
+      rows = rows.sort((a, b) => (a.comm_status === 'Not Contacted' ? 0 : 1) - (b.comm_status === 'Not Contacted' ? 0 : 1))
+    }
+
+    const sliced = rows.slice(0, displayLimit.value)
+    visibleCards.value = sliced
+
+    // Ambil jumlah riwayat interaksi HANYA untuk <= 5 kartu yang tampil
+    if (sliced.length > 0) {
+      const ids = sliced.map(r => r.id)
+      const { data: intData } = await supabase
+        .from('crm_interactions')
+        .select('lead_id')
+        .in('lead_id', ids)
+      if (intData) {
+        const nextCounts = { ...interactionCounts.value }
+        for (const id of ids) nextCounts[id] = 0
+        for (const item of intData as { lead_id: string }[]) {
+          nextCounts[item.lead_id] = (nextCounts[item.lead_id] || 0) + 1
+        }
+        interactionCounts.value = nextCounts
+      }
+    }
+  } catch (err) {
+    console.warn('[CRM] fetchVisibleCards fallback:', err)
+  }
+}
+
+function resetVisibleLimit() {
+  displayLimit.value = MAX_VISIBLE_CARDS
+  fetchVisibleCards()
+}
+
+function loadMoreCards() {
+  displayLimit.value += MAX_VISIBLE_CARDS
+  fetchVisibleCards()
+}
+
+function markLeadShifted(id: string) {
+  if (!sessionProcessedIds.value.includes(id)) {
+    sessionProcessedIds.value = [...sessionProcessedIds.value, id]
+  }
+  visibleCards.value = visibleCards.value.filter(c => c.id !== id)
+  fetchVisibleCards()
+}
 
 const platformFilter = computed<'ALL' | PlatformKey>(() => {
   const q = String(route.query.platform || '').toLowerCase()
@@ -596,6 +736,9 @@ watch(
   (pl) => {
     selectedLeadIds.value = []
     skippedQueueIds.value = []
+    sessionProcessedIds.value = []
+    displayLimit.value = MAX_VISIBLE_CARDS
+    if (leads.value.length > 0) fetchVisibleCards()
     if (pl !== 'ALL') {
       quickPlatform.value = pl
       quickChannel.value = getPlatformConfig(pl).defaultChannel
@@ -654,8 +797,28 @@ const activeFilterCount = computed(() => {
   return c
 })
 
+watch([followUpFilter, commFilter, convFilter, channelFilter, appStatusFilter, searchQuery], () => {
+  displayLimit.value = MAX_VISIBLE_CARDS
+  sessionProcessedIds.value = []
+  fetchVisibleCards()
+})
+
+watch(showEvalBreakdown, async (opened) => {
+  if (opened && !interactionLogsLoaded.value) {
+    const { data } = await supabase.from('crm_interactions').select('lead_id, outcome_notes')
+    if (data) {
+      interactionLogs.value = data as { lead_id: string; outcome_notes: string | null }[]
+      interactionLogsLoaded.value = true
+    }
+  }
+})
+
 const filteredLeads = computed(() => {
-  return scopedLeads.value.filter(lead => {
+  const shifted = new Set(sessionProcessedIds.value)
+  const autoShiftActive = commFilter.value === 'ALL' && !searchQuery.value.trim()
+
+  const list = scopedLeads.value.filter(lead => {
+    if (autoShiftActive && shifted.has(lead.id)) return false
     if (followUpFilter.value !== 'ALL' && getFollowUpCategory(lead) !== followUpFilter.value) return false
     if (commFilter.value !== 'ALL' && lead.comm_status !== commFilter.value) return false
     if (convFilter.value !== 'ALL' && lead.conversion_status !== convFilter.value) return false
@@ -677,7 +840,20 @@ const filteredLeads = computed(() => {
     }
     return true
   })
+
+  if (autoShiftActive) {
+    return [...list].sort((a, b) => (a.comm_status === 'Not Contacted' ? 0 : 1) - (b.comm_status === 'Not Contacted' ? 0 : 1))
+  }
+  return list
 })
+
+const visibleLeads = computed(() => {
+  if (visibleCards.value.length > 0) {
+    return visibleCards.value.slice(0, displayLimit.value)
+  }
+  return filteredLeads.value.slice(0, displayLimit.value)
+})
+const remainingHiddenCount = computed(() => Math.max(0, filteredLeads.value.length - visibleLeads.value.length))
 
 const activeTargetLeads = computed(() => {
   if (selectedLeadIds.value.length > 0) {
@@ -772,6 +948,7 @@ const nextQueueLead = computed(() => queueLeads.value[0] || null)
 
 function skipQueueLead(id: string) {
   if (!skippedQueueIds.value.includes(id)) skippedQueueIds.value.push(id)
+  markLeadShifted(id)
 }
 
 async function processQueueLead(lead: CrmLead) {
@@ -937,24 +1114,22 @@ async function fetchLeads() {
   loading.value = true
   accessDenied.value = false
   try {
-    const [leadsRes, countsRes] = await Promise.all([
-      supabase.from('crm_leads').select('*').order('last_contacted_at', { ascending: false }),
-      supabase.from('crm_interactions').select('lead_id, outcome_notes'),
+    const [metaRes] = await Promise.all([
+      supabase
+        .from('crm_leads')
+        .select('id, threads_handle, threads_url, status, outreach_channel, comm_status, conversion_status, interest_level, next_followup_at, last_contacted_at')
+        .order('last_contacted_at', { ascending: false }),
       fetchIxieraAccountsMap(),
+      fetchVisibleCards(),
     ])
-    if (leadsRes.error) {
-      if (leadsRes.error.code === '42501' || leadsRes.error.message.toLowerCase().includes('permission')) {
+    if (metaRes.error) {
+      if (metaRes.error.code === '42501' || metaRes.error.message.toLowerCase().includes('permission')) {
         accessDenied.value = true
         return
       }
-      throw leadsRes.error
+      throw metaRes.error
     }
-    leads.value = (leadsRes.data || []) as CrmLead[]
-    const logs = (countsRes.data || []) as { lead_id: string; outcome_notes: string | null }[]
-    interactionLogs.value = logs
-    const map: Record<string, number> = {}
-    for (const row of logs) map[row.lead_id] = (map[row.lead_id] || 0) + 1
-    interactionCounts.value = map
+    leads.value = (metaRes.data || []) as CrmLead[]
   } catch (err: any) {
     showToast('Gagal memuat CRM: ' + err.message, 'error')
   } finally {
@@ -1189,6 +1364,7 @@ async function updateLeadField(lead: CrmLead, field: 'comm_status' | 'conversion
     if (field === 'comm_status') updatePayload.status = value
     const { error } = await supabase.from('crm_leads').update(updatePayload).eq('id', lead.id)
     if (error) throw error
+    if (field === 'comm_status' && value !== 'Not Contacted') markLeadShifted(lead.id)
     showToast(`@${lead.threads_handle} -> ${value}`, 'success')
   } catch (err: any) {
     lead[field] = prev
@@ -1419,6 +1595,7 @@ async function executeOneTapOutreach(lead: CrmLead) {
       lead_id: lead.id,
       outcome_notes: tpl ? `1-Tap Outreach (${tpl.name})` : '1-Tap Outreach',
     })
+    markLeadShifted(lead.id)
     showToast(`Pesan @${handle} tersalin${autoFollowUpDays.value > 0 ? ` & FU +${autoFollowUpDays.value}h` : ''}!`, 'success')
   } catch (err: any) {
     showToast('Pesan tersalin, gagal update log: ' + err.message, 'error')
