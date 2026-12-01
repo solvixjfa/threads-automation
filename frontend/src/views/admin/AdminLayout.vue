@@ -42,16 +42,23 @@
           <div class="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest theme-text-muted">
             Sales & Outreach CRM
           </div>
-          <RouterLink
-            to="/admin/crm"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors"
+          <button
+            type="button"
+            @click="handlePipelineNavClick(false)"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm transition-colors"
             :class="route.path === '/admin/crm' ? 'theme-bg-sec font-bold theme-text border theme-border' : 'theme-text-muted hover:theme-text'"
           >
-            <MessageSquare class="w-4 h-4 shrink-0" />
-            <span>Pipeline Leads</span>
-          </RouterLink>
+            <span class="flex items-center gap-3 min-w-0">
+              <MessageSquare class="w-4 h-4 shrink-0" />
+              <span class="truncate">Pipeline Leads</span>
+            </span>
+            <ChevronDown
+              class="w-4 h-4 shrink-0 transition-transform duration-200"
+              :class="crmDropdownOpen ? 'rotate-0' : '-rotate-90'"
+            />
+          </button>
 
-          <div class="pl-7 pr-2 py-1 space-y-1">
+          <div v-show="crmDropdownOpen" class="ml-5 pl-3 pr-1 py-1 space-y-1 border-l theme-border">
             <RouterLink
               v-for="pl in CRM_PLATFORMS"
               :key="pl.key"
@@ -101,7 +108,16 @@
       </nav>
 
       <div class="p-4 border-t theme-border">
+        <a
+          v-if="isAdminSubdomain"
+          href="https://app.ixiera.online/dashboard"
+          class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold theme-text-muted hover:theme-text transition-colors"
+        >
+          <ArrowLeft class="w-4 h-4 shrink-0" />
+          <span>Kembali ke App Utama</span>
+        </a>
         <RouterLink
+          v-else
           to="/dashboard"
           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold theme-text-muted hover:theme-text transition-colors"
         >
@@ -170,17 +186,23 @@
               <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest theme-text-muted">
                 Sales & Outreach CRM
               </div>
-              <RouterLink
-                to="/admin/crm"
-                @click="drawerOpen = false"
-                class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm transition-colors"
+              <button
+                type="button"
+                @click="handlePipelineNavClick(true)"
+                class="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl text-sm transition-colors"
                 :class="route.path === '/admin/crm' ? 'theme-bg-sec font-bold theme-text border theme-border' : 'theme-text-muted hover:theme-text'"
               >
-                <MessageSquare class="w-4 h-4 shrink-0" />
-                <span>Pipeline Leads</span>
-              </RouterLink>
+                <span class="flex items-center gap-3 min-w-0">
+                  <MessageSquare class="w-4 h-4 shrink-0" />
+                  <span class="truncate">Pipeline Leads</span>
+                </span>
+                <ChevronDown
+                  class="w-4 h-4 shrink-0 transition-transform duration-200"
+                  :class="crmDropdownOpen ? 'rotate-0' : '-rotate-90'"
+                />
+              </button>
 
-              <div class="pl-8 pr-2 py-1 space-y-1">
+              <div v-show="crmDropdownOpen" class="ml-5 pl-3 pr-1 py-1 space-y-1 border-l theme-border">
                 <RouterLink
                   v-for="pl in CRM_PLATFORMS"
                   :key="pl.key"
@@ -234,7 +256,16 @@
           </nav>
 
           <div class="p-4 border-t theme-border shrink-0">
+            <a
+              v-if="isAdminSubdomain"
+              href="https://app.ixiera.online/dashboard"
+              class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-bold theme-text theme-bg-sec border theme-border"
+            >
+              <ArrowLeft class="w-4 h-4 shrink-0" />
+              <span>Kembali ke App Utama</span>
+            </a>
             <RouterLink
+              v-else
               to="/dashboard"
               @click="drawerOpen = false"
               class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-bold theme-text theme-bg-sec border theme-border"
@@ -311,7 +342,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { RouterView, RouterLink, useRoute } from 'vue-router'
+import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   BarChart3, Users, MessageSquare, MessageCircle, Mail, FileText,
   TrendingUp, ArrowLeft, Menu, X
@@ -355,4 +386,15 @@ const currentPageTitle = computed(() => {
   if (route.path === '/admin/analytics') return 'Sales Analytics'
   return 'Overview'
 })
+const routerNav = useRouter()
+const isAdminSubdomain = typeof window !== 'undefined' && window.location.hostname === 'admin.ixiera.online'
+const crmDropdownOpen = ref(route.path === '/admin/crm')
+function handlePipelineNavClick(isMobile: boolean) {
+  if (route.path !== '/admin/crm') {
+    crmDropdownOpen.value = true
+    routerNav.push('/admin/crm')
+  } else {
+    crmDropdownOpen.value = !crmDropdownOpen.value
+  }
+}
 </script>

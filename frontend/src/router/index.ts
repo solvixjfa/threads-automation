@@ -42,7 +42,7 @@ import SentimentView from '../views/analytics/SentimentView.vue'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/dashboard' },
+    { path: '/', redirect: () => (window.location.hostname === 'admin.ixiera.online' ? '/admin/crm' : '/dashboard') },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/update-password', name: 'update-password', component: UpdatePasswordView },
     { path: '/privacy', name: 'privacy', component: PrivacyView },
@@ -109,6 +109,14 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, _from, next) => {
+  const host = window.location.hostname
+  const isAdminHost = host === 'admin.ixiera.online'
+
+  if (host === 'app.ixiera.online' && to.path.startsWith('/admin')) {
+    window.location.href = `https://admin.ixiera.online${to.fullPath}`
+    return
+  }
+
   const isOAuthCallback = window.location.hash.includes('access_token') || window.location.search.includes('code=')
 
   if (isOAuthCallback) {
@@ -119,7 +127,9 @@ router.beforeEach(async (to, _from, next) => {
 
   if (to.meta.requiresAuth && !session) {
     next('/login')
-  } else if ((to.path === '/login' || to.path === '/') && session) {
+  } else if (isAdminHost && session && !to.path.startsWith('/admin') && !['/privacy', '/terms', '/data-deletion', '/update-password'].includes(to.path)) {
+    next('/admin/crm')
+  } else if (!isAdminHost && (to.path === '/login' || to.path === '/') && session) {
     next('/dashboard')
   } else {
     next()
