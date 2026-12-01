@@ -4,7 +4,7 @@
     <div class="flex items-center justify-between gap-3">
       <div>
         <h1 class="text-xl md:text-2xl font-bold tracking-tight">Sales Analytics</h1>
-        <p class="text-xs theme-text-muted mt-0.5">Performa outreach, response rate, konversi, dan perbandingan channel.</p>
+        <p class="text-xs theme-text-muted mt-0.5">Performa outreach, response rate, konversi per platform & channel.</p>
       </div>
       <button
         @click="fetchAnalytics"
@@ -48,11 +48,46 @@
         </div>
       </div>
 
-      <!-- CHANNEL EFFECTIVENESS -->
+      <!-- PLATFORM BREAKDOWN -->
       <div class="card overflow-hidden">
         <div class="p-4 border-b theme-border">
-          <h2 class="text-sm font-bold">Efektivitas Outreach Channel</h2>
-          <p class="text-xs theme-text-muted mt-0.5">Bandingkan hasil Cold DM vs Contextual Comment/Reply.</p>
+          <h2 class="text-sm font-bold">Performa per Platform</h2>
+          <p class="text-xs theme-text-muted mt-0.5">Distribusi seluruh {{ leads.length }} leads lintas platform.</p>
+        </div>
+        <div class="divide-y theme-border">
+          <div v-for="pl in platformBreakdown" :key="pl.key" class="p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-bold text-sm">{{ pl.label }}</div>
+              <div class="text-[11px] theme-text-muted">Contacted: {{ pl.contacted }} / {{ pl.total }} leads</div>
+            </div>
+            <div class="flex items-center gap-4 text-xs">
+              <div class="text-right">
+                <div class="text-[10px] theme-text-muted">Replied</div>
+                <div class="font-bold">{{ pl.replied }} ({{ pl.replyRate }}%)</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] theme-text-muted">Trial/Act</div>
+                <div class="font-bold">{{ pl.trialOrActivated }}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] theme-text-muted">Paid</div>
+                <div class="font-bold text-emerald-500">{{ pl.paid }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHANNEL EFFECTIVENESS -->
+      <div class="card overflow-hidden">
+        <div class="p-4 border-b theme-border flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Efektivitas Outreach Channel</h2>
+            <p class="text-xs theme-text-muted mt-0.5">Tersinkron untuk seluruh {{ leads.length }} leads aktif.</p>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-lg theme-bg-sec border theme-border">
+            {{ totalChannelLeads }} leads terdata
+          </span>
         </div>
 
         <!-- Mobile Cards -->
@@ -64,8 +99,8 @@
             </div>
             <div class="grid grid-cols-3 gap-2 text-xs theme-bg-sec p-2.5 rounded-lg">
               <div>
-                <div class="text-[10px] theme-text-muted">Leads</div>
-                <div class="font-bold">{{ row.total }}</div>
+                <div class="text-[10px] theme-text-muted">Leads / Sent</div>
+                <div class="font-bold">{{ row.total }} / {{ row.contacted }}</div>
               </div>
               <div>
                 <div class="text-[10px] theme-text-muted">Replied</div>
@@ -85,7 +120,7 @@
             <thead class="theme-bg-sec border-b theme-border text-xs uppercase theme-text-muted">
               <tr>
                 <th class="p-4 font-bold">Outreach Channel</th>
-                <th class="p-4 font-bold text-right">Total Leads</th>
+                <th class="p-4 font-bold text-right">Total / Contacted</th>
                 <th class="p-4 font-bold text-right">Replied</th>
                 <th class="p-4 font-bold text-right">Interested</th>
                 <th class="p-4 font-bold text-right">Trial / Activated</th>
@@ -95,7 +130,7 @@
             <tbody class="divide-y theme-border">
               <tr v-for="row in channelBreakdown" :key="row.channel" class="hover:theme-bg-sec transition-colors">
                 <td class="p-4 font-bold">{{ row.channel }}</td>
-                <td class="p-4 text-right">{{ row.total }}</td>
+                <td class="p-4 text-right">{{ row.total }} / {{ row.contacted }}</td>
                 <td class="p-4 text-right">{{ row.replied }} ({{ row.replyRate }}%)</td>
                 <td class="p-4 text-right">{{ row.interested }}</td>
                 <td class="p-4 text-right">{{ row.trialOrActivated }}</td>
@@ -147,20 +182,24 @@ import { ref, computed, onMounted } from 'vue'
 import { supabase } from '../../lib/supabase'
 import { useNotify } from '../../composables/useNotify'
 import { RefreshCw } from 'lucide-vue-next'
+import {
+  CHANNEL_OPTIONS,
+  COMM_STATUS_OPTIONS,
+  CONV_STATUS_OPTIONS,
+  PLATFORMS,
+  detectLeadPlatform,
+} from './crm/crmPlatforms'
 
-interface CrmLead {
+interface AnalyticsLead {
   id: string
+  threads_url: string
   outreach_channel: string
   comm_status: string
   conversion_status: string
 }
 
-const CHANNEL_OPTIONS = ['Cold DM', 'Contextual Comment', 'Contextual Reply', 'Inbound', 'Referral', 'Other']
-const COMM_STATUS_OPTIONS = ['Not Contacted', 'Contacted', 'Replied', 'Follow-up Needed', 'No Response', 'Not Interested']
-const CONV_STATUS_OPTIONS = ['Potential', 'Interested', 'Trial Started', 'Activated', 'Paid', 'Not Proceeding']
-
 const { showToast } = useNotify()
-const leads = ref<CrmLead[]>([])
+const leads = ref<AnalyticsLead[]>([])
 const loading = ref(true)
 
 const stats = computed(() => {
@@ -184,26 +223,64 @@ const stats = computed(() => {
   }
 })
 
-const channelBreakdown = computed(() => {
-  return CHANNEL_OPTIONS.map(ch => {
-    const group = leads.value.filter(l => (l.outreach_channel || 'Cold DM') === ch)
+const platformBreakdown = computed(() => {
+  return PLATFORMS.map(pl => {
+    const group = leads.value.filter(l => detectLeadPlatform(l) === pl.key)
     const total = group.length
+    const contacted = group.filter(l => l.comm_status !== 'Not Contacted').length
     const replied = group.filter(l => l.comm_status === 'Replied').length
-    const interested = group.filter(l => l.conversion_status === 'Interested').length
     const trialOrActivated = group.filter(l => ['Trial Started', 'Activated'].includes(l.conversion_status)).length
     const paid = group.filter(l => l.conversion_status === 'Paid').length
     return {
-      channel: ch,
+      key: pl.key,
+      label: pl.label,
       total,
+      contacted,
       replied,
-      replyRate: total > 0 ? Math.round((replied / total) * 100) : 0,
-      interested,
+      replyRate: contacted > 0 ? Math.round((replied / contacted) * 100) : 0,
       trialOrActivated,
       paid,
-      paidRate: total > 0 ? Math.round((paid / total) * 100) : 0,
     }
-  })
+  }).filter(row => row.total > 0)
 })
+
+const channelBreakdown = computed(() => {
+  const discovered = Array.from(
+    new Set(leads.value.map(l => (l.outreach_channel || 'Cold DM').trim() || 'Cold DM'))
+  )
+  const allChannels = [
+    ...CHANNEL_OPTIONS,
+    ...discovered.filter(ch => !CHANNEL_OPTIONS.includes(ch)),
+  ]
+
+  return allChannels
+    .map(ch => {
+      const group = leads.value.filter(l => ((l.outreach_channel || 'Cold DM').trim() || 'Cold DM') === ch)
+      const total = group.length
+      const contacted = group.filter(l => l.comm_status !== 'Not Contacted').length
+      const replied = group.filter(l => l.comm_status === 'Replied').length
+      const interested = group.filter(l => l.conversion_status === 'Interested').length
+      const trialOrActivated = group.filter(l => ['Trial Started', 'Activated'].includes(l.conversion_status)).length
+      const paid = group.filter(l => l.conversion_status === 'Paid').length
+      return {
+        channel: ch,
+        total,
+        contacted,
+        replied,
+        replyRate: contacted > 0 ? Math.round((replied / contacted) * 100) : 0,
+        interested,
+        trialOrActivated,
+        paid,
+        paidRate: total > 0 ? Math.round((paid / total) * 100) : 0,
+      }
+    })
+    .filter(row => row.total > 0)
+    .sort((a, b) => b.total - a.total)
+})
+
+const totalChannelLeads = computed(() =>
+  channelBreakdown.value.reduce((acc, row) => acc + row.total, 0)
+)
 
 const commBreakdown = computed(() => {
   const total = leads.value.length
@@ -226,10 +303,10 @@ async function fetchAnalytics() {
   try {
     const { data, error } = await supabase
       .from('crm_leads')
-      .select('id, outreach_channel, comm_status, conversion_status')
+      .select('id, threads_url, outreach_channel, comm_status, conversion_status')
 
     if (error) throw error
-    leads.value = (data || []) as CrmLead[]
+    leads.value = (data || []) as AnalyticsLead[]
   } catch (err: any) {
     showToast('Gagal memuat analitik: ' + err.message, 'error')
   } finally {

@@ -492,6 +492,62 @@
       </div>
     </div>
 
+    <!-- STICKY THUMB BAR (Jangkauan jempol HP untuk lead teratas) -->
+    <div
+      v-if="visibleLeads.length > 0"
+      class="sticky-thumb-bar sticky bottom-2 z-30 card p-2.5 shadow-2xl border theme-border backdrop-blur-md flex flex-wrap items-center justify-between gap-2"
+    >
+      <div class="min-w-0 flex items-center gap-2">
+        <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-text)]">
+          #1
+        </span>
+        <span class="text-xs font-bold truncate">@{{ visibleLeads[0].threads_handle }}</span>
+        <button
+          type="button"
+          @click="autoRotateTemplates = !autoRotateTemplates"
+          class="text-[10px] px-1.5 py-0.5 rounded border theme-border theme-text-muted"
+          title="Auto-rotasi template anti-spam"
+        >
+          Rotasi: {{ autoRotateTemplates ? 'ON' : 'OFF' }}
+        </button>
+      </div>
+      <div class="flex items-center gap-1.5 ml-auto">
+        <button
+          type="button"
+          @click="processQueueLead(visibleLeads[0])"
+          :disabled="outreachingId === visibleLeads[0].id"
+          class="btn btn-primary btn-sm px-2.5 py-1.5 text-xs font-bold flex items-center gap-1"
+        >
+          <Zap class="w-3.5 h-3.5" />
+          <span>Salin & Buka</span>
+        </button>
+        <button
+          type="button"
+          @click="updateLeadField(visibleLeads[0], 'comm_status', 'Contacted')"
+          class="btn btn-secondary btn-sm px-2 py-1.5 text-xs font-bold"
+          title="Tandai sudah terkirim"
+        >
+          Sent
+        </button>
+        <button
+          type="button"
+          @click="quickPasteReply(visibleLeads[0])"
+          class="btn btn-secondary btn-sm px-2 py-1.5 text-xs font-bold text-emerald-500"
+          title="Tempel balasan dari clipboard & tandai Replied"
+        >
+          Tempel Reply
+        </button>
+        <button
+          type="button"
+          @click="skipQueueLead(visibleLeads[0].id)"
+          class="btn btn-secondary btn-sm px-2 py-1.5 text-xs"
+          title="Lewati lead ini"
+        >
+          <SkipForward class="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+
     <!-- MODALS -->
     <CrmLeadModal
       :open="showLeadModal"
@@ -563,6 +619,7 @@ const { showToast } = useNotify()
 const leads = ref<CrmLead[]>([])
 const templates = ref<CrmTemplateItem[]>([])
 const selectedTemplateId = ref('')
+const autoRotateTemplates = ref(true)
 const autoFollowUpDays = ref<number>(3)
 const outreachingId = ref('')
 const interactionCounts = ref<Record<string, number>>({})
@@ -1544,6 +1601,46 @@ async function syncAllConversions() {
   }
 }
 
+async function quickPasteReply(lead: CrmLead) {
+  let replyText = ''
+  try {
+    replyText = (await navigator.clipboard.readText()).trim()
+  } catch {
+    // Fallback jika browser memblokir baca clipboard otomatis
+  }
+  if (!replyText) {
+    const manual = prompt(`Tempel balasan dari @${lead.threads_handle}:`)
+    if (!manual || !manual.trim()) return
+    replyText = manual.trim()
+  }
+  const nowIso = new Date().toISOString()
+  try {
+    await Promise.all([
+      supabase.from('crm_interactions').insert({
+        lead_id: lead.id,
+        interaction_date: nowIso,
+        interaction_type: 'DM',
+        message_sent: '',
+        prospect_response: replyText,
+        outcome_notes: 'Quick-Paste Reply',
+      }),
+      supabase.from('crm_leads').update({
+        comm_status: 'Replied',
+        status: 'Replied',
+        last_contacted_at: nowIso,
+      }).eq('id', lead.id),
+    ])
+    lead.comm_status = 'Replied'
+    lead.status = 'Replied'
+    lead.last_contacted_at = nowIso
+    interactionCounts.value[lead.id] = (interactionCounts.value[lead.id] || 0) + 1
+    markLeadShifted(lead.id)
+    showToast(`Balasan @${lead.threads_handle} tersimpan -> Replied!`, 'success')
+  } catch (err: any) {
+    showToast('Gagal simpan balasan: ' + err.message, 'error')
+  }
+}
+
 async function executeOneTapOutreach(lead: CrmLead) {
   if (outreachingId.value) return
   outreachingId.value = lead.id
@@ -1595,6 +1692,11 @@ async function executeOneTapOutreach(lead: CrmLead) {
       lead_id: lead.id,
       outcome_notes: tpl ? `1-Tap Outreach (${tpl.name})` : '1-Tap Outreach',
     })
+    if (autoRotateTemplates.value && templates.value.length > 1) {
+      const curIdx = templates.value.findIndex(t => t.id === selectedTemplateId.value)
+      const nextIdx = curIdx >= 0 ? (curIdx + 1) % templates.value.length : 0
+      selectedTemplateId.value = templates.value[nextIdx].id
+    }
     markLeadShifted(lead.id)
     showToast(`Pesan @${handle} tersalin${autoFollowUpDays.value > 0 ? ` & FU +${autoFollowUpDays.value}h` : ''}!`, 'success')
   } catch (err: any) {
