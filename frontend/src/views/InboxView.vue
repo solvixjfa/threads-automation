@@ -376,7 +376,7 @@ async function fetchModels() {
   if (!currentAccountId.value) return
   isLoadingModels.value = true
   try {
-    const res = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/rag/models/${aiProvider.value}?account_id=${currentAccountId.value}`)
+    const res = await fetch(`https://api.ixiera.online/api/v1/rag/models/${aiProvider.value}?account_id=${currentAccountId.value}`)
     const data = await res.json()
     if (data.models && data.models.length > 0) {
       availableModels.value = data.models.map((m: any) => ({ label: m.name, value: m.id }))
@@ -434,7 +434,7 @@ async function syncRepliesManual() {
   if (syncCooldown.value > 0) return // Prevent click if on cooldown
   isSyncing.value = true
   try {
-    const res = await fetch('https://threads-automation-r9so.onrender.com/api/v1/leads/sync-replies', { method: 'GET' })
+    const res = await fetch('https://api.ixiera.online/api/v1/leads/sync-replies', { method: 'GET' })
     if (!res.ok) throw new Error('Sync failed')
     showToast('Sync complete!', 'success')
     await fetchReplies()
@@ -455,7 +455,7 @@ async function syncRepliesManual() {
 async function generateAIDraft(item: any) {
   generatingId.value = item.id
   try {
-    const res = await fetch('https://threads-automation-r9so.onrender.com/api/v1/rag/generate-reply', {
+    const res = await fetch('https://api.ixiera.online/api/v1/rag/generate-reply', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ account_id: item.account_id, user_comment: item.text, author_username: item.author_username, provider: aiProvider.value, model_name: aiModel.value, reply_id: item.id })
     })
@@ -485,7 +485,7 @@ async function skipReply(item: any) {
 async function approveAndPublish(item: any) {
   approvingId.value = item.id
   try {
-    const res = await fetch('https://threads-automation-r9so.onrender.com/api/v1/leads/publish-reply', {
+    const res = await fetch('https://api.ixiera.online/api/v1/leads/publish-reply', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ account_id: item.account_id, threads_reply_id: item.threads_reply_id, text: item.draftText, log_id: item.log_id })
     })
@@ -555,7 +555,7 @@ async function fetchMentions(notifyOnError = false) {
   loadingMentions.value = true
   try {
     const accId = await resolveInboxAccountId()
-    const res = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/threads-extra/mentions?account_id=${accId}&limit=25`)
+    const res = await fetch(`https://api.ixiera.online/api/v1/threads-extra/mentions?account_id=${accId}&limit=25`)
     const data = await res.json()
     if (!res.ok) throw new Error(data.detail || 'Gagal memuat mentions')
     mentionsList.value = (data.mentions || []).map((item: any) => ({
@@ -581,7 +581,7 @@ async function generateMentionDraft(m: any) {
   generatingMentionId.value = m.id
   try {
     const accId = await resolveInboxAccountId()
-    const res = await fetch('https://threads-automation-r9so.onrender.com/api/v1/threads-extra/mentions/generate-reply', {
+    const res = await fetch('https://api.ixiera.online/api/v1/threads-extra/mentions/generate-reply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -607,7 +607,7 @@ async function sendMentionReply(m: any) {
   sendingMentionId.value = m.id
   try {
     const accId = await resolveInboxAccountId()
-    const res = await fetch('https://threads-automation-r9so.onrender.com/api/v1/threads-extra/mentions/reply', {
+    const res = await fetch('https://api.ixiera.online/api/v1/threads-extra/mentions/reply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

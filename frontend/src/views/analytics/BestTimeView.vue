@@ -241,7 +241,7 @@ async function loadData() {
   try {
     const acc = await accountStore.ensureActiveAccount()
     if (!acc) throw new Error("Account not found")
-    const res = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/analytics/best-time/${acc.id}`)
+    const res = await fetch(`https://api.ixiera.online/api/v1/analytics/best-time/${acc.id}`)
     const data = await res.json()
     if (!res.ok) throw new Error(data.detail)
     matrix.value = data.matrix || Array(7).fill(0).map(() => Array(24).fill(0))

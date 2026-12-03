@@ -177,7 +177,7 @@ const creditNote = ref('')
 const ledgerData = ref<any[]>([])
 const isProcessing = ref(false)
 
-const API_BASE = 'https://threads-automation-r9so.onrender.com/api/v1/admin'
+const API_BASE = 'https://api.ixiera.online/api/v1/admin'
 
 function getQuotaLimit(plan: string, role = 'user'): number {
   if (role === 'admin') return 50

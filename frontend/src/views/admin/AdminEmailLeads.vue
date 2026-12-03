@@ -153,7 +153,7 @@ interface EmailLead {
   updated_at: string
 }
 
-const API_BASE = 'https://threads-automation-r9so.onrender.com/api/v1/chat/admin'
+const API_BASE = 'https://api.ixiera.online/api/v1/chat/admin'
 
 const leads = ref<EmailLead[]>([])
 const loading = ref(true)

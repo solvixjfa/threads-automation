@@ -133,7 +133,7 @@ async function loadData() {
   try {
     const acc = await accountStore.ensureActiveAccount()
     if (!acc) throw new Error("Account not found")
-    const res = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/analytics/length-performance/${acc.id}`)
+    const res = await fetch(`https://api.ixiera.online/api/v1/analytics/length-performance/${acc.id}`)
     const resData = await res.json()
     if (!res.ok) throw new Error(resData.detail || 'Failed to load')
     data.value = resData.data || []

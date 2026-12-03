@@ -106,7 +106,7 @@ export const useAccountStore = defineStore('accounts', () => {
 
     try {
       await Promise.all([
-        fetch('https://threads-automation-r9so.onrender.com/api/v1/threads-extra/sync-account', {
+        fetch('https://api.ixiera.online/api/v1/threads-extra/sync-account', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ account_id: targetId }),

@@ -153,7 +153,7 @@ async function saveKnowledge() {
 
   isSavingRag.value = true
   try {
-    const response = await fetch('https://threads-automation-r9so.onrender.com/api/v1/rag/embed', {
+    const response = await fetch('https://api.ixiera.online/api/v1/rag/embed', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ account_id: accountId.value, title: ragForm.value.title, content: ragForm.value.content, category: ragForm.value.category })
     })
@@ -251,7 +251,7 @@ async function handleFiles(files: File[]) {
         entry.status = 'error'; entry.message = 'Empty file'
         continue
       }
-      const res = await fetch('https://threads-automation-r9so.onrender.com/api/v1/rag/embed-batch', {
+      const res = await fetch('https://api.ixiera.online/api/v1/rag/embed-batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

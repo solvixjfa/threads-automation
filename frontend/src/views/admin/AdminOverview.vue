@@ -110,7 +110,7 @@ const filteredUsers = computed(() => {
   return perUserStats.value.filter(u => (u.username || '').toLowerCase().includes(q))
 })
 
-const API_BASE = 'https://threads-automation-r9so.onrender.com/api/v1/admin'
+const API_BASE = 'https://api.ixiera.online/api/v1/admin'
 
 async function getAuthHeader() {
   const { data: { session } } = await supabase.auth.getSession()

@@ -319,7 +319,7 @@ import { useAccountStore } from '../../stores/accounts'
 
 const accountStore = useAccountStore()
 
-const API_BASE = 'https://threads-automation-r9so.onrender.com/api/v1/trending'
+const API_BASE = 'https://api.ixiera.online/api/v1/trending'
 const router = useRouter()
 const { showToast } = useNotify()
 

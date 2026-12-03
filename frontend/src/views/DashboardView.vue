@@ -489,7 +489,7 @@ async function loadAllDashboardData() {
 
       // Sentiment Mix
       try {
-        const sRes = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/analytics/sentiment-performance/${account.id}`)
+        const sRes = await fetch(`https://api.ixiera.online/api/v1/analytics/sentiment-performance/${account.id}`)
         const sData = await sRes.json()
         if (sData.success && sData.data) {
           const valid = sData.data.filter((d: any) => d.count > 0)
@@ -505,7 +505,7 @@ async function loadAllDashboardData() {
 
       // Topic Mix
       try {
-        const tRes = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/analytics/topic-clusters/${account.id}`)
+        const tRes = await fetch(`https://api.ixiera.online/api/v1/analytics/topic-clusters/${account.id}`)
         const tData = await tRes.json()
         if (tData.success && tData.data) {
           const sorted = [...tData.data].sort((a: any, b: any) => b.count - a.count)
@@ -528,7 +528,7 @@ async function loadAllDashboardData() {
 
       // Followers stats
       try {
-        const fRes = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/analytics/followers/${account.id}`)
+        const fRes = await fetch(`https://api.ixiera.online/api/v1/analytics/followers/${account.id}`)
         const fData = await fRes.json()
         if (fData.success) followers.value = fData
       } catch (e) { console.warn('[dashboard] followers', e) }
@@ -544,7 +544,7 @@ async function loadAllDashboardData() {
 
       // Next best time today
       try {
-        const btRes = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/analytics/best-time/${account.id}`)
+        const btRes = await fetch(`https://api.ixiera.online/api/v1/analytics/best-time/${account.id}`)
         const btData = await btRes.json()
         if (btData.success && Array.isArray(btData.best_block_per_day)) {
           const todayIdx = new Date().getDay()
@@ -556,7 +556,7 @@ async function loadAllDashboardData() {
       } catch (e) { console.warn('[dashboard] best time', e) }
     }
     if (account) {
-      const ovRes = await fetch(`https://threads-automation-r9so.onrender.com/api/v1/analytics/overview/${account.id}`)
+      const ovRes = await fetch(`https://api.ixiera.online/api/v1/analytics/overview/${account.id}`)
       const analyticsData = await ovRes.json()
       if (analyticsData?.success) {
         if (analyticsData.overview) overview.value = analyticsData.overview
@@ -590,7 +590,7 @@ async function loadAllDashboardData() {
 async function handleRetryPost(postId: string) {
   retryingPostId.value = postId
   try {
-    const res = await fetch('https://threads-automation-r9so.onrender.com/api/v1/queue/retry', {
+    const res = await fetch('https://api.ixiera.online/api/v1/queue/retry', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ post_id: postId })
     })
     if (!res.ok) throw new Error(t('dashboard.toast_retry_failed'))

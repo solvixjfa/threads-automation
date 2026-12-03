@@ -611,7 +611,7 @@ import CrmBulkModal from './crm/CrmBulkModal.vue'
 import CrmLeadModal from './crm/CrmLeadModal.vue'
 import CrmHistoryModal from './crm/CrmHistoryModal.vue'
 
-const ADMIN_API_BASE = 'https://threads-automation-r9so.onrender.com/api/v1/admin'
+const ADMIN_API_BASE = 'https://api.ixiera.online/api/v1/admin'
 
 const route = useRoute()
 const { showToast } = useNotify()
