@@ -109,15 +109,18 @@ def generate_embedding(text: str, api_key: str) -> list[float]:
     client = genai.Client(api_key=api_key)
     models_to_try = ["gemini-embedding-2", "gemini-embedding-001"]
     embed_config = types.EmbedContentConfig(output_dimensionality=768)
+    last_err = ""
     for model_name in models_to_try:
         try:
             res = client.models.embed_content(model=model_name, contents=text, config=embed_config)
             return extract_vector(res)
         except Exception as e:
             err_str = str(e)
+            last_err = err_str
+            logging.error(f"[Embedding] {model_name} failed: {err_str}")
             if "API_KEY_INVALID" in err_str or "API key not valid" in err_str:
                 raise Exception("Your Custom Gemini API Key is invalid (needed for RAG embeddings).")
-    raise RuntimeError("Failed to generate embedding.")
+    raise RuntimeError(f"Failed to generate embedding: {last_err}")
 
 async def store_knowledge(account_id: str, title: str, content: str, category: str = "general"):
     db = get_supabase()
@@ -142,12 +145,17 @@ async def backfill_unembedded_knowledge(account_id: str):
 
 async def search_knowledge(account_id: str, query: str, limit: int = 3, api_key: str = None):
     if not api_key: api_key = GEMINI_KEY
-    query_vector = generate_embedding(query, api_key)
     db = get_supabase()
-    res = db.rpc("match_brand_knowledge", {
-        "query_embedding": query_vector, "match_threshold": 0.3, "match_count": limit, "p_account_id": account_id
-    }).execute()
-    return res.data or []
+    try:
+        query_vector = generate_embedding(query, api_key)
+        res = db.rpc("match_brand_knowledge", {
+            "query_embedding": query_vector, "match_threshold": 0.3, "match_count": limit, "p_account_id": account_id
+        }).execute()
+        return res.data or []
+    except Exception as e:
+        logging.warning(f"[RAG] Vector search fallback (embedding unavailable): {str(e)}")
+        res = db.schema("threads").from_("brand_knowledge").select("category, title, content").eq("account_id", account_id).order("created_at", desc=True).limit(limit).execute()
+        return res.data or []
 
 
 
