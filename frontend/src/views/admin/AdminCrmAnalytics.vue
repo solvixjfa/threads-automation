@@ -5,12 +5,12 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-xl md:text-2xl font-bold tracking-tight">Sales &amp; Product BI</h1>
-          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border theme-border theme-bg-sec">
-            Live Sync
+          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            Chart.js Live
           </span>
         </div>
         <p class="text-xs theme-text-muted mt-0.5">
-          Auto-join CRM Leads, Riwayat Interaksi &amp; Billing User Ixiera • Siap export HD untuk sosmed.
+          Atribusi CRM Leads, Riwayat Interaksi &amp; Billing User Ixiera • Interaktif &amp; siap export HD.
         </p>
       </div>
 
@@ -38,23 +38,23 @@
     </div>
 
     <!-- BI FILTER BAR -->
-    <div class="card p-3 space-y-2.5">
+    <div class="card p-3.5 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 text-xs font-bold">
-          <Filter class="w-3.5 h-3.5 theme-text-muted" />
+          <Filter class="w-3.5 h-3.5 text-indigo-400" />
           <span>Filter Cohort &amp; Laporan Harian</span>
         </div>
         <button
           v-if="hasActiveFilter"
           type="button"
           @click="resetFilters"
-          class="text-[11px] font-bold underline theme-text-muted hover:theme-text"
+          class="text-[11px] font-bold text-indigo-400 hover:underline"
         >
           Reset Filter
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <div>
           <label class="block text-[10px] font-bold uppercase theme-text-muted mb-1">Periode Waktu</label>
           <select v-model="periodFilter" class="input w-full text-xs font-bold">
@@ -87,359 +87,390 @@
     </div>
 
     <div v-if="loading" class="p-10 text-center text-sm theme-text-muted animate-pulse">
-      Menghitung atribusi CRM, interaksi &amp; produk user...
+      Memuat grafik BI, interaksi CRM &amp; atribusi produk...
     </div>
 
     <template v-else>
-      <!-- MONOCHROME BI REPORT SURFACE -->
-      <div class="bg-white text-neutral-950 border border-neutral-300 rounded-xl p-4 md:p-6 space-y-5 shadow-sm">
-        <!-- EDITORIAL TOP HEADER -->
-        <div class="border-t-[3px] border-neutral-950 pt-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
-              BUSINESS INTELLIGENCE REPORT &nbsp;|&nbsp; OUTBOUND &amp; PRODUCT ATTRIBUTION
-            </span>
-            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-neutral-100 border border-neutral-300 rounded text-neutral-700">
-              {{ periodLabel }} &bull; {{ platformLabel }}
+      <!-- SUMMARY CONTEXT STRIP -->
+      <div class="card p-3.5 border-l-4 border-l-indigo-500 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
+            {{ periodLabel }} &bull; {{ platformLabel }}
+          </div>
+          <div class="text-sm font-bold mt-0.5">
+            Cohort: {{ metrics.totalLeads }} Leads &bull; {{ metrics.contacted }} Contacted &bull; {{ metrics.registeredTotal }} Registered ({{ metrics.paidCount }} Paid)
+            <span v-if="inboundEmailCount > 0" class="text-xs font-normal theme-text-muted">
+              &bull; Web Inbound: {{ inboundEmailCount }} Email Leads
             </span>
           </div>
-          <h2 class="text-lg md:text-2xl font-black tracking-tight text-neutral-950 mt-1">
-            Outbound Funnel &amp; Product Conversion Audit
-          </h2>
-          <p class="text-xs text-neutral-600 mt-0.5">
-            Cohort: {{ metrics.totalLeads }} Leads &bull; Contacted: {{ metrics.contacted }} DMs &bull; Terdaftar Ixiera: {{ metrics.registeredTotal }} Akun ({{ metrics.paidCount }} Paid)
-            <span v-if="inboundEmailCount > 0"> &bull; Web Inbound: {{ inboundEmailCount }} Email Leads</span>
+        </div>
+        <div class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+          Attributed MRR: Rp {{ metrics.attributedMrr.toLocaleString('id-ID') }}
+        </div>
+      </div>
+
+      <!-- ROW 1: 4 COLOR-CODED KPI SCORECARDS -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="card p-3.5 border-t-2 border-t-indigo-500">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider theme-text-muted">Total Pipeline</span>
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+          </div>
+          <div class="text-2xl font-black text-indigo-400 mt-1">{{ metrics.totalLeads }}</div>
+          <div class="text-[11px] theme-text-muted mt-0.5">
+            {{ metrics.uncontacted }} Uncontacted ({{ metrics.uncontactedPct }}%)
+          </div>
+        </div>
+
+        <div class="card p-3.5 border-t-2 border-t-sky-500">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider theme-text-muted">Outreach Coverage</span>
+            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+          </div>
+          <div class="text-2xl font-black text-sky-400 mt-1">{{ metrics.coveragePct }}%</div>
+          <div class="text-[11px] theme-text-muted mt-0.5">
+            {{ metrics.contacted }} / {{ metrics.totalLeads }} Leads Contacted
+          </div>
+        </div>
+
+        <div class="card p-3.5 border-t-2 border-t-teal-500">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider theme-text-muted">True Reply Rate</span>
+            <span class="w-2 h-2 rounded-full bg-teal-500"></span>
+          </div>
+          <div class="text-2xl font-black text-teal-400 mt-1">{{ metrics.replyRatePct }}%</div>
+          <div class="text-[11px] theme-text-muted mt-0.5">
+            {{ metrics.replied }} Replied &bull; {{ metrics.interestedOrWarm }} Warm
+          </div>
+        </div>
+
+        <div class="card p-3.5 border-t-2 border-t-emerald-500">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider theme-text-muted">Paid Conversion</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          </div>
+          <div class="text-2xl font-black text-emerald-400 mt-1">{{ metrics.paidRatePct }}%</div>
+          <div class="text-[11px] font-semibold text-emerald-300 mt-0.5">
+            {{ metrics.paidCount }} Paid &bull; Rp {{ metrics.attributedMrr.toLocaleString('id-ID') }}
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2: DAILY OUTREACH & REPLY TREND (CHART.JS LINE) -->
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <TrendingUp class="w-4 h-4 text-indigo-400" />
+              <span>Daily Outreach &amp; Reply Momentum (14 Hari Terakhir)</span>
+            </h2>
+            <p class="text-[11px] theme-text-muted">
+              Tren harian aktivitas outreach terkirim vs prospek yang merespons / konversi
+            </p>
+          </div>
+        </div>
+        <div class="h-56 w-full">
+          <Line :data="dailyTrendChartData" :options="dailyTrendChartOptions" />
+        </div>
+      </div>
+
+      <!-- ROW 3: 2-COLUMN CHART.JS VISUALS -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- LEFT: CHANNEL VOLUME VS REPLY RATE (GROUPED BAR) -->
+        <div class="card p-4">
+          <div class="mb-3">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <BarChart3 class="w-4 h-4 text-sky-400" />
+              <span>Channel Volume vs. Reply Rate (%)</span>
+            </h2>
+            <p class="text-[11px] theme-text-muted">
+              Perbandingan jumlah outreach terkirim (biru) dan rasio balasan (hijau)
+            </p>
+          </div>
+          <div v-if="channelRows.length === 0" class="h-64 flex items-center justify-center text-xs theme-text-muted">
+            Belum ada data channel pada filter ini.
+          </div>
+          <div v-else class="h-64 w-full">
+            <Bar :data="channelChartData" :options="channelChartOptions" />
+          </div>
+        </div>
+
+        <!-- RIGHT: PIPELINE CONVERSION FUNNEL (HORIZONTAL BAR) -->
+        <div class="card p-4">
+          <div class="mb-3">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <BarChart3 class="w-4 h-4 text-emerald-400" />
+              <span>Pipeline Conversion Funnel (N = {{ metrics.totalLeads }})</span>
+            </h2>
+            <p class="text-[11px] theme-text-muted">
+              Tahapan konversi dari lead masuk hingga menjadi pelanggan berbayar
+            </p>
+          </div>
+          <div class="h-64 w-full">
+            <Bar :data="funnelChartData" :options="funnelChartOptions" />
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 4: DOUGHNUT CHARTS (FOLLOW-UP CADENCE + PRODUCT TIER MIX) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- LEFT: FOLLOW-UP CADENCE DOUGHNUT -->
+        <div class="card p-4">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <PieChart class="w-4 h-4 text-rose-400" />
+              <span>Follow-Up Cadence Audit (n = {{ cadence.n }})</span>
+            </h2>
+            <p class="text-[11px] theme-text-muted">
+              Bottleneck: <span class="text-rose-400 font-bold">{{ cadence.stalledPct }}% ({{ cadence.stalledCount }} leads)</span> baru 1x kontak tanpa jadwal FU
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 items-center gap-3">
+            <div class="h-52 w-full">
+              <Doughnut :data="cadenceChartData" :options="doughnutOptions" />
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex items-center justify-between p-2 rounded-lg bg-rose-500/10 border border-rose-500/20">
+                <span class="flex items-center gap-2 font-semibold text-rose-300">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  Single-Touch Stalled
+                </span>
+                <span class="font-bold text-rose-300">{{ cadence.stalledCount }} ({{ cadence.stalledPct }}%)</span>
+              </div>
+              <div class="flex items-center justify-between p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
+                <span class="flex items-center gap-2 font-semibold text-amber-300">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                  Scheduled / Multi-FU
+                </span>
+                <span class="font-bold text-amber-300">{{ cadence.scheduledOrMultiCount }} ({{ cadence.scheduledOrMultiPct }}%)</span>
+              </div>
+              <div class="flex items-center justify-between p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                <span class="flex items-center gap-2 font-semibold text-emerald-300">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                  Replied / Active
+                </span>
+                <span class="font-bold text-emerald-300">{{ cadence.repliedCount }} ({{ cadence.repliedPct }}%)</span>
+              </div>
+              <div class="flex items-center justify-between p-2 rounded-lg theme-bg-sec border theme-border">
+                <span class="flex items-center gap-2 font-semibold theme-text-muted">
+                  <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                  Closed / No Response
+                </span>
+                <span class="font-bold">{{ cadence.closedCount }} ({{ cadence.closedPct }}%)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: PRODUCT & PLAN MIX DOUGHNUT -->
+        <div class="card p-4">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <PieChart class="w-4 h-4 text-violet-400" />
+              <span>Product &amp; Plan Tier Mix</span>
+            </h2>
+            <p class="text-[11px] theme-text-muted">
+              Distribusi paket Ixiera dari prospek yang sudah registrasi / upgrade
+            </p>
+          </div>
+          <div v-if="productRows.length === 0" class="h-52 flex items-center justify-center text-xs theme-text-muted">
+            Belum ada prospek yang terdaftar di periode/filter ini.
+          </div>
+          <div v-else class="grid grid-cols-1 sm:grid-cols-2 items-center gap-3">
+            <div class="h-52 w-full">
+              <Doughnut :data="productChartData" :options="doughnutOptions" />
+            </div>
+            <div class="space-y-1.5 text-xs max-h-52 overflow-y-auto pr-1">
+              <div
+                v-for="prod in productRows"
+                :key="prod.key"
+                class="flex items-center justify-between p-2 rounded-lg theme-bg-sec border theme-border"
+              >
+                <span class="flex items-center gap-2 font-bold truncate pr-2">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ backgroundColor: prod.color }"></span>
+                  <span class="truncate">{{ prod.label }}</span>
+                </span>
+                <span class="font-bold shrink-0">
+                  {{ prod.leadsCount }} <span class="theme-text-muted font-normal">({{ prod.sharePct }}%)</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 5: PRODUCT & PLAN ATTRIBUTION TABLE -->
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold">Product &amp; Plan Attribution Matrix</h2>
+            <p class="text-[11px] theme-text-muted">
+              Labeling produk Ixiera hasil konversi prospek (auto-matched dengan database user)
+            </p>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            Total MRR: Rp {{ metrics.attributedMrr.toLocaleString('id-ID') }}
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="theme-bg-sec border-b theme-border text-[10px] font-bold uppercase tracking-wider theme-text-muted">
+                <th class="py-2 px-2.5 text-left">Product / Plan Tier</th>
+                <th class="py-2 px-2.5 text-left">Stage</th>
+                <th class="py-2 px-2.5 text-right">Leads</th>
+                <th class="py-2 px-2.5 text-right">Share</th>
+                <th class="py-2 px-2.5 text-right">Unit Price</th>
+                <th class="py-2 px-2.5 text-right">Attributed MRR</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y theme-border">
+              <tr v-for="prod in productRows" :key="prod.key">
+                <td class="py-2 px-2.5 font-bold flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: prod.color }"></span>
+                  <span>{{ prod.label }}</span>
+                </td>
+                <td class="py-2 px-2.5 theme-text-muted">{{ prod.stage }}</td>
+                <td class="py-2 px-2.5 text-right font-bold">{{ prod.leadsCount }}</td>
+                <td class="py-2 px-2.5 text-right theme-text-muted">{{ prod.sharePct }}%</td>
+                <td class="py-2 px-2.5 text-right theme-text-muted">
+                  {{ prod.unitPrice > 0 ? 'Rp ' + prod.unitPrice.toLocaleString('id-ID') : 'Rp 0' }}
+                </td>
+                <td class="py-2 px-2.5 text-right font-black text-emerald-400">
+                  Rp {{ prod.totalMrr.toLocaleString('id-ID') }}
+                </td>
+              </tr>
+              <tr class="theme-bg-sec border-t-2 theme-border font-black">
+                <td class="py-2 px-2.5">TOTAL REGISTERED &amp; PAID</td>
+                <td class="py-2 px-2.5">All Tiers</td>
+                <td class="py-2 px-2.5 text-right">{{ metrics.registeredTotal }}</td>
+                <td class="py-2 px-2.5 text-right">100.0%</td>
+                <td class="py-2 px-2.5 text-right">-</td>
+                <td class="py-2 px-2.5 text-right text-emerald-400">Rp {{ metrics.attributedMrr.toLocaleString('id-ID') }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ROW 6: CHANNEL EFFICIENCY MATRIX -->
+      <div class="card p-4">
+        <div class="mb-3">
+          <h2 class="text-sm font-bold">Channel Attribution &amp; Conversion Efficiency Matrix</h2>
+          <p class="text-[11px] theme-text-muted">
+            Perbandingan volume pengiriman, rasio balasan, registrasi akun, dan yield relatif terhadap rata-rata
           </p>
         </div>
 
-        <!-- ROW 1: 4 EXECUTIVE KPI SCORECARDS -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <div class="bg-neutral-50 border border-neutral-300 border-l-4 border-l-neutral-500 rounded-lg p-3">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Total Pipeline</div>
-            <div class="text-2xl font-black text-neutral-950 mt-1">{{ metrics.totalLeads }}</div>
-            <div class="text-[11px] text-neutral-600 mt-0.5">
-              {{ metrics.uncontacted }} Uncontacted ({{ metrics.uncontactedPct }}%)
-            </div>
-          </div>
-
-          <div class="bg-neutral-50 border border-neutral-300 border-l-4 border-l-neutral-950 rounded-lg p-3">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Outreach Coverage</div>
-            <div class="text-2xl font-black text-neutral-950 mt-1">{{ metrics.coveragePct }}%</div>
-            <div class="text-[11px] text-neutral-600 mt-0.5">
-              {{ metrics.contacted }} / {{ metrics.totalLeads }} Leads Contacted
-            </div>
-          </div>
-
-          <div class="bg-neutral-50 border border-neutral-300 border-l-4 border-l-neutral-500 rounded-lg p-3">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">True Reply Rate</div>
-            <div class="text-2xl font-black text-neutral-950 mt-1">{{ metrics.replyRatePct }}%</div>
-            <div class="text-[11px] text-neutral-600 mt-0.5">
-              {{ metrics.replied }} Replied &bull; {{ metrics.interestedOrWarm }} Warm
-            </div>
-          </div>
-
-          <div class="bg-neutral-50 border border-neutral-300 border-l-4 border-l-neutral-950 rounded-lg p-3">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Paid &amp; Attributed MRR</div>
-            <div class="text-2xl font-black text-neutral-950 mt-1">{{ metrics.paidRatePct }}%</div>
-            <div class="text-[11px] font-semibold text-neutral-700 mt-0.5">
-              {{ metrics.paidCount }} Paid &bull; Rp {{ metrics.attributedMrr.toLocaleString('id-ID') }}
-            </div>
-          </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="theme-bg-sec border-b theme-border text-[10px] font-bold uppercase tracking-wider theme-text-muted">
+                <th class="py-2 px-2.5 text-left">Channel / Segment</th>
+                <th class="py-2 px-2.5 text-left">Platform</th>
+                <th class="py-2 px-2.5 text-right">Sent</th>
+                <th class="py-2 px-2.5 text-right">Share</th>
+                <th class="py-2 px-2.5 text-right">Replies</th>
+                <th class="py-2 px-2.5 text-right">Reply %</th>
+                <th class="py-2 px-2.5 text-right">Reg / Trial</th>
+                <th class="py-2 px-2.5 text-right">Paid</th>
+                <th class="py-2 px-2.5 text-right">Relative Yield</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y theme-border">
+              <tr v-for="row in channelRows" :key="row.channel">
+                <td class="py-2 px-2.5 font-bold">{{ row.channel }}</td>
+                <td class="py-2 px-2.5">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border" :class="row.badgeClass">
+                    {{ row.platformLabel }}
+                  </span>
+                </td>
+                <td class="py-2 px-2.5 text-right">{{ row.contacted }}</td>
+                <td class="py-2 px-2.5 text-right theme-text-muted">{{ row.volumeSharePct }}%</td>
+                <td class="py-2 px-2.5 text-right">{{ row.replied }}</td>
+                <td class="py-2 px-2.5 text-right font-bold text-sky-400">{{ row.replyRatePct }}%</td>
+                <td class="py-2 px-2.5 text-right">{{ row.registered }}</td>
+                <td class="py-2 px-2.5 text-right font-bold text-emerald-400">{{ row.paid }}</td>
+                <td class="py-2 px-2.5 text-right">
+                  <span
+                    class="text-[10px] font-bold px-2 py-0.5 rounded"
+                    :class="row.yieldLabel.includes('Paid')
+                      ? 'bg-emerald-500/15 text-emerald-400'
+                      : row.yieldLabel.includes('Yield') && !row.yieldLabel.startsWith('0%')
+                        ? 'bg-sky-500/15 text-sky-400'
+                        : 'theme-bg-sec theme-text-muted'"
+                  >
+                    {{ row.yieldLabel }}
+                  </span>
+                </td>
+              </tr>
+              <tr class="theme-bg-sec border-t-2 theme-border font-black">
+                <td class="py-2 px-2.5">TOTAL / BLENDED</td>
+                <td class="py-2 px-2.5">All</td>
+                <td class="py-2 px-2.5 text-right">{{ metrics.contacted }}</td>
+                <td class="py-2 px-2.5 text-right">100.0%</td>
+                <td class="py-2 px-2.5 text-right">{{ metrics.replied }}</td>
+                <td class="py-2 px-2.5 text-right text-sky-400">{{ metrics.replyRatePct }}%</td>
+                <td class="py-2 px-2.5 text-right">{{ metrics.registeredTotal }}</td>
+                <td class="py-2 px-2.5 text-right text-emerald-400">{{ metrics.paidCount }}</td>
+                <td class="py-2 px-2.5 text-right text-emerald-400">{{ metrics.paidRatePct }}% Conv</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
+      </div>
 
-        <!-- ROW 2: 2-COLUMN ANALYTICAL CHARTS -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-          <!-- LEFT: CHANNEL VOLUME VS REPLY RATE -->
-          <div class="border border-neutral-300 rounded-lg p-3.5 bg-white">
-            <div class="text-xs font-black uppercase tracking-wider text-neutral-950">
-              Channel Volume vs. Reply Rate
-            </div>
-            <div class="text-[11px] text-neutral-500 mb-3">
-              Share of outreach volume (%) vs. verified reply conversion (%)
-            </div>
-
-            <div v-if="channelRows.length === 0" class="py-6 text-center text-xs text-neutral-400">
-              Belum ada data channel pada filter ini.
-            </div>
-
-            <div v-else class="space-y-3">
-              <div v-for="ch in channelRows.slice(0, 5)" :key="ch.channel" class="space-y-1">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-bold text-neutral-900">{{ ch.channel }} (n = {{ ch.contacted }})</span>
-                  <span class="text-[11px] text-neutral-500">{{ ch.platformLabel }}</span>
-                </div>
-                <div class="grid grid-cols-[48px_1fr_54px] items-center gap-2">
-                  <span class="text-[10px] font-semibold text-neutral-500">Volume</span>
-                  <div class="h-2.5 bg-neutral-100 rounded-sm overflow-hidden">
-                    <div class="h-full bg-neutral-400" :style="{ width: ch.volumeSharePct + '%' }"></div>
-                  </div>
-                  <span class="text-[11px] font-bold text-right text-neutral-700">{{ ch.volumeSharePct }}%</span>
-                </div>
-                <div class="grid grid-cols-[48px_1fr_54px] items-center gap-2">
-                  <span class="text-[10px] font-semibold text-neutral-900">Reply</span>
-                  <div class="h-2.5 bg-neutral-100 rounded-sm overflow-hidden">
-                    <div
-                      class="h-full bg-neutral-950"
-                      :style="{ width: Math.min(100, Math.max(Number(ch.replyRatePct) > 0 ? 5 : 0, Number(ch.replyRatePct) * 6)) + '%' }"
-                    ></div>
-                  </div>
-                  <span class="text-[11px] font-black text-right text-neutral-950">{{ ch.replyRatePct }}%</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- RIGHT: PIPELINE CONVERSION FUNNEL -->
-          <div class="border border-neutral-300 rounded-lg p-3.5 bg-white">
-            <div class="text-xs font-black uppercase tracking-wider text-neutral-950">
-              Pipeline Conversion Funnel
-            </div>
-            <div class="text-[11px] text-neutral-500 mb-3">
-              End-to-end progression from lead capture to paid product (N = {{ metrics.totalLeads }})
-            </div>
-
-            <div class="space-y-2.5">
-              <div v-for="st in funnelStages" :key="st.label" class="space-y-1">
-                <div class="flex justify-between text-xs font-bold text-neutral-900">
-                  <span>{{ st.label }}</span>
-                  <span>{{ st.count }} ({{ st.pct }}%)</span>
-                </div>
-                <div class="h-4 bg-neutral-100 rounded-sm overflow-hidden">
-                  <div
-                    class="h-full transition-all"
-                    :style="{ width: st.barWidth + '%', backgroundColor: st.color }"
-                  ></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ROW 3: PRODUCT & PLAN ATTRIBUTION MATRIX -->
-        <div class="border border-neutral-300 rounded-lg p-3.5 bg-white">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <div>
-              <div class="text-xs font-black uppercase tracking-wider text-neutral-950">
-                Product &amp; Plan Attribution Matrix
-              </div>
-              <div class="text-[11px] text-neutral-500">
-                Labeling produk Ixiera hasil konversi prospek (auto-matched dengan database user)
-              </div>
-            </div>
-            <span class="text-[11px] font-bold px-2 py-0.5 bg-neutral-100 border border-neutral-300 rounded text-neutral-800">
-              Est. MRR: Rp {{ metrics.attributedMrr.toLocaleString('id-ID') }}
-            </span>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs border-collapse">
-              <thead>
-                <tr class="bg-neutral-100 border-b border-neutral-300 text-[10px] font-bold uppercase tracking-wider text-neutral-600">
-                  <th class="py-2 px-2.5 text-left">Product / Plan Tier</th>
-                  <th class="py-2 px-2.5 text-left">Stage</th>
-                  <th class="py-2 px-2.5 text-right">Leads</th>
-                  <th class="py-2 px-2.5 text-right">Share</th>
-                  <th class="py-2 px-2.5 text-right">Unit Price</th>
-                  <th class="py-2 px-2.5 text-right">Attributed MRR</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-neutral-200">
-                <tr v-for="prod in productRows" :key="prod.key">
-                  <td class="py-2 px-2.5 font-bold text-neutral-950">{{ prod.label }}</td>
-                  <td class="py-2 px-2.5 text-neutral-600">{{ prod.stage }}</td>
-                  <td class="py-2 px-2.5 text-right font-bold">{{ prod.leadsCount }}</td>
-                  <td class="py-2 px-2.5 text-right text-neutral-600">{{ prod.sharePct }}%</td>
-                  <td class="py-2 px-2.5 text-right text-neutral-600">
-                    {{ prod.unitPrice > 0 ? 'Rp ' + prod.unitPrice.toLocaleString('id-ID') : 'Rp 0' }}
-                  </td>
-                  <td class="py-2 px-2.5 text-right font-black text-neutral-950">
-                    Rp {{ prod.totalMrr.toLocaleString('id-ID') }}
-                  </td>
-                </tr>
-                <tr class="bg-neutral-50 border-t-2 border-neutral-500 font-black">
-                  <td class="py-2 px-2.5">TOTAL REGISTERED &amp; PAID</td>
-                  <td class="py-2 px-2.5">All Tiers</td>
-                  <td class="py-2 px-2.5 text-right">{{ metrics.registeredTotal }}</td>
-                  <td class="py-2 px-2.5 text-right">100.0%</td>
-                  <td class="py-2 px-2.5 text-right">-</td>
-                  <td class="py-2 px-2.5 text-right">Rp {{ metrics.attributedMrr.toLocaleString('id-ID') }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- ROW 4: CHANNEL EFFICIENCY MATRIX -->
-        <div class="border border-neutral-300 rounded-lg p-3.5 bg-white">
-          <div class="text-xs font-black uppercase tracking-wider text-neutral-950 mb-0.5">
-            Channel Attribution &amp; Conversion Efficiency Matrix
-          </div>
-          <div class="text-[11px] text-neutral-500 mb-2.5">
-            Perbandingan volume pengiriman, rasio balasan, registrasi akun, dan yield relatif terhadap rata-rata
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs border-collapse">
-              <thead>
-                <tr class="bg-neutral-100 border-b border-neutral-300 text-[10px] font-bold uppercase tracking-wider text-neutral-600">
-                  <th class="py-2 px-2.5 text-left">Channel / Segment</th>
-                  <th class="py-2 px-2.5 text-left">Platform</th>
-                  <th class="py-2 px-2.5 text-right">Sent</th>
-                  <th class="py-2 px-2.5 text-right">Share</th>
-                  <th class="py-2 px-2.5 text-right">Replies</th>
-                  <th class="py-2 px-2.5 text-right">Reply %</th>
-                  <th class="py-2 px-2.5 text-right">Reg / Trial</th>
-                  <th class="py-2 px-2.5 text-right">Paid</th>
-                  <th class="py-2 px-2.5 text-right">Relative Yield</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-neutral-200">
-                <tr v-for="row in channelRows" :key="row.channel">
-                  <td class="py-2 px-2.5 font-bold text-neutral-950">{{ row.channel }}</td>
-                  <td class="py-2 px-2.5 text-neutral-600">{{ row.platformLabel }}</td>
-                  <td class="py-2 px-2.5 text-right">{{ row.contacted }}</td>
-                  <td class="py-2 px-2.5 text-right text-neutral-600">{{ row.volumeSharePct }}%</td>
-                  <td class="py-2 px-2.5 text-right">{{ row.replied }}</td>
-                  <td class="py-2 px-2.5 text-right font-bold">{{ row.replyRatePct }}%</td>
-                  <td class="py-2 px-2.5 text-right">{{ row.registered }}</td>
-                  <td class="py-2 px-2.5 text-right font-bold">{{ row.paid }}</td>
-                  <td class="py-2 px-2.5 text-right font-black text-neutral-950">{{ row.yieldLabel }}</td>
-                </tr>
-                <tr class="bg-neutral-50 border-t-2 border-neutral-500 font-black">
-                  <td class="py-2 px-2.5">TOTAL / BLENDED</td>
-                  <td class="py-2 px-2.5">All</td>
-                  <td class="py-2 px-2.5 text-right">{{ metrics.contacted }}</td>
-                  <td class="py-2 px-2.5 text-right">100.0%</td>
-                  <td class="py-2 px-2.5 text-right">{{ metrics.replied }}</td>
-                  <td class="py-2 px-2.5 text-right">{{ metrics.replyRatePct }}%</td>
-                  <td class="py-2 px-2.5 text-right">{{ metrics.registeredTotal }}</td>
-                  <td class="py-2 px-2.5 text-right">{{ metrics.paidCount }}</td>
-                  <td class="py-2 px-2.5 text-right">{{ metrics.paidRatePct }}% Conv</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- ROW 5: FOLLOW-UP CADENCE & NICHE TAGS -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-          <!-- FOLLOW-UP AUDIT (7 COLS) -->
-          <div class="lg:col-span-7 border border-neutral-300 rounded-lg p-3.5 bg-neutral-50">
-            <div class="text-xs font-black uppercase tracking-wider text-neutral-950">
-              Follow-Up Cadence Audit (n = {{ metrics.contacted }} Contacted Leads)
-            </div>
-            <div class="text-[11px] text-neutral-600 mb-3">
-              Bottleneck check: {{ cadence.stalledPct }}% ({{ cadence.stalledCount }} leads) hanya 1x kontak tanpa jadwal follow-up
-            </div>
-
-            <div class="h-7 w-full rounded overflow-hidden border border-neutral-300 flex mb-3 bg-neutral-200">
-              <div
-                v-if="cadence.stalledCount > 0"
-                class="h-full bg-neutral-950 text-white text-[10px] font-bold flex items-center justify-center px-2 truncate"
-                :style="{ width: cadence.stalledPct + '%' }"
-              >
-                <span v-if="Number(cadence.stalledPct) >= 22">
-                  {{ cadence.stalledPct }}% ({{ cadence.stalledCount }}) — Single-Touch, Zero FU
+      <!-- ROW 7: NICHE LABELS & 1-TAP TEMPLATE ATTRIBUTION -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-4">
+          <h2 class="text-sm font-bold mb-0.5">Lead Segment &amp; Feature Interest</h2>
+          <p class="text-[11px] theme-text-muted mb-3">
+            Distribusi label niche &amp; kebutuhan fitur prospek
+          </p>
+          <div class="space-y-2.5">
+            <div v-for="seg in segmentRows.slice(0, 6)" :key="seg.label" class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-bold truncate pr-2">{{ seg.label }}</span>
+                <span class="theme-text-muted shrink-0">
+                  {{ seg.total }} leads &bull; <span class="text-emerald-400 font-semibold">{{ seg.replied }} reply ({{ seg.replyRatePct }}%)</span>
                 </span>
               </div>
-              <div
-                v-if="cadence.scheduledOrMultiCount > 0"
-                class="h-full bg-neutral-500"
-                :style="{ width: cadence.scheduledOrMultiPct + '%' }"
-              ></div>
-              <div
-                v-if="cadence.closedCount > 0"
-                class="h-full bg-neutral-300"
-                :style="{ width: cadence.closedPct + '%' }"
-              ></div>
-              <div
-                v-if="cadence.repliedCount > 0"
-                class="h-full bg-neutral-700"
-                :style="{ width: cadence.repliedPct + '%' }"
-              ></div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-semibold text-neutral-700">
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-[2px] bg-neutral-950 inline-block shrink-0"></span>
-                <span>{{ cadence.stalledCount }} Single-Touch Stalled ({{ cadence.stalledPct }}%)</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-[2px] bg-neutral-500 inline-block shrink-0"></span>
-                <span>{{ cadence.scheduledOrMultiCount }} Multi-Touch / Scheduled FU ({{ cadence.scheduledOrMultiPct }}%)</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-[2px] bg-neutral-300 border border-neutral-400 inline-block shrink-0"></span>
-                <span>{{ cadence.closedCount }} Closed / No Response ({{ cadence.closedPct }}%)</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-[2px] bg-neutral-700 inline-block shrink-0"></span>
-                <span>{{ cadence.repliedCount }} Replied / Active ({{ cadence.repliedPct }}%)</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- PRODUCT INTEREST / NICHE LABELS (5 COLS) -->
-          <div class="lg:col-span-5 border border-neutral-300 rounded-lg p-3.5 bg-white">
-            <div class="text-xs font-black uppercase tracking-wider text-neutral-950">
-              Lead Segment &amp; Feature Interest
-            </div>
-            <div class="text-[11px] text-neutral-500 mb-2.5">
-              Distribusi label niche &amp; kebutuhan produk prospek
-            </div>
-
-            <div class="space-y-2">
-              <div v-for="seg in segmentRows.slice(0, 5)" :key="seg.label" class="space-y-1">
-                <div class="flex justify-between text-[11px]">
-                  <span class="font-bold text-neutral-900 truncate pr-2">{{ seg.label }}</span>
-                  <span class="text-neutral-600 shrink-0">
-                    {{ seg.total }} leads &bull; {{ seg.replied }} reply ({{ seg.replyRatePct }}%)
-                  </span>
-                </div>
-                <div class="h-2 bg-neutral-100 rounded-sm overflow-hidden">
-                  <div class="h-full bg-neutral-800" :style="{ width: seg.sharePct + '%' }"></div>
-                </div>
+              <div class="h-2 theme-bg-sec rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-indigo-500 to-sky-400 rounded-full" :style="{ width: seg.sharePct + '%' }"></div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- ROW 6: 1-TAP TEMPLATE ATTRIBUTION (WEB ONLY) -->
-        <div v-if="templateRows.length > 0" class="border border-neutral-300 rounded-lg p-3.5 bg-white">
-          <div class="text-xs font-black uppercase tracking-wider text-neutral-950 mb-0.5">
-            1-Tap Outreach Template Attribution
+        <div class="card p-4">
+          <h2 class="text-sm font-bold mb-0.5">1-Tap Outreach Template Attribution</h2>
+          <p class="text-[11px] theme-text-muted mb-3">
+            Performa copywriting template berdasarkan log interaksi aktual
+          </p>
+          <div v-if="templateRows.length === 0" class="py-8 text-center text-xs theme-text-muted">
+            Belum ada log interaksi 1-Tap Outreach pada filter ini.
           </div>
-          <div class="text-[11px] text-neutral-500 mb-2.5">
-            Efektivitas copywriting template berdasarkan log interaksi aktual
-          </div>
-          <div class="overflow-x-auto">
+          <div v-else class="overflow-x-auto">
             <table class="w-full text-xs border-collapse">
               <thead>
-                <tr class="bg-neutral-100 border-b border-neutral-300 text-[10px] font-bold uppercase tracking-wider text-neutral-600">
-                  <th class="py-1.5 px-2.5 text-left">Template Name</th>
+                <tr class="theme-bg-sec border-b theme-border text-[10px] font-bold uppercase tracking-wider theme-text-muted">
+                  <th class="py-1.5 px-2.5 text-left">Template</th>
                   <th class="py-1.5 px-2.5 text-right">Sent</th>
-                  <th class="py-1.5 px-2.5 text-right">Replied</th>
                   <th class="py-1.5 px-2.5 text-right">Reply %</th>
-                  <th class="py-1.5 px-2.5 text-right">Registered / Paid</th>
+                  <th class="py-1.5 px-2.5 text-right">Reg / Paid</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-neutral-200">
+              <tbody class="divide-y theme-border">
                 <tr v-for="tpl in templateRows" :key="tpl.name">
-                  <td class="py-1.5 px-2.5 font-bold text-neutral-900">{{ tpl.name }}</td>
+                  <td class="py-1.5 px-2.5 font-bold">{{ tpl.name }}</td>
                   <td class="py-1.5 px-2.5 text-right">{{ tpl.used }}</td>
-                  <td class="py-1.5 px-2.5 text-right">{{ tpl.replied }}</td>
-                  <td class="py-1.5 px-2.5 text-right font-bold">{{ tpl.replyRatePct }}%</td>
-                  <td class="py-1.5 px-2.5 text-right font-bold">{{ tpl.registered }} ({{ tpl.paid }} paid)</td>
+                  <td class="py-1.5 px-2.5 text-right font-bold text-sky-400">{{ tpl.replyRatePct }}%</td>
+                  <td class="py-1.5 px-2.5 text-right font-bold text-emerald-400">{{ tpl.registered }} ({{ tpl.paid }} paid)</td>
                 </tr>
               </tbody>
             </table>
           </div>
-        </div>
-
-        <!-- NEUTRAL REPORT FOOTER -->
-        <div class="pt-2.5 border-t border-neutral-200 flex items-center justify-between text-[11px] text-neutral-500">
-          <span>Source: Internal CRM &amp; Product Billing Dataset (N = {{ metrics.totalLeads }} Leads)</span>
-          <span>Generated {{ todayFormatted }} &bull; Page 1 of 1</span>
         </div>
       </div>
     </template>
@@ -448,9 +479,25 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import {
+  Chart as ChartJS,
+  Title,
+  Tooltip,
+  Legend,
+  BarElement,
+  LineElement,
+  PointElement,
+  ArcElement,
+  CategoryScale,
+  LinearScale,
+  Filler,
+  type ChartData,
+  type ChartOptions,
+} from 'chart.js'
+import { Bar, Doughnut, Line } from 'vue-chartjs'
 import { supabase } from '../../lib/supabase'
 import { useNotify } from '../../composables/useNotify'
-import { RefreshCw, Download, Filter } from 'lucide-vue-next'
+import { RefreshCw, Download, Filter, TrendingUp, BarChart3, PieChart } from 'lucide-vue-next'
 import {
   type PlatformKey,
   type CrmLead,
@@ -461,6 +508,19 @@ import {
   getPlatformConfig,
   formatIxieraPlan,
 } from './crm/crmPlatforms'
+
+ChartJS.register(
+  Title,
+  Tooltip,
+  Legend,
+  BarElement,
+  LineElement,
+  PointElement,
+  ArcElement,
+  CategoryScale,
+  LinearScale,
+  Filler
+)
 
 interface InteractionLog {
   id: string
@@ -474,6 +534,7 @@ interface InteractionLog {
 interface EnrichedLead extends CrmLead {
   platform: PlatformKey
   platformLabel: string
+  badgeClass: string
   matchedUser: IxieraAccountMatch | null
   effectiveComm: string
   effectiveConv: 'Potential' | 'Interested' | 'Registered' | 'Trial Started' | 'Paid'
@@ -487,15 +548,15 @@ interface EnrichedLead extends CrmLead {
 const ADMIN_API_BASE = 'https://api.ixiera.online/api/v1/admin'
 const CHAT_ADMIN_API_BASE = 'https://api.ixiera.online/api/v1/chat/admin'
 
-const PRODUCT_CATALOG: Record<string, { label: string; price: number; stage: string; rank: number }> = {
-  agency:      { label: 'Agency BYOK',     price: 249000, stage: 'Paid Subscription', rank: 1 },
-  business:    { label: 'Business Plan',   price: 179000, stage: 'Paid Subscription', rank: 2 },
-  pro:         { label: 'Pro Plan',        price: 99000,  stage: 'Paid Subscription', rank: 3 },
-  starter:     { label: 'Starter Plan',    price: 59000,  stage: 'Paid Subscription', rank: 4 },
-  paid_credit: { label: 'Pro Token (100)', price: 29000,  stage: 'Paid Credit',       rank: 5 },
-  paid_byok:   { label: 'Pro BYOK',        price: 19000,  stage: 'Paid BYOK',         rank: 6 },
-  trial:       { label: 'Free Trial (7d)', price: 0,      stage: 'Active Trial',      rank: 7 },
-  none:        { label: 'Registered Free', price: 0,      stage: 'Account Created',   rank: 8 },
+const PRODUCT_CATALOG: Record<string, { label: string; price: number; stage: string; rank: number; color: string }> = {
+  agency:      { label: 'Agency BYOK',     price: 249000, stage: 'Paid Subscription', rank: 1, color: '#8B5CF6' },
+  business:    { label: 'Business Plan',   price: 179000, stage: 'Paid Subscription', rank: 2, color: '#6366F1' },
+  pro:         { label: 'Pro Plan',        price: 99000,  stage: 'Paid Subscription', rank: 3, color: '#0EA5E9' },
+  starter:     { label: 'Starter Plan',    price: 59000,  stage: 'Paid Subscription', rank: 4, color: '#14B8A6' },
+  paid_credit: { label: 'Pro Token (100)', price: 29000,  stage: 'Paid Credit',       rank: 5, color: '#10B981' },
+  paid_byok:   { label: 'Pro BYOK',        price: 19000,  stage: 'Paid BYOK',         rank: 6, color: '#22C55E' },
+  trial:       { label: 'Free Trial (7d)', price: 0,      stage: 'Active Trial',      rank: 7, color: '#F59E0B' },
+  none:        { label: 'Registered Free', price: 0,      stage: 'Account Created',   rank: 8, color: '#94A3B8' },
 }
 
 const { showToast } = useNotify()
@@ -614,6 +675,7 @@ const enrichedLeads = computed<EnrichedLead[]>(() => {
       ...lead,
       platform,
       platformLabel: platformCfg.label,
+      badgeClass: platformCfg.badgeClass,
       matchedUser,
       effectiveComm,
       effectiveConv,
@@ -712,25 +774,16 @@ const metrics = computed(() => {
 const funnelStages = computed(() => {
   const tot = metrics.value.totalLeads
   const items = [
-    { label: '1. Total Leads Captured', count: tot, color: '#0A0A0A', minW: 100 },
-    { label: '2. Contacted / Outreach Sent', count: metrics.value.contacted, color: '#262626', minW: 8 },
-    { label: '3. Replied / Warm Conversation', count: metrics.value.interestedOrWarm, color: '#525252', minW: 6 },
-    { label: '4. Trial / Account Registered', count: metrics.value.registeredTotal, color: '#737373', minW: 5 },
-    { label: '5. Paid Product Customer', count: metrics.value.paidCount, color: '#0A0A0A', minW: 5 },
+    { label: '1. Captured', fullLabel: '1. Total Leads Captured', count: tot, color: '#6366F1' },
+    { label: '2. Contacted', fullLabel: '2. Contacted / Outreach Sent', count: metrics.value.contacted, color: '#0EA5E9' },
+    { label: '3. Replied / Warm', fullLabel: '3. Replied / Warm Conversation', count: metrics.value.interestedOrWarm, color: '#14B8A6' },
+    { label: '4. Trial / Reg', fullLabel: '4. Trial / Account Registered', count: metrics.value.registeredTotal, color: '#F59E0B' },
+    { label: '5. Paid Customer', fullLabel: '5. Paid Product Customer', count: metrics.value.paidCount, color: '#10B981' },
   ]
-  return items.map((item, idx) => {
-    const rawPct = tot > 0 ? (item.count / tot) * 100 : 0
-    const barWidth = idx === 0
-      ? (tot > 0 ? 100 : 0)
-      : (item.count > 0 ? Math.max(item.minW, rawPct) : 0)
-    return {
-      label: item.label,
-      count: item.count,
-      pct: fmtPct(item.count, tot),
-      barWidth: Math.min(100, barWidth),
-      color: item.color,
-    }
-  })
+  return items.map(item => ({
+    ...item,
+    pct: fmtPct(item.count, tot),
+  }))
 })
 
 const productRows = computed(() => {
@@ -742,6 +795,7 @@ const productRows = computed(() => {
     stage: string
     unitPrice: number
     rank: number
+    color: string
     leadsCount: number
     seenUsers: Set<string>
     totalMrr: number
@@ -753,6 +807,7 @@ const productRows = computed(() => {
       price: lead.productPrice,
       stage: lead.effectiveConv,
       rank: 99,
+      color: '#6366F1',
     }
     if (!map.has(lead.productKey)) {
       map.set(lead.productKey, {
@@ -761,6 +816,7 @@ const productRows = computed(() => {
         stage: meta.stage,
         unitPrice: meta.price,
         rank: meta.rank,
+        color: meta.color,
         leadsCount: 0,
         seenUsers: new Set<string>(),
         totalMrr: 0,
@@ -804,9 +860,17 @@ const channelRows = computed(() => {
       const registered = group.filter(l => ['Registered', 'Trial Started', 'Paid'].includes(l.effectiveConv)).length
       const paid = group.filter(l => l.effectiveConv === 'Paid').length
 
-      const platCounts: Record<string, number> = {}
-      for (const g of group) platCounts[g.platformLabel] = (platCounts[g.platformLabel] || 0) + 1
-      const topPlatform = Object.entries(platCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '-'
+      const platCounts: Record<string, { label: string; badgeClass: string; count: number }> = {}
+      for (const g of group) {
+        if (!platCounts[g.platform]) {
+          platCounts[g.platform] = { label: g.platformLabel, badgeClass: g.badgeClass, count: 0 }
+        }
+        platCounts[g.platform].count++
+      }
+      const topPlat = Object.values(platCounts).sort((a, b) => b.count - a.count)[0] || {
+        label: '-',
+        badgeClass: 'theme-bg-sec theme-border theme-text-muted',
+      }
 
       const chReplyRate = contacted > 0 ? replied / contacted : 0
       let yieldLabel = '0% Yield'
@@ -820,7 +884,8 @@ const channelRows = computed(() => {
 
       return {
         channel: ch,
-        platformLabel: topPlatform,
+        platformLabel: topPlat.label,
+        badgeClass: topPlat.badgeClass,
         total: group.length,
         contacted,
         volumeSharePct: fmtPct(contacted, totalContacted),
@@ -923,6 +988,208 @@ const templateRows = computed(() => {
     .sort((a, b) => b.used - a.used)
 })
 
+// =========================================================================
+// CHART.JS CONFIGURATIONS (COLORFUL & INTERACTIVE)
+// =========================================================================
+const dailyTrendData = computed(() => {
+  const days: { key: string; label: string; outreach: number; replies: number }[] = []
+  const now = new Date()
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const label = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
+    days.push({ key, label, outreach: 0, replies: 0 })
+  }
+  const dayMap = new Map(days.map(d => [d.key, d]))
+
+  for (const lead of scopedLeads.value) {
+    const refIso = lead.last_contacted_at || lead.created_at
+    if (!refIso) continue
+    const dt = new Date(refIso)
+    if (isNaN(dt.getTime())) continue
+    const k = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+    const bucket = dayMap.get(k)
+    if (!bucket) continue
+    if (lead.effectiveComm !== 'Not Contacted') bucket.outreach++
+    if (lead.effectiveComm === 'Replied' || ['Registered', 'Trial Started', 'Paid'].includes(lead.effectiveConv)) {
+      bucket.replies++
+    }
+  }
+  return days
+})
+
+const dailyTrendChartData = computed<ChartData<'line'>>(() => ({
+  labels: dailyTrendData.value.map(d => d.label),
+  datasets: [
+    {
+      label: 'Outreach Sent',
+      data: dailyTrendData.value.map(d => d.outreach),
+      borderColor: '#6366F1',
+      backgroundColor: 'rgba(99, 102, 241, 0.16)',
+      pointBackgroundColor: '#6366F1',
+      pointRadius: 3.5,
+      tension: 0.35,
+      fill: true,
+    },
+    {
+      label: 'Replies & Conversions',
+      data: dailyTrendData.value.map(d => d.replies),
+      borderColor: '#10B981',
+      backgroundColor: 'rgba(16, 185, 129, 0.18)',
+      pointBackgroundColor: '#10B981',
+      pointRadius: 4,
+      tension: 0.35,
+      fill: true,
+    },
+  ],
+}))
+
+const dailyTrendChartOptions: ChartOptions<'line'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: {
+      position: 'top',
+      labels: { color: '#94A3B8', boxWidth: 12, font: { size: 11, weight: 'bold' } },
+    },
+  },
+  scales: {
+    x: {
+      grid: { color: 'rgba(148, 163, 184, 0.1)' },
+      ticks: { color: '#94A3B8', font: { size: 10 } },
+    },
+    y: {
+      beginAtZero: true,
+      grid: { color: 'rgba(148, 163, 184, 0.1)' },
+      ticks: { color: '#94A3B8', font: { size: 10 }, precision: 0 },
+    },
+  },
+}
+
+const channelChartData = computed<ChartData<'bar'>>(() => {
+  const top = channelRows.value.slice(0, 6)
+  return {
+    labels: top.map(c => c.channel),
+    datasets: [
+      {
+        label: 'Outreach Sent',
+        data: top.map(c => c.contacted),
+        backgroundColor: '#3B82F6',
+        borderRadius: 6,
+        yAxisID: 'y',
+      },
+      {
+        label: 'Reply Rate (%)',
+        data: top.map(c => Number(c.replyRatePct)),
+        backgroundColor: '#10B981',
+        borderRadius: 6,
+        yAxisID: 'y1',
+      },
+    ],
+  }
+})
+
+const channelChartOptions: ChartOptions<'bar'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: {
+      position: 'top',
+      labels: { color: '#94A3B8', boxWidth: 12, font: { size: 11, weight: 'bold' } },
+    },
+  },
+  scales: {
+    x: {
+      grid: { display: false },
+      ticks: { color: '#94A3B8', font: { size: 10 } },
+    },
+    y: {
+      type: 'linear',
+      position: 'left',
+      beginAtZero: true,
+      grid: { color: 'rgba(148, 163, 184, 0.1)' },
+      ticks: { color: '#60A5FA', font: { size: 10 }, precision: 0 },
+    },
+    y1: {
+      type: 'linear',
+      position: 'right',
+      beginAtZero: true,
+      grid: { drawOnChartArea: false },
+      ticks: { color: '#34D399', font: { size: 10 } },
+    },
+  },
+}
+
+const funnelChartData = computed<ChartData<'bar'>>(() => ({
+  labels: funnelStages.value.map(s => `${s.label} (${s.pct}%)`),
+  datasets: [
+    {
+      label: 'Leads',
+      data: funnelStages.value.map(s => s.count),
+      backgroundColor: funnelStages.value.map(s => s.color),
+      borderRadius: 6,
+    },
+  ],
+}))
+
+const funnelChartOptions: ChartOptions<'bar'> = {
+  indexAxis: 'y',
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+  },
+  scales: {
+    x: {
+      beginAtZero: true,
+      grid: { color: 'rgba(148, 163, 184, 0.1)' },
+      ticks: { color: '#94A3B8', font: { size: 10 }, precision: 0 },
+    },
+    y: {
+      grid: { display: false },
+      ticks: { color: '#CBD5E1', font: { size: 11, weight: 'bold' } },
+    },
+  },
+}
+
+const cadenceChartData = computed<ChartData<'doughnut'>>(() => ({
+  labels: ['Single-Touch Stalled', 'Scheduled / Multi-FU', 'Replied / Active', 'Closed / No Response'],
+  datasets: [
+    {
+      data: [
+        cadence.value.stalledCount,
+        cadence.value.scheduledOrMultiCount,
+        cadence.value.repliedCount,
+        cadence.value.closedCount,
+      ],
+      backgroundColor: ['#F43F5E', '#F59E0B', '#10B981', '#64748B'],
+      borderWidth: 0,
+    },
+  ],
+}))
+
+const productChartData = computed<ChartData<'doughnut'>>(() => ({
+  labels: productRows.value.map(p => p.label),
+  datasets: [
+    {
+      data: productRows.value.map(p => p.leadsCount),
+      backgroundColor: productRows.value.map(p => p.color),
+      borderWidth: 0,
+    },
+  ],
+}))
+
+const doughnutOptions: ChartOptions<'doughnut'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  cutout: '64%',
+  plugins: {
+    legend: { display: false },
+  },
+}
+
 async function fetchAnalytics() {
   loading.value = true
   try {
@@ -988,6 +1255,9 @@ async function fetchAnalytics() {
   }
 }
 
+// =========================================================================
+// 2K HD FULL-COLOR BI REPORT GENERATOR (2160 x 2700 PX, 4:5 PORTRAIT)
+// =========================================================================
 function drawRoundRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1037,187 +1307,201 @@ async function downloadHdReport() {
     const ctx = canvas.getContext('2d')!
     const fontStack = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
 
-    ctx.fillStyle = '#FFFFFF'
+    // Clean Light-Slate Background
+    ctx.fillStyle = '#F8FAFC'
     ctx.fillRect(0, 0, W, H)
 
-    const M = 120
-    const CW = W - M * 2
+    const M = 110
+    const CW = W - M * 2 // 1940
 
-    ctx.fillStyle = '#0A0A0A'
-    ctx.fillRect(M, 96, CW, 8)
+    // Executive Dark-Navy Header Banner
+    drawRoundRect(ctx, M, 80, CW, 210, 22, '#0F172A')
+    ctx.fillStyle = '#6366F1'
+    ctx.fillRect(M, 80, 14, 210)
 
-    ctx.font = `700 22px ${fontStack}`
-    ctx.fillStyle = '#525252'
     ctx.textAlign = 'left'
-    ctx.fillText(`BUSINESS INTELLIGENCE REPORT   |   ${periodLabel.value.toUpperCase()} (${platformLabel.value.toUpperCase()})`, M, 152)
+    ctx.font = `700 22px ${fontStack}`
+    ctx.fillStyle = '#38BDF8'
+    ctx.fillText(`IXIERA BUSINESS INTELLIGENCE   |   ${periodLabel.value.toUpperCase()} (${platformLabel.value.toUpperCase()})`, M + 44, 134)
 
-    ctx.font = `800 52px ${fontStack}`
-    ctx.fillStyle = '#0A0A0A'
-    ctx.fillText('Outbound Funnel & Product Conversion Audit', M, 222)
+    ctx.font = `800 50px ${fontStack}`
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillText('Outbound Funnel & Product Conversion Audit', M + 44, 200)
 
-    ctx.font = `500 26px ${fontStack}`
-    ctx.fillStyle = '#525252'
+    ctx.font = `500 25px ${fontStack}`
+    ctx.fillStyle = '#94A3B8'
     ctx.fillText(
       `Cohort: ${metrics.value.totalLeads} Leads  •  Active Outreach: ${metrics.value.contacted} DMs  •  Registered: ${metrics.value.registeredTotal} (${metrics.value.paidCount} Paid)`,
-      M,
-      272
+      M + 44,
+      250
     )
 
-    // ROW 1: 4 KPI CARDS
+    // ROW 1: 4 COLORFUL KPI CARDS (y = 322, h = 220)
     const kpiCards = [
       {
         title: 'TOTAL PIPELINE',
         val: String(metrics.value.totalLeads),
         sub: `${metrics.value.uncontacted} Uncontacted (${metrics.value.uncontactedPct}%)`,
-        accent: '#737373',
+        accent: '#6366F1',
+        valColor: '#312E81',
       },
       {
         title: 'OUTREACH COVERAGE',
         val: `${metrics.value.coveragePct}%`,
         sub: `${metrics.value.contacted} / ${metrics.value.totalLeads} Leads Sent`,
-        accent: '#0A0A0A',
+        accent: '#0EA5E9',
+        valColor: '#0C4A6E',
       },
       {
         title: 'TRUE REPLY RATE',
         val: `${metrics.value.replyRatePct}%`,
         sub: `${metrics.value.replied} Replied • ${metrics.value.interestedOrWarm} Warm`,
-        accent: '#737373',
+        accent: '#14B8A6',
+        valColor: '#134E4A',
       },
       {
         title: 'PAID & ATTRIBUTED MRR',
         val: `${metrics.value.paidRatePct}%`,
         sub: `${metrics.value.paidCount} Paid • Rp ${metrics.value.attributedMrr.toLocaleString('id-ID')}`,
-        accent: '#0A0A0A',
+        accent: '#10B981',
+        valColor: '#065F46',
       },
     ]
 
-    const kpiGap = 32
+    const kpiGap = 28
     const kpiW = (CW - kpiGap * 3) / 4
     kpiCards.forEach((k, i) => {
       const kx = M + i * (kpiW + kpiGap)
-      const ky = 320
-      const kh = 225
-      drawRoundRect(ctx, kx, ky, kpiW, kh, 16, '#FAFAFA', '#D4D4D4', 2)
+      const ky = 322
+      const kh = 220
+      drawRoundRect(ctx, kx, ky, kpiW, kh, 18, '#FFFFFF', '#E2E8F0', 2)
       ctx.fillStyle = k.accent
-      ctx.fillRect(kx, ky + 12, 10, kh - 24)
+      ctx.fillRect(kx, ky, kpiW, 10)
 
       ctx.textAlign = 'left'
       ctx.font = `700 20px ${fontStack}`
-      ctx.fillStyle = '#525252'
-      ctx.fillText(k.title, kx + 32, ky + 52)
+      ctx.fillStyle = '#64748B'
+      ctx.fillText(k.title, kx + 28, ky + 52)
 
       ctx.font = `800 54px ${fontStack}`
-      ctx.fillStyle = '#0A0A0A'
-      ctx.fillText(k.val, kx + 32, ky + 128)
+      ctx.fillStyle = k.valColor
+      ctx.fillText(k.val, kx + 28, ky + 126)
 
       ctx.font = `600 21px ${fontStack}`
-      ctx.fillStyle = '#404040'
-      ctx.fillText(fitText(ctx, k.sub, kpiW - 48), kx + 32, ky + 182)
+      ctx.fillStyle = '#334155'
+      ctx.fillText(fitText(ctx, k.sub, kpiW - 44), kx + 28, ky + 178)
     })
 
-    // ROW 2: 2-COLUMN ANALYTICAL CHARTS
-    const colGap = 32
+    // ROW 2: 2-COLUMN ANALYTICAL CHARTS (y = 574, h = 545)
+    const colGap = 28
     const colW = (CW - colGap) / 2
-    const row2Y = 580
+    const row2Y = 574
     const row2H = 545
 
-    drawRoundRect(ctx, M, row2Y, colW, row2H, 18, '#FFFFFF', '#D4D4D4', 2)
+    // Left Card: Channel Volume vs Reply Rate
+    drawRoundRect(ctx, M, row2Y, colW, row2H, 18, '#FFFFFF', '#E2E8F0', 2)
     ctx.textAlign = 'left'
     ctx.font = `800 24px ${fontStack}`
-    ctx.fillStyle = '#0A0A0A'
-    ctx.fillText('CHANNEL VOLUME VS. REPLY RATE', M + 36, row2Y + 52)
+    ctx.fillStyle = '#0F172A'
+    ctx.fillText('CHANNEL VOLUME VS. REPLY RATE', M + 34, row2Y + 50)
 
     ctx.font = `500 20px ${fontStack}`
-    ctx.fillStyle = '#525252'
-    ctx.fillText('Share of outreach volume (%) vs. reply conversion (%)', M + 36, row2Y + 86)
+    ctx.fillStyle = '#64748B'
+    ctx.fillText('Blue: Outreach Share (%)  •  Emerald: Reply Conversion (%)', M + 34, row2Y + 84)
 
     const topChannels = channelRows.value.slice(0, 4)
     topChannels.forEach((ch, idx) => {
-      const ry = row2Y + 135 + idx * 96
+      const ry = row2Y + 132 + idx * 96
       ctx.textAlign = 'left'
       ctx.font = `700 21px ${fontStack}`
-      ctx.fillStyle = '#171717'
-      ctx.fillText(fitText(ctx, `${ch.channel} (n=${ch.contacted})`, colW - 220), M + 36, ry)
+      ctx.fillStyle = '#0F172A'
+      ctx.fillText(fitText(ctx, `${ch.channel} (n=${ch.contacted})`, colW - 220), M + 34, ry)
 
       ctx.textAlign = 'right'
-      ctx.font = `600 19px ${fontStack}`
-      ctx.fillStyle = '#737373'
-      ctx.fillText(ch.platformLabel, M + colW - 36, ry)
+      ctx.font = `700 18px ${fontStack}`
+      ctx.fillStyle = '#6366F1'
+      ctx.fillText(ch.platformLabel, M + colW - 34, ry)
 
       const barX = M + 135
       const barMaxW = colW - 285
       ctx.textAlign = 'left'
       ctx.font = `600 18px ${fontStack}`
-      ctx.fillStyle = '#525252'
-      ctx.fillText('Volume', M + 36, ry + 32)
-      ctx.fillStyle = '#F0F0F0'
+      ctx.fillStyle = '#475569'
+      ctx.fillText('Volume', M + 34, ry + 32)
+      ctx.fillStyle = '#EFF6FF'
       ctx.fillRect(barX, ry + 16, barMaxW, 18)
-      ctx.fillStyle = '#A3A3A3'
-      ctx.fillRect(barX, ry + 16, Math.max(4, (Number(ch.volumeSharePct) / 100) * barMaxW), 18)
+      ctx.fillStyle = '#3B82F6'
+      ctx.fillRect(barX, ry + 16, Math.max(6, (Number(ch.volumeSharePct) / 100) * barMaxW), 18)
       ctx.textAlign = 'right'
       ctx.font = `700 19px ${fontStack}`
-      ctx.fillText(`${ch.volumeSharePct}%`, M + colW - 36, ry + 32)
+      ctx.fillStyle = '#1D4ED8'
+      ctx.fillText(`${ch.volumeSharePct}%`, M + colW - 34, ry + 32)
 
       ctx.textAlign = 'left'
       ctx.font = `700 18px ${fontStack}`
-      ctx.fillStyle = '#0A0A0A'
-      ctx.fillText('Reply', M + 36, ry + 62)
-      ctx.fillStyle = '#F0F0F0'
+      ctx.fillStyle = '#065F46'
+      ctx.fillText('Reply', M + 34, ry + 62)
+      ctx.fillStyle = '#ECFDF5'
       ctx.fillRect(barX, ry + 46, barMaxW, 18)
       const repScale = Math.min(1, Number(ch.replyRatePct) / 15)
-      ctx.fillStyle = Number(ch.replyRatePct) > 0 ? '#0A0A0A' : '#D4D4D4'
+      ctx.fillStyle = Number(ch.replyRatePct) > 0 ? '#10B981' : '#CBD5E1'
       ctx.fillRect(barX, ry + 46, Number(ch.replyRatePct) > 0 ? Math.max(14, repScale * barMaxW) : 6, 18)
       ctx.textAlign = 'right'
       ctx.font = `800 19px ${fontStack}`
-      ctx.fillText(`${ch.replyRatePct}%`, M + colW - 36, ry + 62)
+      ctx.fillStyle = '#047857'
+      ctx.fillText(`${ch.replyRatePct}%`, M + colW - 34, ry + 62)
     })
 
+    // Right Card: Pipeline Conversion Funnel
     const rx = M + colW + colGap
-    drawRoundRect(ctx, rx, row2Y, colW, row2H, 18, '#FFFFFF', '#D4D4D4', 2)
+    drawRoundRect(ctx, rx, row2Y, colW, row2H, 18, '#FFFFFF', '#E2E8F0', 2)
     ctx.textAlign = 'left'
     ctx.font = `800 24px ${fontStack}`
-    ctx.fillStyle = '#0A0A0A'
-    ctx.fillText('PIPELINE CONVERSION FUNNEL', rx + 36, row2Y + 52)
+    ctx.fillStyle = '#0F172A'
+    ctx.fillText('PIPELINE CONVERSION FUNNEL', rx + 34, row2Y + 50)
 
     ctx.font = `500 20px ${fontStack}`
-    ctx.fillStyle = '#525252'
-    ctx.fillText(`Lead progression from capture to paid (N = ${metrics.value.totalLeads})`, rx + 36, row2Y + 86)
+    ctx.fillStyle = '#64748B'
+    ctx.fillText(`Lead progression from capture to paid (N = ${metrics.value.totalLeads})`, rx + 34, row2Y + 84)
 
+    const tot = metrics.value.totalLeads
     funnelStages.value.forEach((st, idx) => {
-      const fy = row2Y + 135 + idx * 78
+      const fy = row2Y + 132 + idx * 78
       ctx.textAlign = 'left'
       ctx.font = `700 20px ${fontStack}`
-      ctx.fillStyle = '#171717'
-      ctx.fillText(st.label, rx + 36, fy)
+      ctx.fillStyle = '#0F172A'
+      ctx.fillText(st.fullLabel, rx + 34, fy)
 
       ctx.textAlign = 'right'
       ctx.font = `800 20px ${fontStack}`
-      ctx.fillStyle = '#0A0A0A'
-      ctx.fillText(`${st.count} (${st.pct}%)`, rx + colW - 36, fy)
-
-      const trackW = colW - 72
-      ctx.fillStyle = '#F0F0F0'
-      ctx.fillRect(rx + 36, fy + 14, trackW, 28)
       ctx.fillStyle = st.color
-      ctx.fillRect(rx + 36, fy + 14, (st.barWidth / 100) * trackW, 28)
+      ctx.fillText(`${st.count} (${st.pct}%)`, rx + colW - 34, fy)
+
+      const trackW = colW - 68
+      const rawW = tot > 0 ? (st.count / tot) * trackW : 0
+      const barW = idx === 0 ? (tot > 0 ? trackW : 0) : (st.count > 0 ? Math.max(24, rawW) : 0)
+      ctx.fillStyle = '#F1F5F9'
+      ctx.fillRect(rx + 34, fy + 14, trackW, 28)
+      ctx.fillStyle = st.color
+      ctx.fillRect(rx + 34, fy + 14, barW, 28)
     })
 
-    // ROW 3: PRODUCT & PLAN ATTRIBUTION TABLE
-    const row3Y = 1160
+    // ROW 3: PRODUCT & PLAN ATTRIBUTION TABLE (y = 1150, h = 445)
+    const row3Y = 1150
     const row3H = 445
-    drawRoundRect(ctx, M, row3Y, CW, row3H, 18, '#FFFFFF', '#D4D4D4', 2)
+    drawRoundRect(ctx, M, row3Y, CW, row3H, 18, '#FFFFFF', '#E2E8F0', 2)
 
     ctx.textAlign = 'left'
     ctx.font = `800 24px ${fontStack}`
-    ctx.fillStyle = '#0A0A0A'
-    ctx.fillText('PRODUCT & PLAN ATTRIBUTION MATRIX', M + 36, row3Y + 50)
+    ctx.fillStyle = '#0F172A'
+    ctx.fillText('PRODUCT & PLAN ATTRIBUTION MATRIX', M + 34, row3Y + 50)
 
     ctx.textAlign = 'right'
-    ctx.font = `700 21px ${fontStack}`
-    ctx.fillStyle = '#262626'
-    ctx.fillText(`Attributed MRR: Rp ${metrics.value.attributedMrr.toLocaleString('id-ID')}`, M + CW - 36, row3Y + 50)
+    ctx.font = `800 22px ${fontStack}`
+    ctx.fillStyle = '#059669'
+    ctx.fillText(`Attributed MRR: Rp ${metrics.value.attributedMrr.toLocaleString('id-ID')}`, M + CW - 34, row3Y + 50)
 
-    ctx.fillStyle = '#F5F5F5'
+    ctx.fillStyle = '#F1F5F9'
     ctx.fillRect(M + 24, row3Y + 74, CW - 48, 48)
 
     const pCols = [M + 42, M + 560, M + 1020, M + 1260, M + 1580, M + CW - 42]
@@ -1227,19 +1511,24 @@ async function downloadHdReport() {
     pHeaders.forEach((h, i) => {
       ctx.textAlign = pAligns[i]
       ctx.font = `700 19px ${fontStack}`
-      ctx.fillStyle = '#404040'
+      ctx.fillStyle = '#475569'
       ctx.fillText(h, pCols[i], row3Y + 105)
     })
 
     const displayProds = productRows.value.slice(0, 4)
     displayProds.forEach((pr, idx) => {
       const py = row3Y + 162 + idx * 54
-      ctx.strokeStyle = '#EFEFEF'
+      ctx.strokeStyle = '#F1F5F9'
       ctx.lineWidth = 1.5
       ctx.beginPath()
       ctx.moveTo(M + 24, py + 18)
       ctx.lineTo(M + CW - 24, py + 18)
       ctx.stroke()
+
+      ctx.fillStyle = pr.color
+      ctx.beginPath()
+      ctx.arc(pCols[0] + 8, py - 7, 7, 0, Math.PI * 2)
+      ctx.fill()
 
       const vals = [
         pr.label,
@@ -1252,13 +1541,13 @@ async function downloadHdReport() {
       vals.forEach((v, ci) => {
         ctx.textAlign = pAligns[ci]
         ctx.font = ci === 0 || ci === 5 ? `800 20px ${fontStack}` : `500 20px ${fontStack}`
-        ctx.fillStyle = ci === 0 || ci === 5 ? '#0A0A0A' : '#404040'
-        ctx.fillText(v, pCols[ci], py)
+        ctx.fillStyle = ci === 5 ? '#059669' : ci === 0 ? '#0F172A' : '#475569'
+        ctx.fillText(v, ci === 0 ? pCols[ci] + 24 : pCols[ci], py)
       })
     })
 
     const pTotY = row3Y + 398
-    ctx.strokeStyle = '#737373'
+    ctx.strokeStyle = '#CBD5E1'
     ctx.lineWidth = 2.5
     ctx.beginPath()
     ctx.moveTo(M + 24, pTotY - 28)
@@ -1276,21 +1565,21 @@ async function downloadHdReport() {
     pTotVals.forEach((v, ci) => {
       ctx.textAlign = pAligns[ci]
       ctx.font = `800 20px ${fontStack}`
-      ctx.fillStyle = '#0A0A0A'
+      ctx.fillStyle = ci === 5 ? '#059669' : '#0F172A'
       ctx.fillText(v, pCols[ci], pTotY)
     })
 
-    // ROW 4: CHANNEL ATTRIBUTION & YIELD MATRIX
-    const row4Y = 1640
+    // ROW 4: CHANNEL ATTRIBUTION & YIELD MATRIX (y = 1626, h = 510)
+    const row4Y = 1626
     const row4H = 510
-    drawRoundRect(ctx, M, row4Y, CW, row4H, 18, '#FFFFFF', '#D4D4D4', 2)
+    drawRoundRect(ctx, M, row4Y, CW, row4H, 18, '#FFFFFF', '#E2E8F0', 2)
 
     ctx.textAlign = 'left'
     ctx.font = `800 24px ${fontStack}`
-    ctx.fillStyle = '#0A0A0A'
-    ctx.fillText('CHANNEL ATTRIBUTION & CONVERSION EFFICIENCY MATRIX', M + 36, row4Y + 50)
+    ctx.fillStyle = '#0F172A'
+    ctx.fillText('CHANNEL ATTRIBUTION & CONVERSION EFFICIENCY MATRIX', M + 34, row4Y + 50)
 
-    ctx.fillStyle = '#F5F5F5'
+    ctx.fillStyle = '#F1F5F9'
     ctx.fillRect(M + 24, row4Y + 74, CW - 48, 48)
 
     const cCols = [M + 42, M + 520, M + 790, M + 990, M + 1190, M + 1410, M + 1620, M + CW - 42]
@@ -1300,14 +1589,14 @@ async function downloadHdReport() {
     cHeaders.forEach((h, i) => {
       ctx.textAlign = cAligns[i]
       ctx.font = `700 19px ${fontStack}`
-      ctx.fillStyle = '#404040'
+      ctx.fillStyle = '#475569'
       ctx.fillText(h, cCols[i], row4Y + 105)
     })
 
     const displayChRows = channelRows.value.slice(0, 5)
     displayChRows.forEach((cr, idx) => {
       const cy = row4Y + 162 + idx * 54
-      ctx.strokeStyle = '#EFEFEF'
+      ctx.strokeStyle = '#F1F5F9'
       ctx.lineWidth = 1.5
       ctx.beginPath()
       ctx.moveTo(M + 24, cy + 18)
@@ -1326,14 +1615,14 @@ async function downloadHdReport() {
       ]
       vals.forEach((v, ci) => {
         ctx.textAlign = cAligns[ci]
-        ctx.font = [0, 5, 7].includes(ci) ? `800 20px ${fontStack}` : `500 20px ${fontStack}`
-        ctx.fillStyle = [0, 5, 7].includes(ci) ? '#0A0A0A' : '#404040'
+        ctx.font = [0, 5, 6, 7].includes(ci) ? `800 20px ${fontStack}` : `500 20px ${fontStack}`
+        ctx.fillStyle = ci === 5 ? '#0284C7' : ci === 6 || ci === 7 ? '#059669' : ci === 0 ? '#0F172A' : '#475569'
         ctx.fillText(v, cCols[ci], cy)
       })
     })
 
     const cTotY = row4Y + 462
-    ctx.strokeStyle = '#737373'
+    ctx.strokeStyle = '#CBD5E1'
     ctx.lineWidth = 2.5
     ctx.beginPath()
     ctx.moveTo(M + 24, cTotY - 28)
@@ -1353,41 +1642,41 @@ async function downloadHdReport() {
     cTotVals.forEach((v, ci) => {
       ctx.textAlign = cAligns[ci]
       ctx.font = `800 20px ${fontStack}`
-      ctx.fillStyle = '#0A0A0A'
+      ctx.fillStyle = ci === 5 ? '#0284C7' : ci === 6 || ci === 7 ? '#059669' : '#0F172A'
       ctx.fillText(v, cCols[ci], cTotY)
     })
 
-    // ROW 5: FOLLOW-UP CADENCE AUDIT
-    const row5Y = 2185
+    // ROW 5: FOLLOW-UP CADENCE AUDIT (y = 2168, h = 365)
+    const row5Y = 2168
     const row5H = 365
-    drawRoundRect(ctx, M, row5Y, CW, row5H, 18, '#FAFAFA', '#D4D4D4', 2)
+    drawRoundRect(ctx, M, row5Y, CW, row5H, 18, '#FFFFFF', '#E2E8F0', 2)
 
     ctx.textAlign = 'left'
     ctx.font = `800 24px ${fontStack}`
-    ctx.fillStyle = '#0A0A0A'
-    ctx.fillText(`FOLLOW-UP CADENCE AUDIT (n = ${cadence.value.n} CONTACTED LEADS)`, M + 36, row5Y + 52)
+    ctx.fillStyle = '#0F172A'
+    ctx.fillText(`FOLLOW-UP CADENCE AUDIT (n = ${cadence.value.n} CONTACTED LEADS)`, M + 34, row5Y + 52)
 
-    ctx.font = `500 21px ${fontStack}`
-    ctx.fillStyle = '#525252'
+    ctx.font = `600 21px ${fontStack}`
+    ctx.fillStyle = '#E11D48'
     ctx.fillText(
       `Pipeline bottleneck: ${cadence.value.stalledPct}% (${cadence.value.stalledCount} leads) contacted once with zero follow-up scheduled`,
-      M + 36,
+      M + 34,
       row5Y + 88
     )
 
-    const barX = M + 36
+    const barX = M + 34
     const barY = row5Y + 120
-    const barW = CW - 72
+    const barW = CW - 68
     const barH = 74
 
-    ctx.fillStyle = '#E5E5E5'
+    ctx.fillStyle = '#F1F5F9'
     ctx.fillRect(barX, barY, barW, barH)
 
     const segs = [
-      { count: cadence.value.stalledCount, pct: Number(cadence.value.stalledPct), col: '#171717', label: `${cadence.value.stalledPct}% (${cadence.value.stalledCount} leads) — Single-Touch, Zero Follow-Up` },
-      { count: cadence.value.scheduledOrMultiCount, pct: Number(cadence.value.scheduledOrMultiPct), col: '#737373', label: '' },
-      { count: cadence.value.closedCount, pct: Number(cadence.value.closedPct), col: '#D4D4D4', label: '' },
-      { count: cadence.value.repliedCount, pct: Number(cadence.value.repliedPct), col: '#404040', label: '' },
+      { count: cadence.value.stalledCount, pct: Number(cadence.value.stalledPct), col: '#F43F5E', label: `${cadence.value.stalledPct}% (${cadence.value.stalledCount} leads) — Single-Touch, Zero Follow-Up` },
+      { count: cadence.value.scheduledOrMultiCount, pct: Number(cadence.value.scheduledOrMultiPct), col: '#F59E0B', label: '' },
+      { count: cadence.value.repliedCount, pct: Number(cadence.value.repliedPct), col: '#10B981', label: '' },
+      { count: cadence.value.closedCount, pct: Number(cadence.value.closedPct), col: '#94A3B8', label: '' },
     ]
 
     let curX = barX
@@ -1398,7 +1687,7 @@ async function downloadHdReport() {
       ctx.fillRect(curX, barY, sw, barH)
       if (s.label && sw > 520) {
         ctx.textAlign = 'center'
-        ctx.font = `700 22px ${fontStack}`
+        ctx.font = `800 22px ${fontStack}`
         ctx.fillStyle = '#FFFFFF'
         ctx.fillText(s.label, curX + sw / 2, barY + 45)
       }
@@ -1406,38 +1695,37 @@ async function downloadHdReport() {
     }
 
     const legendItems = [
-      { col: '#171717', txt: `${cadence.value.stalledCount} Single-Touch Stalled (${cadence.value.stalledPct}%)` },
-      { col: '#737373', txt: `${cadence.value.scheduledOrMultiCount} Multi-Touch / Scheduled FU (${cadence.value.scheduledOrMultiPct}%)` },
-      { col: '#D4D4D4', txt: `${cadence.value.closedCount} Closed / No Response (${cadence.value.closedPct}%)` },
-      { col: '#404040', txt: `${cadence.value.repliedCount} Replied / Active (${cadence.value.repliedPct}%)` },
+      { col: '#F43F5E', txt: `${cadence.value.stalledCount} Single-Touch Stalled (${cadence.value.stalledPct}%)` },
+      { col: '#F59E0B', txt: `${cadence.value.scheduledOrMultiCount} Multi-Touch / Scheduled FU (${cadence.value.scheduledOrMultiPct}%)` },
+      { col: '#10B981', txt: `${cadence.value.repliedCount} Replied / Active (${cadence.value.repliedPct}%)` },
+      { col: '#94A3B8', txt: `${cadence.value.closedCount} Closed / No Response (${cadence.value.closedPct}%)` },
     ]
 
     legendItems.forEach((leg, idx) => {
       const colIdx = idx % 2
       const rowIdx = Math.floor(idx / 2)
-      const lx = M + 36 + colIdx * 920
+      const lx = M + 34 + colIdx * 930
       const ly = row5Y + 242 + rowIdx * 48
 
       ctx.fillStyle = leg.col
-      ctx.fillRect(lx, ly - 18, 22, 22)
-      ctx.strokeStyle = '#A3A3A3'
-      ctx.lineWidth = 1
-      ctx.strokeRect(lx, ly - 18, 22, 22)
+      ctx.beginPath()
+      ctx.arc(lx + 11, ly - 7, 11, 0, Math.PI * 2)
+      ctx.fill()
 
       ctx.textAlign = 'left'
       ctx.font = `700 21px ${fontStack}`
-      ctx.fillStyle = '#262626'
+      ctx.fillStyle = '#1E293B'
       ctx.fillText(leg.txt, lx + 34, ly)
     })
 
     // FOOTER
     ctx.textAlign = 'left'
-    ctx.font = `500 20px ${fontStack}`
-    ctx.fillStyle = '#737373'
-    ctx.fillText(`Source: Internal CRM & Product Billing Dataset (N = ${metrics.value.totalLeads} Leads)`, M, 2615)
+    ctx.font = `600 20px ${fontStack}`
+    ctx.fillStyle = '#64748B'
+    ctx.fillText(`Source: Ixiera CRM & Product Billing Dataset (N = ${metrics.value.totalLeads} Leads)`, M, 2605)
 
     ctx.textAlign = 'right'
-    ctx.fillText(`Generated ${todayFormatted.value}  •  Page 1 of 1`, M + CW, 2615)
+    ctx.fillText(`Generated ${todayFormatted.value}  •  ixiera.online`, M + CW, 2605)
 
     const blob: Blob | null = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.96))
     if (!blob) throw new Error('Gagal merender canvas')
