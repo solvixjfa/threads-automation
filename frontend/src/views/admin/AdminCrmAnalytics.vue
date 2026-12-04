@@ -109,6 +109,82 @@
         </div>
       </div>
 
+      <!-- AUTO-CAPTION & COPYWRITING GENERATOR (0 TOKEN / RULE-BASED) -->
+      <div class="card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <FileText class="w-4 h-4 theme-text-muted" />
+              <h2 class="text-sm font-bold">Auto-Caption &amp; Copywriting Laporan</h2>
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border theme-border theme-bg-sec theme-text-muted">
+                0 Token • Auto Data
+              </span>
+            </div>
+            <p class="text-[11px] theme-text-muted mt-0.5">
+              Caption otomatis mengikuti filter &amp; angka BI aktif. Siap tempel bareng gambar HD atau lempar ke Gemini/GPT.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              v-if="isCaptionEdited"
+              type="button"
+              @click="resetCaptionEdit"
+              class="btn btn-secondary btn-sm text-xs"
+            >
+              Reset Teks
+            </button>
+            <button
+              type="button"
+              @click="copyCaption"
+              class="btn btn-primary btn-sm flex items-center gap-1.5 font-bold"
+            >
+              <Check v-if="copiedCaption" class="w-3.5 h-3.5" />
+              <Copy v-else class="w-3.5 h-3.5" />
+              <span>{{ copiedCaption ? 'Tersalin' : 'Copy Teks' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ANGLE TABS -->
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="tab in CAPTION_TABS"
+            :key="tab.key"
+            type="button"
+            @click="selectCaptionAngle(tab.key)"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition"
+            :class="captionAngle === tab.key
+              ? 'bg-white text-black border-white'
+              : 'theme-bg-sec theme-border theme-text-muted hover:opacity-90'"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+
+        <!-- EDITABLE OUTPUT BOX -->
+        <div>
+          <textarea
+            v-model="displayedCaption"
+            rows="7"
+            class="input w-full text-xs leading-relaxed font-mono resize-y"
+          ></textarea>
+          <div class="flex items-center justify-between mt-1.5 text-[11px] theme-text-muted">
+            <span>{{ captionHint }}</span>
+            <span
+              v-if="captionAngle !== 'ai_prompt'"
+              class="font-bold"
+              :class="displayedCaption.length > 500 ? 'text-white underline' : ''"
+            >
+              {{ displayedCaption.length }} / 500 karakter
+            </span>
+            <span v-else class="font-bold">
+              {{ displayedCaption.length }} karakter
+            </span>
+          </div>
+        </div>
+      </div>
+
       <!-- ROW 1: 4 MONOCHROME KPI SCORECARDS -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="card p-3.5 border-t-2 border-t-neutral-500">
@@ -504,7 +580,7 @@ import {
 import { Bar, Doughnut, Line } from 'vue-chartjs'
 import { supabase } from '../../lib/supabase'
 import { useNotify } from '../../composables/useNotify'
-import { RefreshCw, Download, Filter, TrendingUp, BarChart3, PieChart } from 'lucide-vue-next'
+import { RefreshCw, Download, Filter, TrendingUp, BarChart3, PieChart, Copy, Check, FileText } from 'lucide-vue-next'
 import {
   type PlatformKey,
   type CrmLead,
@@ -993,6 +1069,145 @@ const templateRows = computed(() => {
 })
 
 // =========================================================================
+// ZERO-TOKEN RULE-BASED CAPTION & COPYWRITING GENERATOR
+// =========================================================================
+type CaptionAngleKey = 'bip' | 'funnel' | 'short' | 'ai_prompt'
+
+const CAPTION_TABS: { key: CaptionAngleKey; label: string }[] = [
+  { key: 'bip', label: 'Build in Public' },
+  { key: 'funnel', label: 'Funnel Breakdown' },
+  { key: 'short', label: 'Singkat + Gambar' },
+  { key: 'ai_prompt', label: 'Prompt Gemini / GPT' },
+]
+
+const captionAngle = ref<CaptionAngleKey>('bip')
+const customCaption = ref('')
+const isCaptionEdited = ref(false)
+const copiedCaption = ref(false)
+
+function selectCaptionAngle(key: CaptionAngleKey) {
+  captionAngle.value = key
+  isCaptionEdited.value = false
+}
+
+function resetCaptionEdit() {
+  isCaptionEdited.value = false
+}
+
+const captionHint = computed(() => {
+  if (captionAngle.value === 'ai_prompt') {
+    return 'Copy & paste ke Gemini / ChatGPT untuk variasi hook lebih lanjut'
+  }
+  return 'Bisa langsung diedit di kotak ini sebelum di-copy ke Threads'
+})
+
+const autoCaptionText = computed(() => {
+  const m = metrics.value
+  const c = cadence.value
+  const topCh = channelRows.value[0]
+  const topChText = topCh ? `${topCh.channel} (${topCh.replyRatePct}% reply)` : 'Cold DM'
+  const topProd = productRows.value[0]
+
+  if (captionAngle.value === 'bip') {
+    return `Update data outreach Ixiera (${periodLabel.value}):
+
+• Total pipeline: ${m.totalLeads} leads
+• Sudah dihubungi: ${m.contacted} (${m.coveragePct}%)
+• Dibalas: ${m.replied} (${m.replyRatePct}% reply rate)
+• Registrasi / Trial: ${m.registeredTotal} user (${m.paidCount} paid)
+
+Channel paling responsif sejauh ini: ${topChText}.
+PR terbesar sekarang: ${c.stalledPct}% (${c.stalledCount} leads) baru 1x kontak dan belum dijadwalkan follow-up.
+
+Pelajarannya simpel: distribusi jauh lebih menentukan daripada nambah fitur terus.`
+  }
+
+  if (captionAngle.value === 'funnel') {
+    const prodLine = topProd
+      ? `Paket paling diminati: ${topProd.label} (${topProd.leadsCount} user).`
+      : 'Fokus saat ini mendorong konversi dari trial ke paket berbayar.'
+    return `Bedah angka konversi dari ${m.totalLeads} prospek (${platformLabel.value}):
+
+1. Captured: ${m.totalLeads} leads
+2. Contacted: ${m.contacted} (${m.coveragePct}%)
+3. Warm / Replied: ${m.interestedOrWarm}
+4. Daftar / Trial: ${m.registeredTotal}
+5. Paid Customer: ${m.paidCount} (${m.paidRatePct}% dari total kontak)
+
+${prodLine}
+Detail grafiknya ada di gambar terlampir. Bagian mana yang biasanya paling bocor di funnel kalian?`
+  }
+
+  if (captionAngle.value === 'short') {
+    return `Snapshot data (${periodLabel.value}):
+
+${m.contacted} outreach terkirim → ${m.replied} balasan (${m.replyRatePct}%) → ${m.registeredTotal} akun terdaftar (${m.paidCount} paid).
+
+Masih ada ${c.stalledCount} leads (${c.stalledPct}%) yang nyangkut di sentuhan pertama tanpa follow-up. Beresin eksekusi dulu sebelum ekspansi channel baru.`
+  }
+
+  const chSummary = channelRows.value
+    .slice(0, 4)
+    .map(ch => `- ${ch.channel} (${ch.platformLabel}): ${ch.contacted} sent, ${ch.replied} reply (${ch.replyRatePct}%), ${ch.paid} paid`)
+    .join('\n') || '- Belum ada data channel'
+
+  const prodSummary = productRows.value
+    .slice(0, 4)
+    .map(p => `- ${p.label}: ${p.leadsCount} user (${p.sharePct}%), MRR Rp ${p.totalMrr.toLocaleString('id-ID')}`)
+    .join('\n') || '- Belum ada user terdaftar'
+
+  return `Buatkan 3 opsi caption Threads (maksimal 450 karakter per opsi, gaya bahasa santai, jujur, tidak lebay, tanpa emoji berlebihan) untuk menemani gambar laporan BI berikut:
+
+Periode: ${periodLabel.value} | Platform: ${platformLabel.value}
+- Total Pipeline: ${m.totalLeads} leads (${m.uncontacted} belum dikontak)
+- Contacted: ${m.contacted} (${m.coveragePct}%)
+- Replied: ${m.replied} (${m.replyRatePct}%) | Warm: ${m.interestedOrWarm}
+- Registered/Trial: ${m.registeredTotal} | Paid: ${m.paidCount} (${m.paidRatePct}%)
+- Attributed MRR: Rp ${m.attributedMrr.toLocaleString('id-ID')}
+- Bottleneck Follow-Up: ${c.stalledCount} leads (${c.stalledPct}%) baru 1x kontak tanpa jadwal follow-up
+
+Performa Channel:
+${chSummary}
+
+Distribusi Produk:
+${prodSummary}`
+})
+
+const displayedCaption = computed({
+  get: () => (isCaptionEdited.value ? customCaption.value : autoCaptionText.value),
+  set: (val: string) => {
+    customCaption.value = val
+    isCaptionEdited.value = true
+  },
+})
+
+async function copyCaption() {
+  const text = displayedCaption.value
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+  copiedCaption.value = true
+  showToast(
+    captionAngle.value === 'ai_prompt'
+      ? 'Prompt data BI disalin! Siap paste ke Gemini / GPT.'
+      : 'Caption disalin! Siap paste ke Threads.',
+    'success'
+  )
+  setTimeout(() => {
+    copiedCaption.value = false
+  }, 2000)
+}
+
+// =========================================================================
 // CHART.JS CONFIGURATIONS (STRICT EDITORIAL MONOCHROME)
 // =========================================================================
 const dailyTrendData = computed(() => {
@@ -1287,7 +1502,6 @@ function renderOffscreenChart(width: number, height: number, config: ChartConfig
       devicePixelRatio: 1,
     },
   })
-  // Capture snapshot canvas and clean up Chart.js instance
   const snap = document.createElement('canvas')
   snap.width = width
   snap.height = height
@@ -1345,18 +1559,15 @@ async function downloadHdReport() {
     const ctx = canvas.getContext('2d')!
     const fontStack = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
 
-    // Pure White Editorial Paper
     ctx.fillStyle = '#FFFFFF'
     ctx.fillRect(0, 0, W, H)
 
     const M = 100
-    const CW = W - M * 2 // 1960
+    const CW = W - M * 2
 
-    // Top Black Rule
     ctx.fillStyle = '#0A0A0A'
     ctx.fillRect(M, 70, CW, 8)
 
-    // Header
     ctx.font = `700 20px ${fontStack}`
     ctx.fillStyle = '#525252'
     ctx.textAlign = 'left'
@@ -1374,9 +1585,7 @@ async function downloadHdReport() {
       218
     )
 
-    // =====================================================================
-    // ROW 1: 4 MONOCHROME KPI CARDS (y = 248, h = 175)
-    // =====================================================================
+    // ROW 1: 4 MONOCHROME KPI CARDS
     const kpiCards = [
       {
         title: 'TOTAL PIPELINE',
@@ -1428,9 +1637,7 @@ async function downloadHdReport() {
       ctx.fillText(fitText(ctx, k.sub, kpiW - 40), kx + 26, ky + 148)
     })
 
-    // =====================================================================
-    // ROW 2: CHART.JS LINE CHART — 14-DAY MOMENTUM (y = 445, h = 410)
-    // =====================================================================
+    // ROW 2: CHART.JS LINE CHART — 14-DAY MOMENTUM
     const row2Y = 445
     const row2H = 410
     drawRoundRect(ctx, M, row2Y, CW, row2H, 16, '#FFFFFF', '#D4D4D4', 2)
@@ -1497,15 +1704,12 @@ async function downloadHdReport() {
     })
     ctx.drawImage(lineSnap, M + 30, row2Y + 90)
 
-    // =====================================================================
-    // ROW 3: 2-COLUMN CHART.JS BAR CHARTS (y = 877, h = 470)
-    // =====================================================================
+    // ROW 3: 2-COLUMN CHART.JS BAR CHARTS
     const colGap = 24
-    const colW = (CW - colGap) / 2 // 968
+    const colW = (CW - colGap) / 2
     const row3Y = 877
     const row3H = 470
 
-    // Left Card: Grouped Bar Chart (Channel Volume vs Reply Rate)
     drawRoundRect(ctx, M, row3Y, colW, row3H, 16, '#FFFFFF', '#D4D4D4', 2)
     ctx.textAlign = 'left'
     ctx.font = `800 22px ${fontStack}`
@@ -1571,7 +1775,6 @@ async function downloadHdReport() {
     })
     ctx.drawImage(chBarSnap, M + 28, row3Y + 92)
 
-    // Right Card: Horizontal Funnel Bar Chart
     const rx = M + colW + colGap
     drawRoundRect(ctx, rx, row3Y, colW, row3H, 16, '#FFFFFF', '#D4D4D4', 2)
     ctx.textAlign = 'left'
@@ -1616,13 +1819,10 @@ async function downloadHdReport() {
     })
     ctx.drawImage(funnelSnap, rx + 28, row3Y + 92)
 
-    // =====================================================================
-    // ROW 4: 2-COLUMN CHART.JS DOUGHNUT CHARTS (y = 1369, h = 420)
-    // =====================================================================
+    // ROW 4: 2-COLUMN CHART.JS DOUGHNUT CHARTS
     const row4Y = 1369
     const row4H = 420
 
-    // Left Card: Follow-Up Cadence Doughnut
     drawRoundRect(ctx, M, row4Y, colW, row4H, 16, '#FFFFFF', '#D4D4D4', 2)
     ctx.textAlign = 'left'
     ctx.font = `800 22px ${fontStack}`
@@ -1691,7 +1891,6 @@ async function downloadHdReport() {
       ctx.fillText(leg.val, lx + colW - 404, ly + 8)
     })
 
-    // Right Card: Product & Plan Tier Mix Doughnut
     drawRoundRect(ctx, rx, row4Y, colW, row4H, 16, '#FFFFFF', '#D4D4D4', 2)
     ctx.textAlign = 'left'
     ctx.font = `800 22px ${fontStack}`
@@ -1749,9 +1948,7 @@ async function downloadHdReport() {
       ctx.fillText('Belum ada prospek yang terdaftar pada filter ini.', rx + colW / 2, row4Y + 240)
     }
 
-    // =====================================================================
-    // ROW 5: PRODUCT & PLAN ATTRIBUTION MATRIX (y = 1811, h = 370)
-    // =====================================================================
+    // ROW 5: PRODUCT & PLAN ATTRIBUTION MATRIX
     const row5Y = 1811
     const row5H = 370
     drawRoundRect(ctx, M, row5Y, CW, row5H, 16, '#FFFFFF', '#D4D4D4', 2)
@@ -1828,9 +2025,7 @@ async function downloadHdReport() {
       ctx.fillText(v, pCols[ci], pTotY)
     })
 
-    // =====================================================================
-    // ROW 6: CHANNEL EFFICIENCY MATRIX (y = 2203, h = 395)
-    // =====================================================================
+    // ROW 6: CHANNEL EFFICIENCY MATRIX
     const row6Y = 2203
     const row6H = 395
     drawRoundRect(ctx, M, row6Y, CW, row6H, 16, '#FFFFFF', '#D4D4D4', 2)
@@ -1906,9 +2101,7 @@ async function downloadHdReport() {
       ctx.fillText(v, cCols[ci], cTotY)
     })
 
-    // =====================================================================
-    // FOOTER (y = 2642)
-    // =====================================================================
+    // FOOTER
     ctx.textAlign = 'left'
     ctx.font = `600 19px ${fontStack}`
     ctx.fillStyle = '#525252'
