@@ -1,38 +1,41 @@
 <template>
-  <div class="space-y-1 relative" ref="dropdownRef">
+  <div class="space-y-1 relative" ref="dropdownRef" @keydown.esc="isOpen = false">
     <label v-if="label" class="label">{{ label }}</label>
-    
-    <button 
+
+    <button
       type="button"
       @click="toggle"
       :disabled="disabled"
-      class="input w-full flex items-center justify-between text-left transition-colors"
-      :class="{ 'opacity-50 cursor-not-allowed': disabled }"
+      class="input w-full flex items-center justify-between gap-2 text-left"
+      :class="{ 'opacity-50 cursor-not-allowed': disabled, 'border-[var(--text-primary)]': isOpen }"
     >
       <span class="truncate" :class="!selectedLabel ? 'theme-text-muted' : 'theme-text'">
         {{ selectedLabel || placeholder || 'Select...' }}
       </span>
-      <svg class="w-4 h-4 shrink-0 transition-transform theme-text-muted" :class="{ 'rotate-180': isOpen }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg class="w-4 h-4 shrink-0 transition-transform duration-150 theme-text-muted" :class="{ 'rotate-180': isOpen }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
       </svg>
     </button>
 
-    <!-- DROPDOWN LIST PAKAI CUSTOM THEME LU -->
-    <div 
-      v-if="isOpen" 
-      class="absolute z-[100] w-full mt-1 rounded-lg shadow-xl overflow-hidden border theme-bg-sec theme-border"
+    <div
+      v-if="isOpen"
+      class="absolute z-[100] w-full mt-1.5 rounded-xl overflow-hidden border theme-bg-elevated"
+      style="border-color: var(--border-strong); box-shadow: var(--shadow-elevated);"
     >
-      <ul class="max-h-60 overflow-y-auto py-1">
-        <li 
-          v-for="opt in options" 
+      <ul class="max-h-60 overflow-y-auto py-1 divide-y divide-transparent">
+        <li
+          v-for="opt in options"
           :key="opt.value"
           @click="select(opt.value)"
-          class="px-3 py-2.5 text-sm cursor-pointer transition-colors truncate hover:opacity-80"
-          :class="modelValue === opt.value ? 'font-bold theme-text theme-bg' : 'theme-text-muted'"
+          class="px-3 py-2 text-sm cursor-pointer flex items-center justify-between gap-2 transition-colors"
+          :class="modelValue === opt.value ? 'font-semibold theme-text theme-bg-hover' : 'theme-text-sec hover:theme-bg-hover hover:theme-text'"
         >
-          {{ opt.label }}
+          <span class="truncate">{{ opt.label }}</span>
+          <svg v-if="modelValue === opt.value" class="w-3.5 h-3.5 shrink-0 theme-text" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+          </svg>
         </li>
-        <li v-if="options.length === 0" class="px-3 py-3 text-sm theme-text-muted italic text-center">
+        <li v-if="options.length === 0" class="px-3 py-3 text-xs theme-text-muted text-center">
           No options available
         </li>
       </ul>
@@ -45,14 +48,13 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 
 const props = defineProps<{
   modelValue: string
-  options: { label: string, value: string }[]
+  options: { label: string; value: string }[]
   label?: string
   placeholder?: string
   disabled?: boolean
 }>()
 
 const emit = defineEmits(['update:modelValue'])
-
 const isOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 

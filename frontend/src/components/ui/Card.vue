@@ -1,8 +1,8 @@
 <template>
-  <div :class="['card transition-all duration-200', { 'hover:shadow-md border-[var(--border-strong)]': hover, 'p-5': padding }]">
-    <div v-if="$slots.header" class="mb-4"><slot name="header" /></div>
+  <div :class="['card', { 'card-hover': hover, 'p-5': padding }]">
+    <div v-if="$slots.header" class="mb-4 pb-3 divider"><slot name="header" /></div>
     <slot />
-    <div v-if="$slots.footer" class="mt-4 pt-4 divider"><slot name="footer" /></div>
+    <div v-if="$slots.footer" class="mt-4 pt-4 border-t theme-border"><slot name="footer" /></div>
   </div>
 </template>
 
