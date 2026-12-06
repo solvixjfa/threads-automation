@@ -20,8 +20,17 @@
           <div>
             <div class="text-sm font-bold leading-tight">Bantuan Ixiera</div>
             <div class="text-[11px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-              <span>{{ mode === 'live' ? 'Terhubung dengan Admin' : 'Jawaban Instan & Admin' }}</span>
+              <span
+                class="w-1.5 h-1.5 rounded-full inline-block"
+                :class="mode === 'live' && sessionStatus === 'closed' ? 'bg-amber-400' : 'bg-emerald-400'"
+              ></span>
+              <span>
+                {{
+                  mode === 'live'
+                    ? (sessionStatus === 'closed' ? 'Sesi Ditutup Admin' : 'Terhubung dengan Admin')
+                    : 'Jawaban Instan & Admin'
+                }}
+              </span>
             </div>
           </div>
         </div>
@@ -92,7 +101,7 @@
           >
             <span class="flex items-center gap-2">
               <Headphones class="w-3.5 h-3.5" />
-              <span>Chat dengan Admin</span>
+              <span>{{ sessionId && sessionStatus === 'open' ? 'Lanjutkan Chat Admin' : 'Chat dengan Admin' }}</span>
             </span>
             <ChevronRight class="w-3.5 h-3.5 shrink-0" />
           </button>
@@ -180,9 +189,41 @@
               {{ m.sender_role === 'admin' ? 'Admin Ixiera' : m.sender_role === 'bot' ? 'Sistem' : 'Anda' }} • {{ formatClock(m.created_at) }}
             </span>
           </div>
+
+          <!-- CLOSED SESSION NOTICE -->
+          <div
+            v-if="sessionStatus === 'closed'"
+            class="p-3 rounded-xl bg-[#16161a] border border-zinc-700 text-center space-y-2 mt-2"
+          >
+            <p class="text-xs text-zinc-300">
+              Sesi percakapan ini telah ditutup oleh Admin.
+            </p>
+            <button
+              type="button"
+              @click="startNewSession"
+              class="w-full py-2.5 px-3 rounded-xl bg-white text-black font-bold text-xs hover:bg-zinc-200 transition-colors"
+            >
+              Mulai Sesi Chat Baru
+            </button>
+          </div>
         </div>
 
-        <form @submit.prevent="sendLiveFollowUp" class="p-3 bg-[#121215] border-t border-zinc-800 flex gap-2 shrink-0">
+        <div v-if="liveError" class="px-3 py-1.5 bg-red-950/60 border-t border-red-900/60 text-[11px] text-red-300 shrink-0">
+          {{ liveError }}
+        </div>
+
+        <div v-if="sessionStatus === 'closed'" class="p-3 bg-[#121215] border-t border-zinc-800 shrink-0">
+          <button
+            type="button"
+            @click="startNewSession"
+            class="w-full py-2.5 rounded-xl bg-white text-black font-bold text-xs hover:bg-zinc-200 transition-colors flex items-center justify-center gap-1.5"
+          >
+            <Headphones class="w-3.5 h-3.5" />
+            <span>Mulai Sesi Baru</span>
+          </button>
+        </div>
+
+        <form v-else @submit.prevent="sendLiveFollowUp" class="p-3 bg-[#121215] border-t border-zinc-800 flex gap-2 shrink-0">
           <input
             v-model.trim="liveInput"
             type="text"
@@ -209,7 +250,7 @@
       class="h-12 px-4 rounded-full bg-white text-black font-bold text-xs shadow-xl hover:bg-zinc-200 active:scale-95 transition-all flex items-center gap-2 border border-zinc-300"
     >
       <MessageSquare class="w-4 h-4" />
-      <span>{{ isOpen ? 'Tutup' : sessionId ? 'Chat Admin' : 'Tanya Ixiera' }}</span>
+      <span>{{ isOpen ? 'Tutup' : sessionId && sessionStatus === 'open' ? 'Chat Admin' : 'Tanya Ixiera' }}</span>
     </button>
   </div>
 </template>
@@ -239,7 +280,7 @@ interface ChatMessage {
   created_at: string
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'https://threads-automation-r9so.onrender.com').replace(/\/$/, '')
+const API_BASE = (import.meta.env.VITE_API_URL || 'https://api.ixiera.online').replace(/\/$/, '')
 const STORAGE_KEY = 'ixiera_support_session_v1'
 
 const FAQ_NODES: Record<string, FaqOption> = {
@@ -293,11 +334,13 @@ const lastFaqTopic = ref<string>('')
 
 const visitorToken = ref('')
 const sessionId = ref('')
+const sessionStatus = ref<'open' | 'closed'>('open')
 const formName = ref('')
 const formEmail = ref('')
 const formMessage = ref('')
 const submitting = ref(false)
 const errorMsg = ref('')
+const liveError = ref('')
 
 const liveMessages = ref<ChatMessage[]>([])
 const liveInput = ref('')
@@ -328,15 +371,68 @@ function closeWidget() {
   isOpen.value = false
 }
 
-function toggleWidget() {
+function startNewSession() {
+  if (realtimeChannel) {
+    try {
+      supabase.removeChannel(realtimeChannel)
+    } catch {
+      // ignore cleanup error
+    }
+    realtimeChannel = null
+  }
+  localStorage.removeItem(STORAGE_KEY)
+  sessionId.value = ''
+  sessionStatus.value = 'open'
+  liveMessages.value = []
+  liveInput.value = ''
+  liveError.value = ''
+  errorMsg.value = ''
+  formMessage.value = ''
+  mode.value = 'handover'
+}
+
+async function checkSessionStatus() {
+  if (!sessionId.value) return
+  try {
+    const { data, error } = await supabase
+      .schema('threads')
+      .from('chat_sessions')
+      .select('id, status')
+      .eq('id', sessionId.value)
+      .maybeSingle()
+
+    if (!error && data) {
+      sessionStatus.value = data.status === 'closed' ? 'closed' : 'open'
+      return
+    }
+
+    // Fallback check via backend API if direct table read is restricted
+    const res = await fetch(
+      `${API_BASE}/api/v1/chat/session/${encodeURIComponent(sessionId.value)}?visitor_token=${encodeURIComponent(visitorToken.value)}`
+    )
+    if (res.ok) {
+      const json = await res.json()
+      if (json?.session?.status) {
+        sessionStatus.value = json.session.status === 'closed' ? 'closed' : 'open'
+      }
+    } else if (res.status === 404) {
+      sessionStatus.value = 'closed'
+    }
+  } catch {
+    // Keep current state silently on transient network hiccup
+  }
+}
+
+async function toggleWidget() {
   isOpen.value = !isOpen.value
   if (!isOpen.value) {
     isFullScreen.value = false
     return
   }
   if (sessionId.value) {
+    await checkSessionStatus()
     mode.value = 'live'
-    fetchLiveMessages()
+    await fetchLiveMessages()
     scrollContainer(liveBodyRef.value)
   } else {
     scrollContainer(faqBodyRef.value)
@@ -351,10 +447,15 @@ function handleFaqChoice(opt: FaqOption) {
   scrollContainer(faqBodyRef.value)
 }
 
-function openHandoverForm() {
+async function openHandoverForm() {
   if (sessionId.value) {
+    await checkSessionStatus()
+    if (sessionStatus.value === 'closed') {
+      startNewSession()
+      return
+    }
     mode.value = 'live'
-    fetchLiveMessages()
+    await fetchLiveMessages()
     return
   }
   errorMsg.value = ''
@@ -386,26 +487,39 @@ async function submitHandover() {
     })
 
     if (!res.ok) {
-      throw new Error('Gagal mengirim pesan ke server')
+      let detail = 'Gagal terhubung ke server. Silakan coba lagi.'
+      try {
+        const errJson = await res.json()
+        if (errJson?.detail) detail = errJson.detail
+      } catch {
+        // ignore json parse error
+      }
+      throw new Error(detail)
     }
 
     const data = await res.json()
     if (data?.session?.id) {
       sessionId.value = data.session.id
+      sessionStatus.value = data.session.status === 'closed' ? 'closed' : 'open'
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
           sessionId: data.session.id,
           visitorName: formName.value,
+          visitorEmail: formEmail.value || '',
         })
       )
       formMessage.value = ''
+      liveError.value = ''
       mode.value = 'live'
       await fetchLiveMessages()
       subscribeRealtime(data.session.id)
     }
   } catch (err: any) {
-    errorMsg.value = err?.message || 'Terjadi kesalahan. Coba kirim ulang.'
+    errorMsg.value =
+      err?.name === 'TypeError'
+        ? 'Koneksi ke server gagal. Periksa internet lalu coba lagi.'
+        : err?.message || 'Terjadi kesalahan. Coba kirim ulang.'
   } finally {
     submitting.value = false
   }
@@ -413,23 +527,33 @@ async function submitHandover() {
 
 async function fetchLiveMessages() {
   if (!sessionId.value) return
-  const { data, error } = await supabase
-    .schema('threads')
-    .from('chat_messages')
-    .select('*')
-    .eq('session_id', sessionId.value)
-    .order('created_at', { ascending: true })
+  try {
+    const { data, error } = await supabase
+      .schema('threads')
+      .from('chat_messages')
+      .select('*')
+      .eq('session_id', sessionId.value)
+      .order('created_at', { ascending: true })
 
-  if (!error && data) {
-    liveMessages.value = data as ChatMessage[]
-    scrollContainer(liveBodyRef.value)
+    if (!error && data) {
+      liveMessages.value = data as ChatMessage[]
+      scrollContainer(liveBodyRef.value)
+    }
+  } catch {
+    // Ignore transient polling error
   }
 }
 
 async function sendLiveFollowUp() {
   if (!sessionId.value || !liveInput.value || submitting.value) return
+  if (sessionStatus.value === 'closed') {
+    liveError.value = 'Sesi telah ditutup. Klik "Mulai Sesi Baru" untuk mengirim pesan.'
+    return
+  }
+
   const text = liveInput.value
   liveInput.value = ''
+  liveError.value = ''
   submitting.value = true
 
   try {
@@ -442,9 +566,24 @@ async function sendLiveFollowUp() {
         message: text,
       }),
     })
-    if (res.ok) {
-      await fetchLiveMessages()
+
+    if (res.status === 409 || res.status === 404) {
+      sessionStatus.value = 'closed'
+      liveInput.value = text
+      liveError.value = 'Sesi ini sudah ditutup oleh Admin. Klik "Mulai Sesi Baru".'
+      return
     }
+
+    if (!res.ok) {
+      liveInput.value = text
+      liveError.value = 'Gagal mengirim pesan. Coba lagi.'
+      return
+    }
+
+    await fetchLiveMessages()
+  } catch {
+    liveInput.value = text
+    liveError.value = 'Koneksi terputus saat mengirim pesan. Silakan coba lagi.'
   } finally {
     submitting.value = false
   }
@@ -452,7 +591,11 @@ async function sendLiveFollowUp() {
 
 function subscribeRealtime(sid: string) {
   if (realtimeChannel) {
-    supabase.removeChannel(realtimeChannel)
+    try {
+      supabase.removeChannel(realtimeChannel)
+    } catch {
+      // ignore
+    }
   }
   realtimeChannel = supabase
     .channel(`visitor-chat-${sid}`)
@@ -472,6 +615,20 @@ function subscribeRealtime(sid: string) {
         }
       }
     )
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'threads',
+        table: 'chat_sessions',
+        filter: `id=eq.${sid}`,
+      },
+      (payload: any) => {
+        if (payload?.new?.status) {
+          sessionStatus.value = payload.new.status === 'closed' ? 'closed' : 'open'
+        }
+      }
+    )
     .subscribe()
 }
 
@@ -488,6 +645,8 @@ onMounted(async () => {
       if (parsed?.sessionId) {
         sessionId.value = parsed.sessionId
         formName.value = parsed.visitorName || ''
+        formEmail.value = parsed.visitorEmail || ''
+        await checkSessionStatus()
         await fetchLiveMessages()
         subscribeRealtime(parsed.sessionId)
       }
@@ -496,15 +655,22 @@ onMounted(async () => {
     }
   }
 
-  pollTimer = window.setInterval(() => {
+  pollTimer = window.setInterval(async () => {
     if (isOpen.value && mode.value === 'live' && sessionId.value) {
-      fetchLiveMessages()
+      await checkSessionStatus()
+      await fetchLiveMessages()
     }
   }, 6000)
 })
 
 onUnmounted(() => {
-  if (realtimeChannel) supabase.removeChannel(realtimeChannel)
+  if (realtimeChannel) {
+    try {
+      supabase.removeChannel(realtimeChannel)
+    } catch {
+      // ignore
+    }
+  }
   if (pollTimer) clearInterval(pollTimer)
 })
 </script>

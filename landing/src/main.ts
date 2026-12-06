@@ -25,14 +25,9 @@ try {
 
   const app = createApp(App)
 
-  // Nangkep error di dalam komponen Vue
-  app.config.errorHandler = (err: any, instance, info) => {
-    document.body.innerHTML = `
-      <div style="padding: 20px; font-family: monospace; background: #000; color: #ff5555; min-height: 100vh;">
-        <h1 style="color: #fff;">🚨 VUE COMPONENT CRASH 🚨</h1>
-        <pre style="white-space: pre-wrap;">${err}\n\nInfo: ${info}</pre>
-      </div>
-    `
+  // Log error komponen tanpa menghancurkan UI saat gangguan jaringan sementara
+  app.config.errorHandler = (err: any, _instance, info) => {
+    console.error('[Vue Error]', err, info)
   }
 
   app.use(createPinia())

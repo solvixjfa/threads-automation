@@ -240,6 +240,8 @@ async def send_visitor_message(payload: SendVisitorMessageRequest):
         raise HTTPException(status_code=404, detail="Sesi chat tidak ditemukan")
 
     session = sess_res.data[0]
+    if session.get("status") == "closed":
+        raise HTTPException(status_code=409, detail="Sesi chat telah ditutup oleh admin. Silakan mulai sesi baru.")
     prev_unread = int(session.get("unread_admin", 0))
 
     msg_res = (
@@ -269,6 +271,25 @@ async def send_visitor_message(payload: SendVisitorMessageRequest):
         )
 
     return {"message": msg_res.data[0] if msg_res.data else None}
+
+
+
+
+@router.get("/session/{session_id}")
+async def get_visitor_session_status(session_id: str, visitor_token: str):
+    db = get_supabase()
+    res = (
+        db.schema("threads")
+        .from_("chat_sessions")
+        .select("id, status, last_message_at")
+        .eq("id", session_id)
+        .eq("visitor_token", visitor_token)
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Sesi chat tidak ditemukan")
+    return {"session": res.data[0]}
 
 
 @router.get("/admin/sessions")
