@@ -1,4 +1,4 @@
-export type PlatformKey = 'threads' | 'instagram' | 'x' | 'tiktok' | 'linkedin'
+export type PlatformKey = 'threads' | 'instagram' | 'whatsapp' | 'x' | 'tiktok' | 'linkedin'
 
 export interface PlatformConfig {
   key: PlatformKey
@@ -71,6 +71,16 @@ export const PLATFORMS: PlatformConfig[] = [
     buildUrl: (h) => `https://www.instagram.com/${h}/`,
   },
   {
+    key: 'whatsapp',
+    label: 'WhatsApp',
+    defaultChannel: 'WhatsApp',
+    badgeClass: 'theme-bg-sec theme-border theme-text-muted',
+    buildUrl: (h) => {
+      const digits = h.replace(/\D/g, '').replace(/^0/, '62')
+      return `https://wa.me/${digits || h}`
+    },
+  },
+  {
     key: 'x',
     label: 'X / Twitter',
     defaultChannel: 'X DM',
@@ -102,6 +112,7 @@ export const CHANNEL_OPTIONS = [
   'X DM',
   'TikTok DM',
   'LinkedIn DM',
+  'WhatsApp',
   'Cold DM',
   'Contextual Comment',
   'Contextual Reply',
@@ -130,6 +141,7 @@ export function getPlatformConfig(key: PlatformKey): PlatformConfig {
 export function detectLeadPlatform(lead: Pick<CrmLead, 'threads_url' | 'outreach_channel'>): PlatformKey {
   const url = (lead.threads_url || '').toLowerCase()
   const ch = (lead.outreach_channel || '').toLowerCase()
+  if (url.includes('wa.me') || url.includes('whatsapp.com') || ch.includes('whatsapp')) return 'whatsapp'
   if (url.includes('instagram.com') || url.includes('ig.me') || ch.includes('instagram')) return 'instagram'
   if (url.includes('x.com') || url.includes('twitter.com') || ch.startsWith('x ') || ch === 'x dm') return 'x'
   if (url.includes('tiktok.com') || ch.includes('tiktok')) return 'tiktok'
@@ -146,6 +158,19 @@ export function parseSocialInput(
   preferredPlatform: PlatformKey = 'threads'
 ): { handle: string; url: string; platform: PlatformKey } {
   const cleaned = raw.trim()
+
+  const waUrlMatch = cleaned.match(/(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=)\+?([0-9]{8,16})/i)
+  if (waUrlMatch?.[1]) {
+    const handle = waUrlMatch[1].replace(/^0/, '62')
+    return { handle, url: `https://wa.me/${handle}`, platform: 'whatsapp' }
+  }
+
+  if (preferredPlatform === 'whatsapp' || /^(?:\+62|62|0)8[0-9\s\-().]{7,16}$/.test(cleaned)) {
+    const digits = cleaned.replace(/\D/g, '').replace(/^0/, '62')
+    if (digits.length >= 8) {
+      return { handle: digits, url: `https://wa.me/${digits}`, platform: 'whatsapp' }
+    }
+  }
 
   const threadsMatch = cleaned.match(/threads\.(?:net|com)\/@([a-zA-Z0-9._]+)/i)
   if (threadsMatch?.[1]) {

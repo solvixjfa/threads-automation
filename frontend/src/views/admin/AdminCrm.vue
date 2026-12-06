@@ -677,6 +677,8 @@ async function fetchVisibleCards() {
       q = q.ilike('threads_url', '%threads.%')
     } else if (platformFilter.value === 'instagram') {
       q = q.ilike('threads_url', '%instagram.com%')
+    } else if (platformFilter.value === 'whatsapp') {
+      q = q.or('threads_url.ilike.%wa.me%,threads_url.ilike.%whatsapp.com%,outreach_channel.ilike.%whatsapp%')
     } else if (platformFilter.value === 'x') {
       q = q.or('threads_url.ilike.%x.com%,threads_url.ilike.%twitter.com%')
     } else if (platformFilter.value === 'tiktok') {
@@ -699,6 +701,8 @@ async function fetchVisibleCards() {
         q = q.ilike('threads_url', '%threads.%')
       } else if (platformFilter.value === 'instagram') {
         q = q.ilike('threads_url', '%instagram.com%')
+      } else if (platformFilter.value === 'whatsapp') {
+        q = q.or('threads_url.ilike.%wa.me%,threads_url.ilike.%whatsapp.com%,outreach_channel.ilike.%whatsapp%')
       } else if (platformFilter.value === 'x') {
         q = q.or('threads_url.ilike.%x.com%,threads_url.ilike.%twitter.com%')
       } else if (platformFilter.value === 'tiktok') {

@@ -352,6 +352,7 @@ const CRM_PLATFORMS = [
   { key: 'all', label: 'Semua Platform', shortLabel: 'Semua' },
   { key: 'threads', label: 'Threads', shortLabel: 'Threads' },
   { key: 'instagram', label: 'Instagram', shortLabel: 'Instagram' },
+  { key: 'whatsapp', label: 'WhatsApp', shortLabel: 'WA' },
   { key: 'x', label: 'X / Twitter', shortLabel: 'X' },
   { key: 'tiktok', label: 'TikTok', shortLabel: 'TikTok' },
   { key: 'linkedin', label: 'LinkedIn', shortLabel: 'LinkedIn' },
