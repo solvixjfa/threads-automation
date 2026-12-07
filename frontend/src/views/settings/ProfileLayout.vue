@@ -55,7 +55,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter, RouterView, RouterLink } from 'vue-router'
-import { User, Plug, MessageSquare, LayoutTemplate, BookOpen, Bot, LogOut, ChevronRight, ChevronLeft } from 'lucide-vue-next'
+import { User, Plug, Sparkles, History, MessageSquare, LayoutTemplate, BookOpen, Bot, LogOut, ChevronRight, ChevronLeft } from 'lucide-vue-next'
 import { supabase } from '../../lib/supabase'
 
 const route = useRoute()
@@ -67,6 +67,8 @@ const menuItems = [
   { path: '/tutorial', icon: BookOpen, labelKey: 'menu.tutorial', descKey: 'profile.desc_tutorial' },
   { path: '/profile/account', icon: User, labelKey: 'settings.tabs.account', descKey: 'profile.desc_account' },
   { path: '/profile/integrations', icon: Plug, labelKey: 'settings.tabs.integrations', descKey: 'profile.desc_integrations' },
+  { path: '/profile/automation', icon: Sparkles, labelKey: 'settings.tabs.automation', descKey: 'profile.desc_automation' },
+  { path: '/profile/activity-logs', icon: History, labelKey: 'settings.tabs.logs', descKey: 'profile.desc_logs' },
   { path: '/profile/auto-reply', icon: MessageSquare, labelKey: 'settings.tabs.auto_reply', descKey: 'profile.desc_auto_reply' },
   { path: '/profile/templates', icon: LayoutTemplate, labelKey: 'settings.tabs.templates', descKey: 'profile.desc_templates' },
   { path: '/profile/knowledge', icon: BookOpen, labelKey: 'settings.tabs.knowledge', descKey: 'profile.desc_knowledge' },

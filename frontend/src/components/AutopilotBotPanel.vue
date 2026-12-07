@@ -1,0 +1,543 @@
+<template>
+  <div class="space-y-4">
+    <div v-if="banner.text" class="p-3 rounded-lg border theme-border theme-bg-sec text-xs">
+      {{ banner.text }}
+    </div>
+
+            <!-- SHADCN SWITCH CARD -->
+            <div class="p-3.5 rounded-lg border theme-border theme-bg-sec flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-semibold">Mode Autopilot Harian</div>
+                <p class="text-[11px] theme-text-muted">Otomatis isi antrean saat stok jadwal menipis</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="configForm.is_active"
+                @click="configForm.is_active = !configForm.is_active"
+                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out"
+                :class="configForm.is_active ? 'bg-zinc-950 dark:bg-white' : 'bg-zinc-300 dark:bg-zinc-700'"
+              >
+                <span
+                  class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white dark:bg-zinc-950 shadow-xs transition duration-200 ease-in-out"
+                  :class="configForm.is_active ? 'translate-x-4' : 'translate-x-0'"
+                ></span>
+              </button>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs font-medium block">Niche & Instruksi Autopilot</label>
+              <textarea
+                v-model="configForm.niche_prompt"
+                rows="2"
+                placeholder="Contoh: Bahas SaaS bootstrapping, produktivitas solo founder, dan insight growth Threads..."
+                class="w-full rounded-lg border theme-border theme-bg-sec px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100"
+              ></textarea>
+            </div>
+
+            <!-- PROVIDER & MODEL (AUTOPILOT & TELEGRAM) -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1.5 relative" @click.stop>
+                <label class="text-xs font-medium block">AI Provider</label>
+                <button
+                  type="button"
+                  @click="toggleDropdown('cfgProvider')"
+                  class="w-full rounded-lg border theme-border theme-bg-sec px-3 py-2 text-xs flex items-center justify-between"
+                >
+                  <span class="capitalize font-medium">{{ configForm.provider }}</span>
+                  <svg class="w-3.5 h-3.5 theme-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+                <Transition name="dropdown-pop">
+                  <div
+                    v-if="openDropdown === 'cfgProvider'"
+                    class="absolute left-0 right-0 mt-1 z-30 rounded-lg border theme-border theme-bg shadow-xl py-1"
+                  >
+                    <button
+                      v-for="prov in ['gemini', 'groq']"
+                      :key="prov"
+                      type="button"
+                      @click="selectProvider(prov, 'config')"
+                      class="w-full px-3 py-2 text-left text-xs capitalize flex items-center justify-between hover:bg-zinc-500/10"
+                    >
+                      <span>{{ prov }}</span>
+                      <svg v-if="configForm.provider === prov" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    </button>
+                  </div>
+                </Transition>
+              </div>
+
+              <div class="space-y-1.5 relative" @click.stop>
+                <label class="text-xs font-medium block">Model Spesifik</label>
+                <button
+                  type="button"
+                  @click="toggleDropdown('cfgModel')"
+                  class="w-full rounded-lg border theme-border theme-bg-sec px-3 py-2 text-xs flex items-center justify-between"
+                >
+                  <span class="truncate font-mono text-[11px]">{{ configForm.model_name || 'Auto Default' }}</span>
+                  <svg class="w-3.5 h-3.5 shrink-0 theme-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+                <Transition name="dropdown-pop">
+                  <div
+                    v-if="openDropdown === 'cfgModel'"
+                    class="absolute right-0 w-60 mt-1 z-30 rounded-lg border theme-border theme-bg shadow-xl py-1 max-h-52 overflow-y-auto"
+                  >
+                    <button
+                      type="button"
+                      @click="configForm.model_name = ''; openDropdown = null"
+                      class="w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-zinc-500/10"
+                    >
+                      <span>Auto Default</span>
+                      <svg v-if="!configForm.model_name" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    </button>
+                    <button
+                      v-for="m in configModels"
+                      :key="m"
+                      type="button"
+                      @click="configForm.model_name = m; openDropdown = null"
+                      class="w-full px-3 py-2 text-left text-[11px] font-mono flex items-center justify-between hover:bg-zinc-500/10"
+                    >
+                      <span class="truncate pr-2">{{ m }}</span>
+                      <svg v-if="configForm.model_name === m" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    </button>
+                  </div>
+                </Transition>
+              </div>
+            </div>
+
+            <!-- TARGET POST PER HARI -->
+            <div class="space-y-1.5">
+              <label class="text-xs font-medium block">Target Post per Hari (1–25)</label>
+              <div class="grid grid-cols-5 gap-1.5">
+                <button
+                  v-for="n in [5, 10, 15, 20]"
+                  :key="n"
+                  type="button"
+                  @click="configForm.posts_per_day = n"
+                  class="py-1.5 rounded-lg border text-xs font-mono font-semibold transition"
+                  :class="configForm.posts_per_day === n ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950' : 'theme-border theme-bg-sec'"
+                >
+                  {{ n }}/hr
+                </button>
+                <input
+                  type="number"
+                  min="1"
+                  max="25"
+                  v-model.number="configForm.posts_per_day"
+                  class="rounded-lg border theme-border theme-bg-sec px-2 py-1.5 text-xs font-mono font-semibold text-center"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2.5">
+              <div class="space-y-1">
+                <label class="text-[11px] font-medium block">Mulai Jam</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="23"
+                  v-model.number="configForm.active_start_hour"
+                  class="w-full rounded-lg border theme-border theme-bg-sec px-3 py-1.5 text-xs font-mono"
+                />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[11px] font-medium block">Selesai Jam</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="23"
+                  v-model.number="configForm.active_end_hour"
+                  class="w-full rounded-lg border theme-border theme-bg-sec px-3 py-1.5 text-xs font-mono"
+                />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[11px] font-medium block">Min. Stok</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="30"
+                  v-model.number="configForm.min_buffer_posts"
+                  class="w-full rounded-lg border theme-border theme-bg-sec px-3 py-1.5 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <!-- BYO TELEGRAM BOT CARD -->
+            <div class="p-4 rounded-lg border theme-border space-y-3">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m22 2-7 20-4-9-9-4Z" />
+                  <path d="M22 2 11 13" />
+                </svg>
+                <div>
+                  <div class="text-xs font-semibold">BYO Telegram Bot (Asisten 2-Arah)</div>
+                  <p class="text-[11px] theme-text-muted">
+                    Gunakan perintah <code class="font-mono">/menu</code> atau <code class="font-mono">/akun</code> di chat Telegram.
+                  </p>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="text-[11px] font-medium block">Telegram Bot Token</label>
+                <input
+                  type="password"
+                  v-model="configForm.telegram_bot_token"
+                  placeholder="123456789:AAH..."
+                  class="w-full rounded-lg border theme-border theme-bg-sec px-3 py-2 text-xs font-mono"
+                />
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="text-[11px] font-medium block">Telegram Chat ID</label>
+                <div class="flex gap-2">
+                  <input
+                    type="text"
+                    v-model="configForm.telegram_chat_id"
+                    placeholder="Contoh: 987654321"
+                    class="flex-1 rounded-lg border theme-border theme-bg-sec px-3 py-2 text-xs font-mono"
+                  />
+                  <button
+                    type="button"
+                    @click="detectChatId"
+                    :disabled="isDetectingTg || !configForm.telegram_bot_token"
+                    class="px-3 py-2 rounded-lg border theme-border theme-bg-sec text-xs font-semibold hover:bg-zinc-500/10 disabled:opacity-40 transition"
+                  >
+                    {{ isDetectingTg ? 'Mendeteksi...' : 'Deteksi' }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-1.5 pt-2 border-t theme-border">
+                <label class="text-[11px] font-medium block">Custom Persona Bot</label>
+                <textarea
+                  v-model="configForm.bot_custom_prompt"
+                  rows="2"
+                  placeholder="Contoh: Kamu Ashley, asisten pribadi gue yang santai, pakai bahasa lo-gue, singkat, dan to-the-point."
+                  class="w-full rounded-lg border theme-border theme-bg-sec px-3 py-2 text-xs"
+                ></textarea>
+              </div>
+
+              <!-- TOKEN BUDGET CONTROLS -->
+              <div class="space-y-2 pt-2 border-t theme-border">
+                <div class="flex items-center justify-between">
+                  <label class="text-[11px] font-medium">Kontrol Token Chat Telegram</label>
+                  <span class="text-[10px] font-mono theme-text-muted">Max {{ configForm.bot_max_output_tokens }} out</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    @click="applyTokenMode('hemat', 350, false)"
+                    class="py-1.5 rounded-lg border text-[11px] font-semibold transition"
+                    :class="configForm.bot_token_mode === 'hemat' ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950' : 'theme-border theme-bg-sec'"
+                  >
+                    Hemat
+                  </button>
+                  <button
+                    type="button"
+                    @click="applyTokenMode('seimbang', 700, true)"
+                    class="py-1.5 rounded-lg border text-[11px] font-semibold transition"
+                    :class="configForm.bot_token_mode === 'seimbang' ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950' : 'theme-border theme-bg-sec'"
+                  >
+                    Seimbang
+                  </button>
+                  <button
+                    type="button"
+                    @click="applyTokenMode('maksimal', 1800, true)"
+                    class="py-1.5 rounded-lg border text-[11px] font-semibold transition"
+                    :class="configForm.bot_token_mode === 'maksimal' ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950' : 'theme-border theme-bg-sec'"
+                  >
+                    Maksimal
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 items-center pt-1">
+                  <div>
+                    <label class="text-[10px] theme-text-muted block mb-1">Max Output Tokens</label>
+                    <input
+                      type="number"
+                      min="150"
+                      max="4000"
+                      step="50"
+                      v-model.number="configForm.bot_max_output_tokens"
+                      @input="configForm.bot_token_mode = 'custom'"
+                      class="w-full rounded-lg border theme-border theme-bg-sec px-2.5 py-1.5 text-xs font-mono font-semibold"
+                    />
+                  </div>
+                  <div class="flex items-center justify-between pt-4">
+                    <span class="text-[11px]">Konteks RAG</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      :aria-checked="configForm.bot_use_rag"
+                      @click="configForm.bot_use_rag = !configForm.bot_use_rag; configForm.bot_token_mode = 'custom'"
+                      class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200"
+                      :class="configForm.bot_use_rag ? 'bg-zinc-950 dark:bg-white' : 'bg-zinc-300 dark:bg-zinc-700'"
+                    >
+                      <span
+                        class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white dark:bg-zinc-950 transition duration-200"
+                        :class="configForm.bot_use_rag ? 'translate-x-4' : 'translate-x-0'"
+                      ></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between pt-2 border-t theme-border">
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="configForm.telegram_notify_on_generate"
+                    @click="configForm.telegram_notify_on_generate = !configForm.telegram_notify_on_generate"
+                    class="relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200"
+                    :class="configForm.telegram_notify_on_generate ? 'bg-zinc-950 dark:bg-white' : 'bg-zinc-300 dark:bg-zinc-700'"
+                  >
+                    <span
+                      class="pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white dark:bg-zinc-950 transition duration-200"
+                      :class="configForm.telegram_notify_on_generate ? 'translate-x-3' : 'translate-x-0'"
+                    ></span>
+                  </button>
+                  <span class="text-xs">Laporan jadwal</span>
+                </div>
+                <button
+                  type="button"
+                  @click="testTelegram"
+                  :disabled="!configForm.telegram_bot_token || !configForm.telegram_chat_id"
+                  class="text-xs font-semibold underline underline-offset-4 disabled:opacity-40"
+                >
+                  Tes Kirim
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              @click="saveConfig"
+              :disabled="isSavingConfig"
+              class="w-full py-2.5 px-4 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 disabled:opacity-40 transition"
+            >
+              {{ isSavingConfig ? 'Menyimpan...' : 'Simpan & Aktifkan Bot Webhook' }}
+            </button>
+          
+    <button
+      type="button"
+      @click="saveConfig"
+      :disabled="isSavingConfig"
+      class="w-full py-2.5 px-4 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 disabled:opacity-40 transition"
+    >
+      {{ isSavingConfig ? 'Menyimpan...' : 'Simpan Pengaturan Autopilot & Bot' }}
+    </button>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
+import { RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { useAccountStore } from '../../stores/accounts'
+
+const API_ROOT = import.meta.env.VITE_API_URL || 'https://api.ixiera.online'
+const API_BASE = `${API_ROOT}/api/v1/agent`
+const { locale: i18nLocale } = useI18n()
+const $locale = computed(() => i18nLocale.value)
+const accountStore = useAccountStore()
+const openDropdown = ref<string | null>(null)
+const banner = reactive({ text: '', type: 'info' as 'info' | 'error' })
+
+function toggleDropdown(name: string) {
+  openDropdown.value = openDropdown.value === name ? null : name
+}
+
+function closeDropdowns() {
+  openDropdown.value = null
+}
+
+function formatTokens(n?: number) {
+  return Number(n || 0).toLocaleString('id-ID')
+}
+
+function formatDate(iso?: string) {
+  if (!iso) return ''
+  try {
+    return new Date(iso).toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  } catch {
+    return iso
+  }
+}
+
+onMounted(() => window.addEventListener('click', closeDropdowns))
+onUnmounted(() => window.removeEventListener('click', closeDropdowns))
+
+const configForm = reactive({
+  is_active: false,
+  niche_prompt: '',
+  tone: 'Edukasi & Insight Kasual',
+  provider: 'gemini',
+  model_name: '',
+  posts_per_day: 10,
+  active_start_hour: 7,
+  active_end_hour: 22,
+  min_buffer_posts: 5,
+  telegram_bot_token: '',
+  telegram_chat_id: '',
+  telegram_notify_on_generate: true,
+  bot_custom_prompt: '',
+  bot_token_mode: 'hemat',
+  bot_max_output_tokens: 350,
+  bot_use_rag: false,
+})
+
+const isSavingConfig = ref(false)
+const isDetectingTg = ref(false)
+const configModels = ref<string[]>([])
+
+async function loadModels(prov: string) {
+  try {
+    const res = await fetch(`${API_BASE}/models?provider=${encodeURIComponent(prov)}`)
+    if (!res.ok) return
+    const data = await res.json()
+    configModels.value = Array.isArray(data.models) ? data.models : []
+  } catch {}
+}
+
+async function selectProvider(prov: string, _target: 'bulk' | 'config') {
+  configForm.provider = prov
+  configForm.model_name = ''
+  openDropdown.value = null
+  await loadModels(prov)
+}
+
+async function loadConfig() {
+  const accId = accountStore.activeAccountId
+  if (!accId) return
+  try {
+    const res = await fetch(`${API_BASE}/config/${accId}`)
+    if (!res.ok) return
+    const data = await res.json()
+    if (data.config) {
+      Object.assign(configForm, {
+        is_active: Boolean(data.config.is_active),
+        niche_prompt: data.config.niche_prompt || '',
+        tone: data.config.tone || 'Edukasi & Insight Kasual',
+        provider: data.config.ai_provider || data.config.provider || 'gemini',
+        model_name: data.config.model_name || '',
+        posts_per_day: Number(data.config.posts_per_day || 10),
+        active_start_hour: Number(data.config.active_start_hour ?? 7),
+        active_end_hour: Number(data.config.active_end_hour ?? 22),
+        min_buffer_posts: Number(data.config.min_buffer_posts ?? 5),
+        telegram_bot_token: data.config.telegram_bot_token || '',
+        telegram_chat_id: data.config.telegram_chat_id || '',
+        bot_custom_prompt: data.config.bot_custom_prompt || '',
+      })
+      await loadModels(configForm.provider)
+    }
+  } catch {}
+}
+
+async function detectChatId() {
+  if (!configForm.telegram_bot_token) return
+  isDetectingTg.value = true
+  banner.text = ''
+  try {
+    const res = await fetch(`${API_BASE}/telegram/detect-chat-id`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bot_token: configForm.telegram_bot_token }),
+    })
+    const data = await res.json()
+    if (res.ok && data.chat_id) {
+      configForm.telegram_chat_id = String(data.chat_id)
+      banner.text = `Chat ID terdeteksi: ${data.chat_id}`
+    } else {
+      banner.text = data.detail || 'Kirim /start ke bot terlebih dahulu lalu klik Deteksi.'
+    }
+  } finally {
+    isDetectingTg.value = false
+  }
+}
+
+async function saveConfig() {
+  const accId = accountStore.activeAccountId
+  if (!accId) return
+  isSavingConfig.value = true
+  banner.text = ''
+  try {
+    const res = await fetch(`${API_BASE}/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        account_id: accId,
+        ...configForm,
+        ai_provider: configForm.provider,
+      }),
+    })
+    const data = await res.json()
+    banner.text = res.ok
+      ? (data.message || 'Pengaturan Autopilot & Bot tersimpan.')
+      : (data.detail || 'Gagal menyimpan pengaturan.')
+  } finally {
+    isSavingConfig.value = false
+  }
+}
+
+onMounted(async () => {
+  await loadModels(configForm.provider)
+  await loadConfig()
+})
+watch(() => accountStore.activeAccountId, loadConfig)
+</script>
+
+<style scoped>
+.fade-backdrop-enter-active,
+.fade-backdrop-leave-active {
+  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fade-backdrop-enter-from,
+.fade-backdrop-leave-to {
+  opacity: 0;
+}
+
+.slide-drawer-enter-active,
+.slide-drawer-leave-active {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slide-drawer-enter-from,
+.slide-drawer-leave-to {
+  transform: translateX(100%);
+}
+
+.dropdown-pop-enter-active,
+.dropdown-pop-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.dropdown-pop-enter-from,
+.dropdown-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+
+.fade-alert-enter-active,
+.fade-alert-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.fade-alert-enter-from,
+.fade-alert-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+</style>

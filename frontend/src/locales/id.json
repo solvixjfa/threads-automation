@@ -361,7 +361,9 @@
       "auto_reply": "Balasan Otomatis",
       "templates": "Template",
       "knowledge": "Basis Pengetahuan",
-      "ai": "Pengaturan AI"
+      "ai": "Pengaturan AI",
+      "automation": "Otomasi & Bulk",
+      "logs": "Riwayat Aktivitas"
     },
     "account": {
       "title": "Akun Terhubung",
@@ -545,7 +547,9 @@
     "desc_knowledge": "Dokumen referensi AI untuk akun Anda",
     "desc_ai": "Provider dan model AI yang digunakan",
     "desc_tutorial": "Panduan penggunaan dan alur fitur",
-    "desc_integrations": "Hubungkan bot Telegram dan atur semua notifikasi"
+    "desc_integrations": "Hubungkan bot Telegram dan atur semua notifikasi",
+    "desc_automation": "Generate massal (5-100 post), autopilot harian, dan bot",
+    "desc_logs": "Riwayat aktivitas otomasi, bulk, dan notifikasi"
   },
   "days": {
     "sunday": "Minggu",

@@ -10,6 +10,8 @@ import TemplateView from '../views/settings/TemplateView.vue'
 import KnowledgeView from '../views/settings/KnowledgeView.vue'
 import AiView from '../views/settings/AiView.vue'
 import IntegrationsView from '../views/settings/IntegrationsView.vue'
+import AutomationView from '../views/settings/AutomationView.vue'
+import ActivityLogsView from '../views/settings/ActivityLogsView.vue'
 import LoginView from '../views/LoginView.vue'
 import UpdatePasswordView from '../views/UpdatePasswordView.vue'
 import ComposerView from '../views/ComposerView.vue'
@@ -100,6 +102,8 @@ const router = createRouter({
       children: [
         { path: 'account', name: 'profile-account', component: AccountView },
         { path: 'integrations', name: 'profile-integrations', component: IntegrationsView },
+        { path: 'automation', name: 'profile-automation', component: AutomationView },
+        { path: 'activity-logs', name: 'profile-activity-logs', component: ActivityLogsView },
         { path: 'auto-reply', name: 'profile-auto-reply', component: AutoReplyView },
         { path: 'templates', name: 'profile-templates', component: TemplateView },
         { path: 'knowledge', name: 'profile-knowledge', component: KnowledgeView },

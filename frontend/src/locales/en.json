@@ -361,7 +361,9 @@
       "auto_reply": "Auto Reply",
       "templates": "Templates",
       "knowledge": "Knowledge Base",
-      "ai": "AI Settings"
+      "ai": "AI Settings",
+      "automation": "Automation & Bulk",
+      "logs": "Activity History"
     },
     "account": {
       "title": "Connected Account",
@@ -545,7 +547,9 @@
     "desc_knowledge": "AI reference documents for your account",
     "desc_ai": "Configured AI provider and model",
     "desc_tutorial": "Feature guides and workflows",
-    "desc_integrations": "Connect Telegram bot and configure notifications"
+    "desc_integrations": "Connect Telegram bot and configure notifications",
+    "desc_automation": "Bulk generation (5-100 posts), daily autopilot, and bot",
+    "desc_logs": "Automation, bulk, and notification activity history"
   },
   "days": {
     "sunday": "Sunday",
