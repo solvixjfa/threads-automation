@@ -5,44 +5,77 @@
       <p class="text-xs theme-text-muted mt-0.5">{{ $t('profile.desc_integrations') }}</p>
     </div>
 
-    <div class="card p-4 space-y-3">
-      <div class="flex items-center justify-between gap-2">
-        <div>
-          <div class="text-sm font-bold">Telegram Bot</div>
-          <div class="text-xs theme-text-muted">
-            {{ statusLabel }}
+    <!-- Daftar Konektor dengan Logo + Coming Soon -->
+    <div class="space-y-2.5">
+      <!-- Konektor Aktif: Telegram -->
+      <div class="card p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center border theme-border theme-bg-sec shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-bold flex items-center gap-2">
+                <span>Telegram</span>
+              </div>
+              <div class="text-xs theme-text-muted truncate">{{ statusLabel }}</div>
+            </div>
           </div>
+
+          <span
+            class="px-2.5 py-1 rounded text-[11px] font-semibold border theme-border shrink-0"
+            :class="connected ? 'bg-zinc-900 text-white dark:bg-white dark:text-black' : 'theme-text-muted'"
+          >
+            {{ connected ? ($locale === 'id' ? 'Terhubung' : 'Connected') : ($locale === 'id' ? 'Belum Terhubung' : 'Disconnected') }}
+          </span>
         </div>
-        <span
-          class="px-2.5 py-1 rounded text-[11px] font-semibold border theme-border"
-          :class="connected ? 'bg-zinc-900 text-white dark:bg-white dark:text-black' : 'theme-text-muted'"
-        >
-          {{ connected ? ($locale === 'id' ? 'Terhubung' : 'Connected') : ($locale === 'id' ? 'Belum Terhubung' : 'Disconnected') }}
-        </span>
+
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button
+            type="button"
+            @click="sendDailyNow"
+            :disabled="!connected || sendingReport"
+            class="px-3 py-1.5 rounded-lg border theme-border text-xs font-semibold hover:bg-zinc-500/10 disabled:opacity-40"
+          >
+            {{ sendingReport ? $t('common.processing') : ($locale === 'id' ? 'Kirim Laporan Harian Sekarang' : 'Send Daily Report Now') }}
+          </button>
+          <button
+            type="button"
+            @click="loadNotifications"
+            class="px-3 py-1.5 rounded-lg border theme-border text-xs font-semibold hover:bg-zinc-500/10"
+          >
+            {{ $t('common.refresh') }}
+          </button>
+        </div>
       </div>
 
-      <div class="flex flex-wrap gap-2 pt-1">
-        <button
-          type="button"
-          @click="sendDailyNow"
-          :disabled="!connected || sendingReport"
-          class="px-3 py-1.5 rounded-lg border theme-border text-xs font-semibold hover:bg-zinc-500/10 disabled:opacity-40"
-        >
-          {{ sendingReport ? $t('common.processing') : ($locale === 'id' ? 'Kirim Laporan Harian Sekarang' : 'Send Daily Report Now') }}
-        </button>
-        <button
-          type="button"
-          @click="loadNotifications"
-          class="px-3 py-1.5 rounded-lg border theme-border text-xs font-semibold hover:bg-zinc-500/10"
-        >
-          {{ $t('common.refresh') }}
-        </button>
+      <!-- Konektor Coming Soon: Instagram, WhatsApp, Webhook -->
+      <div
+        v-for="item in upcomingConnectors"
+        :key="item.id"
+        class="card p-4 flex items-center justify-between gap-3 opacity-75"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center border theme-border theme-bg-sec shrink-0">
+            <component :is="item.icon" class="w-5 h-5 theme-text-muted" />
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-bold">{{ item.name }}</div>
+            <div class="text-xs theme-text-muted truncate">{{ item.desc }}</div>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 rounded text-[11px] font-semibold border theme-border theme-text-muted shrink-0">
+          {{ $locale === 'id' ? 'Segera Hadir' : 'Coming Soon' }}
+        </span>
       </div>
     </div>
 
+    <!-- Aturan Notifikasi (Selalu Tampil Langsung) -->
     <div class="card p-4 space-y-3">
       <div class="text-sm font-bold">
-        {{ $locale === 'id' ? 'Aturan Notifikasi Telegram' : 'Telegram Notification Rules' }}
+        {{ $locale === 'id' ? 'Aturan Notifikasi' : 'Notification Rules' }}
       </div>
 
       <div
@@ -93,6 +126,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Instagram, MessageSquare, Webhook } from 'lucide-vue-next'
 import { useAccountStore } from '../../stores/accounts'
 
 const { locale } = useI18n()
@@ -100,22 +134,51 @@ const $locale = computed(() => locale.value)
 const accountStore = useAccountStore()
 const API_BASE = `${import.meta.env.VITE_API_URL || 'https://api.ixiera.online'}/api/v1/assistant`
 
+const DEFAULT_RULES = [
+  { event_key: 'daily_dashboard_report', is_enabled: false, frequency: 'daily_0800', config_json: {} },
+  { event_key: 'unreplied_comments', is_enabled: false, frequency: 'hourly', config_json: { min_unreplied: 1 } },
+  { event_key: 'autopilot_summary', is_enabled: true, frequency: 'realtime', config_json: {} },
+  { event_key: 'post_publish_status', is_enabled: false, frequency: 'realtime', config_json: { notify_failed_only: true } },
+  { event_key: 'low_token_alert', is_enabled: false, frequency: 'realtime', config_json: { threshold: 5000 } },
+]
+
 const connected = ref(false)
 const chatId = ref('')
-const rules = ref<any[]>([])
+const rules = ref<any[]>(DEFAULT_RULES.map((r) => ({ ...r })))
 const saving = ref(false)
 const sendingReport = ref(false)
 const bannerMsg = ref('')
 
+const upcomingConnectors = computed(() => [
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    icon: Instagram,
+    desc: locale.value === 'id' ? 'Sinkronisasi & cross-posting akun Instagram' : 'Instagram account sync & cross-posting',
+  },
+  {
+    id: 'whatsapp',
+    name: 'WhatsApp',
+    icon: MessageSquare,
+    desc: locale.value === 'id' ? 'Notifikasi & alur pesan WhatsApp' : 'WhatsApp alerts & message workflows',
+  },
+  {
+    id: 'webhook',
+    name: 'Webhook / API',
+    icon: Webhook,
+    desc: locale.value === 'id' ? 'Kirim event sistem ke endpoint eksternal' : 'Dispatch system events to external endpoints',
+  },
+])
+
 const statusLabel = computed(() => {
   if (!connected.value) {
     return locale.value === 'id'
-      ? 'Hubungkan Telegram di menu Otomasi & Bot atau Asisten Chat'
-      : 'Connect Telegram via Automation & Bot or AI Assistant'
+      ? 'Hubungkan lewat Asisten Chat atau konfigurasi bot akun'
+      : 'Connect via AI Assistant or account bot settings'
   }
-  return locale.value === 'id'
-    ? `Terhubung ke Chat ID: ${chatId.value}`
-    : `Connected to Chat ID: ${chatId.value}`
+  return chatId.value
+    ? (locale.value === 'id' ? `Terhubung · Chat ID: ${chatId.value}` : `Connected · Chat ID: ${chatId.value}`)
+    : (locale.value === 'id' ? 'Terhubung' : 'Connected')
 })
 
 function ruleTitle(key: string) {
@@ -154,6 +217,24 @@ function ruleDesc(key: string) {
   return (locale.value === 'id' ? idMap : enMap)[key] || ''
 }
 
+function mergeRules(apiRules: any[]) {
+  const map = new Map<string, any>()
+  for (const r of apiRules || []) {
+    if (r?.event_key) map.set(r.event_key, r)
+  }
+  rules.value = DEFAULT_RULES.map((def) => {
+    const found = map.get(def.event_key)
+    return found
+      ? {
+          ...def,
+          is_enabled: Boolean(found.is_enabled),
+          frequency: found.frequency || def.frequency,
+          config_json: found.config_json || def.config_json,
+        }
+      : { ...def }
+  })
+}
+
 async function loadNotifications() {
   const accId = accountStore.activeAccountId
   if (!accId) return
@@ -161,11 +242,13 @@ async function loadNotifications() {
     const res = await fetch(`${API_BASE}/notifications/${accId}`)
     if (!res.ok) return
     const data = await res.json()
-    connected.value = Boolean(data.connected)
+    connected.value = Boolean(data.connected || data.telegram_enabled || data.chat_id)
     chatId.value = data.chat_id || ''
-    rules.value = Array.isArray(data.rules) ? data.rules : []
+    if (Array.isArray(data.rules) && data.rules.length > 0) {
+      mergeRules(data.rules)
+    }
   } catch {
-    // ignore
+    // tetap pakai DEFAULT_RULES agar sakelar tidak hilang
   }
 }
 
@@ -185,7 +268,9 @@ async function saveRules() {
       bannerMsg.value = data.detail || (locale.value === 'id' ? 'Gagal menyimpan aturan.' : 'Failed to save rules.')
       return
     }
-    rules.value = data.rules || rules.value
+    if (Array.isArray(data.rules) && data.rules.length > 0) {
+      mergeRules(data.rules)
+    }
     bannerMsg.value = locale.value === 'id' ? 'Aturan notifikasi tersimpan.' : 'Notification rules saved.'
   } finally {
     saving.value = false
@@ -205,7 +290,7 @@ async function sendDailyNow() {
     })
     const data = await res.json()
     bannerMsg.value = data.sent
-      ? (locale.value === 'id' ? 'Laporan harian terkirim ke Telegram.' : 'Daily report sent to Telegram.')
+      ? (locale.value === 'id' ? 'Laporan harian terkirim.' : 'Daily report sent.')
       : (data.reason || (locale.value === 'id' ? 'Gagal mengirim laporan.' : 'Failed to send report.'))
   } finally {
     sendingReport.value = false

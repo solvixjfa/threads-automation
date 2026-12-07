@@ -285,7 +285,7 @@ async def get_notifications(account_id: str):
     )
     ag = ag_res.data[0] if ag_res.data else {}
     return {
-        "connected": bool((ag.get("telegram_bot_token") or "").strip() and (ag.get("telegram_chat_id") or "").strip()),
+        "connected": bool((ag.get("telegram_chat_id") or "").strip() or ag.get("telegram_enabled")),
         "telegram_enabled": bool(ag.get("telegram_enabled")),
         "chat_id": ag.get("telegram_chat_id") or "",
         "rules": rules,
