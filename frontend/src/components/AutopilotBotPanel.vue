@@ -391,9 +391,6 @@ const configForm = reactive({
   bot_custom_prompt: '',
   bot_token_mode: 'hemat',
   bot_max_output_tokens: 350,
-  bot_rag_enabled: false,
-  bot_token_mode: 'hemat',
-  bot_max_output_tokens: 350,
   bot_use_rag: false,
 })
 
