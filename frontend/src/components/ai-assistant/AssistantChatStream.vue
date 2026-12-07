@@ -129,7 +129,7 @@
         <div class="flex items-center justify-between gap-1.5 pt-1 border-t theme-border">
           <!-- CUSTOM UI SELECT DROPDOWNS (OPEN UPWARD) -->
           <div class="flex items-center gap-1.5 min-w-0 flex-1">
-            <div class="w-24 shrink-0">
+            <div class="w-28 shrink-0">
               <Select
                 :model-value="activeProvider || 'gemini'"
                 :options="providerOptions"
@@ -138,7 +138,7 @@
                 @update:model-value="(v: string) => $emit('update:activeProvider', v as 'gemini' | 'groq')"
               />
             </div>
-            <div class="min-w-0 flex-1 max-w-[200px]">
+            <div class="min-w-0 flex-1">
               <Select
                 :model-value="activeModel || ''"
                 :options="modelOptions"

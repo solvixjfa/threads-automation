@@ -102,25 +102,6 @@
             </div>
           </div>
 
-          <!-- PROVIDER & MODEL SELECTOR -->
-          <div class="grid grid-cols-5 gap-2">
-            <select
-              v-model="chatProvider"
-              @change="onChatProviderChange"
-              class="col-span-2 rounded-md border theme-border theme-bg px-2.5 py-1.5 text-[11px] font-medium focus:outline-none"
-              aria-label="Pilih Provider AI"
-            >
-              <option value="gemini">Gemini</option>
-              <option value="groq">Groq</option>
-            </select>
-            <select
-              v-model="chatModel"
-              class="col-span-3 rounded-md border theme-border theme-bg px-2.5 py-1.5 text-[11px] font-mono focus:outline-none truncate"
-              aria-label="Pilih Model AI"
-            >
-              <option v-for="m in chatModels" :key="m" :value="m">{{ m }}</option>
-            </select>
-          </div>
         </div>
 
         <!-- STATUS ALERT BANNER -->
@@ -155,8 +136,13 @@
           <AssistantChatStream
             :messages="assistantMessages"
             :sending="assistantSending"
+            :sending-static="assistantSendingStatic"
             :executing-msg-id="executingActionMsgId"
+            :active-provider="chatProvider"
             :active-model="chatModel"
+            :available-models="chatModels"
+            @update:active-provider="onChatProviderChange"
+            @update:active-model="onChatModelChange"
             @send="sendAssistantMessage"
             @execute-action="handleExecuteAction"
             @cancel-action="handleCancelAction"
@@ -532,34 +518,53 @@ onUnmounted(() => {
 })
 
 const ASSISTANT_API = `${import.meta.env.VITE_API_URL || 'https://api.ixiera.online'}/api/v1/assistant`
+import slashCommandsData from '../data/assistantSlashCommands.json'
+
 const assistantSending = ref(false)
+const assistantSendingStatic = ref(false)
 const executingActionMsgId = ref<string | null>(null)
 const activeAssistantSessionId = ref<string | null>(null)
 const feedbackMsg = ref('')
 const assistantMessages = ref<any[]>([])
 
+const CHAT_PROVIDER_STORAGE_KEY = 'ixiera_ai_chat_provider'
+const CHAT_MODEL_STORAGE_KEY = 'ixiera_ai_chat_model'
+
 const CHAT_DEFAULT_MODELS: Record<string, string[]> = {
   gemini: [
-    'gemini-3.8-flash',
-    'gemini-3.6-flash',
-    'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-3.8-flash',
     'gemini-3.1-pro',
   ],
   groq: [
-    'llama-3.3-70b-versatile',
     'llama-3.1-8b-instant',
+    'llama-3.3-70b-versatile',
     'gemma2-9b-it',
   ],
 }
 
-const chatProvider = ref<'gemini' | 'groq'>('gemini')
-const chatModels = ref<string[]>([...CHAT_DEFAULT_MODELS.gemini])
-const chatModel = ref<string>(CHAT_DEFAULT_MODELS.gemini[0])
+const savedProvRaw = typeof window !== 'undefined' ? localStorage.getItem(CHAT_PROVIDER_STORAGE_KEY) : null
+const initialProv: 'gemini' | 'groq' = savedProvRaw === 'groq' ? 'groq' : 'gemini'
+const savedModelRaw = typeof window !== 'undefined' ? localStorage.getItem(CHAT_MODEL_STORAGE_KEY) : null
+
+const chatProvider = ref<'gemini' | 'groq'>(initialProv)
+const chatModels = ref<string[]>([...CHAT_DEFAULT_MODELS[initialProv]])
+const chatModel = ref<string>(savedModelRaw || CHAT_DEFAULT_MODELS[initialProv][0])
+
+function persistChatModelSelection() {
+  if (typeof window === 'undefined') return
+  localStorage.setItem(CHAT_PROVIDER_STORAGE_KEY, chatProvider.value)
+  localStorage.setItem(CHAT_MODEL_STORAGE_KEY, chatModel.value)
+}
 
 async function loadChatModels(prov: 'gemini' | 'groq') {
   const base = CHAT_DEFAULT_MODELS[prov] || []
   const merged = new Set<string>(base)
+  if (chatModel.value && chatProvider.value === prov) {
+    merged.add(chatModel.value)
+  }
   const accId = accountStore.activeAccountId
   try {
     if (accId) {
@@ -586,13 +591,21 @@ async function loadChatModels(prov: 'gemini' | 'groq') {
   chatModels.value = Array.from(merged)
   if (!chatModels.value.includes(chatModel.value)) {
     chatModel.value = chatModels.value[0] || ''
+    persistChatModelSelection()
   }
 }
 
-function onChatProviderChange() {
+function onChatProviderChange(newProv?: 'gemini' | 'groq') {
+  if (newProv) chatProvider.value = newProv
   chatModels.value = [...(CHAT_DEFAULT_MODELS[chatProvider.value] || [])]
   chatModel.value = chatModels.value[0] || ''
+  persistChatModelSelection()
   loadChatModels(chatProvider.value)
+}
+
+function onChatModelChange(newModel: string) {
+  chatModel.value = newModel
+  persistChatModelSelection()
 }
 
 async function loadAssistantChat() {
@@ -632,10 +645,102 @@ async function createAssistantSession() {
   }
 }
 
+function isStaticSlashInput(text: string): boolean {
+  const lower = text.trim().toLowerCase()
+  return (slashCommandsData as any[]).some(
+    (c) => c.isStatic && String(c.slash || '').toLowerCase() === lower
+  )
+}
+
+async function handleStaticSlashCommand(cmd: string, accId: string): Promise<boolean> {
+  const lower = cmd.trim().toLowerCase()
+  if (!isStaticSlashInput(lower)) return false
+
+  if (lower === '/bantuan') {
+    const staticLines = (slashCommandsData as any[])
+      .filter((c) => c.isStatic)
+      .map((c) => `• ${c.slash} — ${c.desc}`)
+      .join('\n')
+    const aiLines = (slashCommandsData as any[])
+      .filter((c) => !c.isStatic)
+      .map((c) => `• ${c.prompt} — ${c.desc}`)
+      .join('\n')
+
+    assistantMessages.value.push({
+      id: `static-${Date.now()}`,
+      role: 'assistant',
+      content:
+        `Perintah Instan (0 Token):\n${staticLines}\n\n` +
+        `Perintah AI (Pakai Token):\n${aiLines}\n` +
+        `• Atau ketik pertanyaan / instruksi bebas langsung di kolom chat.`,
+      model_used: 'Instan · 0 Token',
+      action_status: 'none',
+      tokens_used: 0,
+    })
+    return true
+  }
+
+  try {
+    const res = await fetch(`${ASSISTANT_API}/context/${accId}`)
+    if (!res.ok) return false
+    const ctx = await res.json()
+    if (typeof ctx.credit_balance === 'number') {
+      tokenBalance.value = ctx.credit_balance
+    }
+
+    let replyText = ''
+    if (lower === '/ringkas') {
+      replyText =
+        `Ringkasan Akun (@${accountStore.activeAccount?.username || 'akun'}):\n` +
+        `• Sisa Saldo Token: ${formatTokens(ctx.credit_balance)} tokens\n` +
+        `• Antrean Terjadwal: ${ctx.queue_count || 0} post\n` +
+        `• Maksimal Bulk: ${ctx.max_bulk || 10} post/generate\n` +
+        `• Status Autopilot: ${ctx.autopilot_active ? 'Aktif' : 'Nonaktif'}\n` +
+        `• Dokumen Knowledge Base: ${(ctx.kb_titles || []).length} dokumen`
+    } else if (lower === '/antrean') {
+      const items = Array.isArray(ctx.queue_preview) ? ctx.queue_preview : []
+      if (items.length === 0) {
+        replyText = 'Antrean jadwal saat ini kosong (0 post terjadwal).'
+      } else {
+        const lines = items.slice(0, 6).map((q: any, idx: number) => {
+          const preview = String(q.content || q.text || '').replace(/\s+/g, ' ').slice(0, 75)
+          const when = q.scheduled_for ? formatDate(q.scheduled_for) : '-'
+          return `${idx + 1}. [${when}] ${preview}${preview.length >= 75 ? '...' : ''}`
+        })
+        replyText = `Antrean Jadwal (${ctx.queue_count || items.length} post):\n` + lines.join('\n')
+      }
+    } else if (lower === '/kb') {
+      const titles = Array.isArray(ctx.kb_titles) ? ctx.kb_titles : []
+      const recentLogs = Array.isArray(ctx.recent_logs) ? ctx.recent_logs : []
+      const kbPart = titles.length > 0
+        ? titles.map((t: string, i: number) => `${i + 1}. ${t}`).join('\n')
+        : 'Belum ada dokumen Knowledge Base.'
+      const logPart = recentLogs.length > 0
+        ? recentLogs.slice(0, 3).map((l: any) => `• ${l.action || l.status || 'Aktivitas'}: ${String(l.message || l.detail || '').slice(0, 70)}`).join('\n')
+        : 'Belum ada log aktivitas terbaru.'
+      replyText = `Knowledge Base:\n${kbPart}\n\nLog Terbaru:\n${logPart}`
+    }
+
+    assistantMessages.value.push({
+      id: `static-${Date.now()}`,
+      role: 'assistant',
+      content: replyText,
+      model_used: 'Instan · 0 Token',
+      action_status: 'none',
+      tokens_used: 0,
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function sendAssistantMessage(text: string) {
   const accId = accountStore.activeAccountId
   if (!accId || !text.trim()) return
+  const staticCmd = isStaticSlashInput(text)
   assistantSending.value = true
+  assistantSendingStatic.value = staticCmd
   banner.text = ''
   assistantMessages.value.push({
     id: `tmp-${Date.now()}`,
@@ -645,6 +750,11 @@ async function sendAssistantMessage(text: string) {
     tokens_used: 0,
   })
   try {
+    if (staticCmd) {
+      await handleStaticSlashCommand(text, accId)
+      return
+    }
+
     const res = await fetch(`${ASSISTANT_API}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -700,6 +810,7 @@ async function sendAssistantMessage(text: string) {
     banner.text = errText
   } finally {
     assistantSending.value = false
+    assistantSendingStatic.value = false
   }
 }
 
