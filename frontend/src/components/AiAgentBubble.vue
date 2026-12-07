@@ -60,45 +60,67 @@
         class="fixed inset-y-0 right-0 z-50 w-full max-w-md theme-bg theme-text border-l theme-border shadow-2xl flex flex-col"
       >
         <!-- HEADER -->
-        <div class="px-5 py-4 border-b theme-border flex items-center justify-between theme-bg-sec">
-          <div class="space-y-0.5">
-            <div class="flex items-center gap-2">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="11" width="18" height="10" rx="2" />
-                <circle cx="12" cy="5" r="2" />
-                <path d="M12 7v4" />
-                <line x1="8" y1="16" x2="8" y2="16" />
-                <line x1="16" y1="16" x2="16" y2="16" />
-              </svg>
-              <h2 class="text-sm font-semibold tracking-tight">Ixiera AI Agent</h2>
-              <span
-                class="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-md border theme-border"
-                :class="configForm.is_active ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950' : 'theme-text-muted'"
-              >
-                <span
-                  class="w-1.5 h-1.5 rounded-full"
-                  :class="configForm.is_active ? 'bg-white dark:bg-zinc-950 animate-pulse' : 'bg-zinc-400'"
-                ></span>
-                {{ configForm.is_active ? 'Autopilot' : 'Manual' }}
-              </span>
+        <div class="px-4 py-3.5 border-b theme-border theme-bg-sec space-y-2.5 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="10" rx="2" />
+                  <circle cx="12" cy="5" r="2" />
+                  <path d="M12 7v4" />
+                  <line x1="8" y1="16" x2="8" y2="16" />
+                  <line x1="16" y1="16" x2="16" y2="16" />
+                </svg>
+                <h2 class="text-sm font-semibold tracking-tight truncate">Ixiera AI Agent</h2>
+              </div>
+              <p class="text-[11px] theme-text-muted flex items-center gap-1.5">
+                <span>@{{ accountStore.activeAccount.username || 'account' }}</span>
+                <span>·</span>
+                <span class="font-mono font-semibold theme-text">{{ formatTokens(tokenBalance) }} tokens</span>
+              </p>
             </div>
-            <p class="text-[11px] theme-text-muted flex items-center gap-1.5">
-              <span>@{{ accountStore.activeAccount.username || 'account' }}</span>
-              <span>·</span>
-              <span class="font-mono font-semibold theme-text">{{ formatTokens(tokenBalance) }} tokens</span>
-            </p>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                @click="createAssistantSession"
+                class="px-2.5 h-8 rounded-md border theme-border text-[11px] font-medium theme-text-muted hover:theme-text hover:bg-zinc-500/10 transition-colors"
+                title="Mulai percakapan baru"
+              >
+                + Baru
+              </button>
+              <button
+                type="button"
+                @click="isOpen = false"
+                class="w-8 h-8 rounded-md border theme-border inline-flex items-center justify-center theme-text-muted hover:theme-text hover:bg-zinc-500/10 transition-colors"
+                aria-label="Tutup panel"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            @click="isOpen = false"
-            class="w-8 h-8 rounded-md border theme-border inline-flex items-center justify-center theme-text-muted hover:theme-text hover:bg-zinc-500/10 transition-colors"
-            aria-label="Tutup panel"
-          >
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
+          <!-- PROVIDER & MODEL SELECTOR -->
+          <div class="grid grid-cols-5 gap-2">
+            <select
+              v-model="chatProvider"
+              @change="onChatProviderChange"
+              class="col-span-2 rounded-md border theme-border theme-bg px-2.5 py-1.5 text-[11px] font-medium focus:outline-none"
+              aria-label="Pilih Provider AI"
+            >
+              <option value="gemini">Gemini</option>
+              <option value="groq">Groq</option>
+            </select>
+            <select
+              v-model="chatModel"
+              class="col-span-3 rounded-md border theme-border theme-bg px-2.5 py-1.5 text-[11px] font-mono focus:outline-none truncate"
+              aria-label="Pilih Model AI"
+            >
+              <option v-for="m in chatModels" :key="m" :value="m">{{ m }}</option>
+            </select>
+          </div>
         </div>
 
         <!-- STATUS ALERT BANNER -->
@@ -132,9 +154,9 @@
         <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
           <AssistantChatStream
             :messages="assistantMessages"
-            :sending="isSendingAssistant"
-            :mode="assistantMode"
-            @update:mode="(m) => (assistantMode = m)"
+            :sending="assistantSending"
+            :executing-msg-id="executingActionMsgId"
+            :active-model="chatModel"
             @send="sendAssistantMessage"
             @execute-action="handleExecuteAction"
             @cancel-action="handleCancelAction"
@@ -512,10 +534,66 @@ onUnmounted(() => {
 const ASSISTANT_API = `${import.meta.env.VITE_API_URL || 'https://api.ixiera.online'}/api/v1/assistant`
 const assistantSending = ref(false)
 const executingActionMsgId = ref<string | null>(null)
-const assistantMode = ref<'hemat' | 'seimbang' | 'maksimal'>('seimbang')
 const activeAssistantSessionId = ref<string | null>(null)
 const feedbackMsg = ref('')
 const assistantMessages = ref<any[]>([])
+
+const CHAT_DEFAULT_MODELS: Record<string, string[]> = {
+  gemini: [
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-3.1-pro',
+  ],
+  groq: [
+    'llama-3.3-70b-versatile',
+    'llama-3.1-8b-instant',
+    'gemma2-9b-it',
+  ],
+}
+
+const chatProvider = ref<'gemini' | 'groq'>('gemini')
+const chatModels = ref<string[]>([...CHAT_DEFAULT_MODELS.gemini])
+const chatModel = ref<string>(CHAT_DEFAULT_MODELS.gemini[0])
+
+async function loadChatModels(prov: 'gemini' | 'groq') {
+  const base = CHAT_DEFAULT_MODELS[prov] || []
+  const merged = new Set<string>(base)
+  const accId = accountStore.activeAccountId
+  try {
+    if (accId) {
+      const r1 = await fetch(`${RAG_API_BASE}/models/${encodeURIComponent(prov)}?account_id=${encodeURIComponent(accId)}`)
+      if (r1.ok) {
+        const d1 = await r1.json()
+        for (const item of (d1.models || [])) {
+          const name = typeof item === 'string' ? item : (item?.id || item?.name || '')
+          if (name) merged.add(name)
+        }
+      }
+    }
+  } catch {}
+  try {
+    const r2 = await fetch(`${API_BASE}/models?provider=${encodeURIComponent(prov)}`)
+    if (r2.ok) {
+      const d2 = await r2.json()
+      for (const item of (d2.models || [])) {
+        const name = typeof item === 'string' ? item : (item?.id || item?.name || '')
+        if (name) merged.add(name)
+      }
+    }
+  } catch {}
+  chatModels.value = Array.from(merged)
+  if (!chatModels.value.includes(chatModel.value)) {
+    chatModel.value = chatModels.value[0] || ''
+  }
+}
+
+function onChatProviderChange() {
+  chatModels.value = [...(CHAT_DEFAULT_MODELS[chatProvider.value] || [])]
+  chatModel.value = chatModels.value[0] || ''
+  loadChatModels(chatProvider.value)
+}
 
 async function loadAssistantChat() {
   const accId = accountStore.activeAccountId
@@ -538,14 +616,18 @@ async function loadAssistantChat() {
 async function createAssistantSession() {
   const accId = accountStore.activeAccountId
   if (!accId) return
-  const res = await fetch(`${ASSISTANT_API}/sessions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ account_id: accId }),
-  })
-  if (res.ok) {
-    const data = await res.json()
-    activeAssistantSessionId.value = data.session?.id || null
+  try {
+    const res = await fetch(`${ASSISTANT_API}/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ account_id: accId }),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      activeAssistantSessionId.value = data.session?.id || null
+      assistantMessages.value = []
+    }
+  } catch {
     assistantMessages.value = []
   }
 }
@@ -554,6 +636,7 @@ async function sendAssistantMessage(text: string) {
   const accId = accountStore.activeAccountId
   if (!accId || !text.trim()) return
   assistantSending.value = true
+  banner.text = ''
   assistantMessages.value.push({
     id: `tmp-${Date.now()}`,
     role: 'user',
@@ -569,23 +652,52 @@ async function sendAssistantMessage(text: string) {
         account_id: accId,
         session_id: activeAssistantSessionId.value,
         message: text,
-        mode: assistantMode.value,
-        provider: bulkForm.value.ai_provider || undefined,
-        model_name: bulkForm.value.model_name || undefined,
+        provider: chatProvider.value,
+        model_name: chatModel.value || undefined,
       }),
     })
     const data = await res.json()
     if (!res.ok) {
-      feedbackMsg.value = data.detail || 'Gagal mengirim pesan ke asisten.'
+      const errText = data.detail || 'Gagal mengirim pesan ke asisten.'
+      feedbackMsg.value = errText
+      banner.type = 'error'
+      banner.text = errText
+      assistantMessages.value.push({
+        id: `err-${Date.now()}`,
+        role: 'assistant',
+        content: `Gagal memproses permintaan: ${errText}`,
+        action_status: 'none',
+        tokens_used: 0,
+      })
       return
     }
-    activeAssistantSessionId.value = data.session_id
-    if (data.message) assistantMessages.value.push(data.message)
-    if (typeof data.remaining_tokens === 'number' && accountStore.activeAccount) {
-      accountStore.activeAccount.credit_balance = data.remaining_tokens
+    activeAssistantSessionId.value = data.session_id || activeAssistantSessionId.value
+    if (data.message) {
+      assistantMessages.value.push({
+        ...data.message,
+        model_used: data.message.model_used || chatModel.value,
+      })
+    } else if (data.reply) {
+      assistantMessages.value.push({
+        id: `ai-${Date.now()}`,
+        role: 'assistant',
+        content: data.reply,
+        model_used: chatModel.value,
+        action_status: 'none',
+        tokens_used: data.tokens_used || 0,
+      })
+    }
+    if (typeof data.remaining_tokens === 'number') {
+      tokenBalance.value = data.remaining_tokens
+      if (accountStore.activeAccount) {
+        accountStore.activeAccount.credit_balance = data.remaining_tokens
+      }
     }
   } catch (e: any) {
-    feedbackMsg.value = e.message || 'Kesalahan jaringan.'
+    const errText = e.message || 'Kesalahan jaringan.'
+    feedbackMsg.value = errText
+    banner.type = 'error'
+    banner.text = errText
   } finally {
     assistantSending.value = false
   }
@@ -608,18 +720,28 @@ async function handleExecuteAction(ev: { messageId: string; action: any }) {
     })
     const data = await res.json()
     if (!res.ok) {
-      feedbackMsg.value = data.detail || 'Gagal menjalankan aksi.'
+      const errText = data.detail || 'Gagal menjalankan aksi.'
+      feedbackMsg.value = errText
+      banner.type = 'error'
+      banner.text = errText
       return
     }
     const target = assistantMessages.value.find((m) => m.id === ev.messageId)
     if (target) target.action_status = 'executed'
     feedbackMsg.value = data.message || 'Aksi berhasil dijalankan.'
-    if (typeof data.remaining_tokens === 'number' && accountStore.activeAccount) {
-      accountStore.activeAccount.credit_balance = data.remaining_tokens
+    banner.type = 'info'
+    banner.text = feedbackMsg.value
+    if (typeof data.remaining_tokens === 'number') {
+      tokenBalance.value = data.remaining_tokens
+      if (accountStore.activeAccount) {
+        accountStore.activeAccount.credit_balance = data.remaining_tokens
+      }
     }
     await fetchLogs()
   } catch (e: any) {
     feedbackMsg.value = e.message || 'Gagal mengeksekusi aksi.'
+    banner.type = 'error'
+    banner.text = feedbackMsg.value
   } finally {
     executingActionMsgId.value = null
   }
@@ -637,12 +759,12 @@ async function handleCancelAction(messageId: string) {
   if (target) target.action_status = 'cancelled'
 }
 
-watch(activeTab, (tab) => {
-  if (tab === 'chat') {
+watch(isOpen, (opened) => {
+  if (opened) {
+    loadChatModels(chatProvider.value)
     loadAssistantChat()
   }
 })
-
 </script>
 
 <style scoped>

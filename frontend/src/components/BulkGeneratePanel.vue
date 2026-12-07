@@ -294,12 +294,14 @@ import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAccountStore } from '../stores/accounts'
+import { useNotify } from '../composables/useNotify'
 
 const API_ROOT = import.meta.env.VITE_API_URL || 'https://api.ixiera.online'
 const API_BASE = `${API_ROOT}/api/v1/agent`
 const { locale: i18nLocale } = useI18n()
 const $locale = computed(() => i18nLocale.value)
 const accountStore = useAccountStore()
+const { showToast } = useNotify()
 const openDropdown = ref<string | null>(null)
 const banner = reactive({ text: '', type: 'info' as 'info' | 'error' })
 

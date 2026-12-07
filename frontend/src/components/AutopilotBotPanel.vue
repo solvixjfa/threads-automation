@@ -311,10 +311,13 @@
                 <button
                   type="button"
                   @click="testTelegram"
-                  :disabled="!configForm.telegram_bot_token || !configForm.telegram_chat_id"
-                  class="text-xs font-semibold underline underline-offset-4 disabled:opacity-40"
+                  :disabled="isTestingTg || !configForm.telegram_bot_token || !configForm.telegram_chat_id"
+                  class="text-xs font-semibold underline underline-offset-4 disabled:opacity-40 inline-flex items-center gap-1.5"
                 >
-                  Tes Kirim
+                  <svg v-if="isTestingTg" class="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                  </svg>
+                  {{ isTestingTg ? 'Mengirim tes...' : 'Tes Kirim' }}
                 </button>
               </div>
             </div>
@@ -337,12 +340,14 @@ import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAccountStore } from '../stores/accounts'
+import { useNotify } from '../composables/useNotify'
 
 const API_ROOT = import.meta.env.VITE_API_URL || 'https://api.ixiera.online'
 const API_BASE = `${API_ROOT}/api/v1/agent`
 const { locale: i18nLocale } = useI18n()
 const $locale = computed(() => i18nLocale.value)
 const accountStore = useAccountStore()
+const { showToast } = useNotify()
 const openDropdown = ref<string | null>(null)
 const banner = reactive({ text: '', type: 'info' as 'info' | 'error' })
 
@@ -396,6 +401,7 @@ const configForm = reactive({
 
 const isSavingConfig = ref(false)
 const isDetectingTg = ref(false)
+const isTestingTg = ref(false)
 const configModels = ref<string[]>([])
 
 async function loadModels(prov: string) {
@@ -450,10 +456,21 @@ async function detectChatId() {
     const data = await res.json()
     if (res.ok && data.chat_id) {
       configForm.telegram_chat_id = String(data.chat_id)
-      banner.text = `Chat ID terdeteksi: ${data.chat_id}`
+      const msg = `Chat ID terdeteksi: ${data.chat_id}`
+      banner.type = 'info'
+      banner.text = msg
+      showToast(msg, 'success')
     } else {
-      banner.text = data.detail || 'Kirim /start ke bot terlebih dahulu lalu klik Deteksi.'
+      const msg = data.detail || 'Kirim /start ke bot terlebih dahulu lalu klik Deteksi.'
+      banner.type = 'error'
+      banner.text = msg
+      showToast(msg, 'error')
     }
+  } catch (e: any) {
+    const msg = e?.message || 'Gagal mendeteksi Chat ID.'
+    banner.type = 'error'
+    banner.text = msg
+    showToast(msg, 'error')
   } finally {
     isDetectingTg.value = false
   }
@@ -461,7 +478,10 @@ async function detectChatId() {
 
 async function saveConfig() {
   const accId = accountStore.activeAccountId
-  if (!accId) return
+  if (!accId) {
+    showToast('Akun aktif belum dipilih.', 'error')
+    return
+  }
   isSavingConfig.value = true
   banner.text = ''
   try {
@@ -475,9 +495,22 @@ async function saveConfig() {
       }),
     })
     const data = await res.json()
-    banner.text = res.ok
-      ? (data.message || 'Pengaturan Autopilot & Bot tersimpan.')
-      : (data.detail || 'Gagal menyimpan pengaturan.')
+    if (res.ok) {
+      const msg = data.message || 'Pengaturan Autopilot & Bot tersimpan.'
+      banner.type = 'info'
+      banner.text = msg
+      showToast(msg, 'success')
+    } else {
+      const msg = data.detail || 'Gagal menyimpan pengaturan.'
+      banner.type = 'error'
+      banner.text = msg
+      showToast(msg, 'error')
+    }
+  } catch (e: any) {
+    const msg = e?.message || 'Gagal terhubung ke server saat menyimpan.'
+    banner.type = 'error'
+    banner.text = msg
+    showToast(msg, 'error')
   } finally {
     isSavingConfig.value = false
   }
@@ -489,17 +522,20 @@ onMounted(async () => {
 })
 watch(() => accountStore.activeAccountId, loadConfig)
 
-
-
 function applyTokenMode(mode: 'hemat' | 'seimbang' | 'maksimal', maxTokens: number, ragEnabled: boolean) {
   ;(configForm as any).bot_token_mode = mode
   ;(configForm as any).bot_max_output_tokens = maxTokens
+  ;(configForm as any).bot_use_rag = ragEnabled
   ;(configForm as any).bot_rag_enabled = ragEnabled
 }
 
 async function testTelegram() {
   const accId = accountStore.activeAccountId
-  if (!accId || !configForm.telegram_bot_token || !configForm.telegram_chat_id) return
+  if (!accId || !configForm.telegram_bot_token || !configForm.telegram_chat_id) {
+    showToast('Isi Bot Token dan Chat ID terlebih dahulu.', 'error')
+    return
+  }
+  isTestingTg.value = true
   banner.text = ''
   try {
     const res = await fetch(`${API_ROOT}/api/v1/assistant/notifications/send-report`, {
@@ -513,11 +549,24 @@ async function testTelegram() {
       }),
     })
     const data = await res.json()
-    banner.type = data.sent ? 'info' : 'error'
-    banner.text = data.sent ? 'Pesan tes Telegram terkirim.' : (data.reason || data.detail || 'Gagal mengirim tes Telegram.')
+    if (res.ok && data.sent) {
+      const msg = 'Pesan tes Telegram terkirim!'
+      banner.type = 'info'
+      banner.text = msg
+      showToast(msg, 'success')
+    } else {
+      const msg = data.reason || data.detail || 'Gagal mengirim tes Telegram.'
+      banner.type = 'error'
+      banner.text = msg
+      showToast(msg, 'error')
+    }
   } catch (e: any) {
+    const msg = e?.message || 'Gagal mengirim tes Telegram.'
     banner.type = 'error'
-    banner.text = e.message || 'Gagal mengirim tes Telegram.'
+    banner.text = msg
+    showToast(msg, 'error')
+  } finally {
+    isTestingTg.value = false
   }
 }
 
