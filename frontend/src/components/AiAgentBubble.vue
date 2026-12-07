@@ -103,7 +103,7 @@
 
         <!-- SHADCN SEGMENTED TABS -->
         <div class="px-5 pt-3 pb-2 border-b theme-border">
-          <div class="grid grid-cols-3 p-1 rounded-lg border theme-border theme-bg-sec">
+          <div class="grid grid-cols-4 p-1 rounded-lg border theme-border theme-bg-sec">
             <button
               v-for="t in tabs"
               :key="t.id"
@@ -571,7 +571,7 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-4 gap-2.5">
               <div class="space-y-1">
                 <label class="text-[11px] font-medium block">Mulai Jam</label>
                 <input
@@ -665,7 +665,7 @@
                   <label class="text-[11px] font-medium">Kontrol Token Chat Telegram</label>
                   <span class="text-[10px] font-mono theme-text-muted">Max {{ configForm.bot_max_output_tokens }} out</span>
                 </div>
-                <div class="grid grid-cols-3 gap-1.5">
+                <div class="grid grid-cols-4 gap-1.5">
                   <button
                     type="button"
                     @click="applyTokenMode('hemat', 350, false)"
