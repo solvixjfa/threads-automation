@@ -1,12 +1,13 @@
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel
 
 from app.services.rag import get_supabase
 from app.services.billing import BillingError
 from app.services.telegram_notifier import (
+    send_chat_action,
     send_telegram_message,
     edit_telegram_message,
     answer_callback_query,
@@ -16,9 +17,11 @@ from app.services.telegram_notifier import (
 from app.services.agent_runner import (
     execute_bulk_generate_and_schedule,
     generate_single_telegram_draft,
+    process_telegram_assistant_message,
     get_max_bulk_for_account,
     format_tokens_id,
     BULK_LIMITS_BY_PLAN,
+    TOKEN_MODE_PRESETS,
     WIB,
 )
 
@@ -39,6 +42,10 @@ class AgentConfigPayload(BaseModel):
     telegram_bot_token: Optional[str] = None
     telegram_chat_id: Optional[str] = None
     telegram_notify_on_generate: bool = True
+    bot_custom_prompt: str = ""
+    bot_token_mode: str = "hemat"
+    bot_max_output_tokens: int = 350
+    bot_use_rag: bool = False
 
 
 class DetectTelegramPayload(BaseModel):
@@ -62,6 +69,10 @@ class BulkGeneratePayload(BaseModel):
     model_name: Optional[str] = None
 
 
+def _escape_html(text: str) -> str:
+    return (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _build_draft_keyboard(draft_id: str) -> dict:
     return {
         "inline_keyboard": [
@@ -70,12 +81,50 @@ def _build_draft_keyboard(draft_id: str) -> dict:
                 {"text": "📦 Bulk 10 Post", "callback_data": f"bulk10:{draft_id}"},
                 {"text": "🔄 Buat Ulang", "callback_data": f"regen:{draft_id}"},
             ],
+            [{"text": "☰ Menu Utama", "callback_data": "menu:home"}],
         ]
     }
 
 
-def _escape_html(text: str) -> str:
-    return (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+def _build_main_menu_keyboard(is_autopilot: bool) -> dict:
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "🔄 Ganti Akun Threads", "callback_data": "menu:accounts"},
+                {"text": "📅 Cek Antrean", "callback_data": "menu:queue"},
+            ],
+            [
+                {"text": "🎛 Mode Token (Hemat/Boros)", "callback_data": "menu:token_mode"},
+                {"text": f"⚡ Autopilot: {'OFF' if is_autopilot else 'ON'}", "callback_data": "menu:toggle_ap"},
+            ],
+            [{"text": "🪙 Status & Saldo", "callback_data": "menu:status"}],
+        ]
+    }
+
+
+def _get_user_accounts(db, root_account_id: str) -> List[dict]:
+    root_res = (
+        db.schema("threads")
+        .from_("threads_accounts")
+        .select("id, user_id, username, credit_balance, plan")
+        .eq("id", root_account_id)
+        .limit(1)
+        .execute()
+    )
+    if not root_res.data:
+        return []
+    user_id = root_res.data[0].get("user_id")
+    if not user_id:
+        return root_res.data
+    all_res = (
+        db.schema("threads")
+        .from_("threads_accounts")
+        .select("id, user_id, username, credit_balance, plan")
+        .eq("user_id", user_id)
+        .order("created_at", desc=False)
+        .execute()
+    )
+    return all_res.data or root_res.data
 
 
 @router.get("/config/{account_id}")
@@ -134,6 +183,11 @@ async def save_agent_config(payload: AgentConfigPayload):
     bot_token = (payload.telegram_bot_token or "").strip() or None
     chat_id = (payload.telegram_chat_id or "").strip() or None
 
+    mode = (payload.bot_token_mode or "hemat").lower()
+    if mode not in ("hemat", "seimbang", "maksimal", "custom"):
+        mode = "hemat"
+    max_tok = max(150, min(4000, int(payload.bot_max_output_tokens or 350)))
+
     row = {
         "account_id": payload.account_id,
         "is_active": payload.is_active,
@@ -149,6 +203,10 @@ async def save_agent_config(payload: AgentConfigPayload):
         "telegram_chat_id": chat_id,
         "telegram_webhook_secret": secret,
         "telegram_notify_on_generate": payload.telegram_notify_on_generate,
+        "bot_custom_prompt": (payload.bot_custom_prompt or "").strip(),
+        "bot_token_mode": mode,
+        "bot_max_output_tokens": max_tok,
+        "bot_use_rag": bool(payload.bot_use_rag),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     res = db.schema("threads").from_("ai_agents").upsert(row, on_conflict="account_id").execute()
@@ -179,17 +237,15 @@ async def telegram_detect(payload: DetectTelegramPayload):
 
 @router.post("/telegram/test")
 async def telegram_test(payload: TestTelegramPayload):
-    ok, msg = await send_telegram_message(
+    ok, msg, _ = await send_telegram_message(
         payload.bot_token,
         payload.chat_id,
         (
-            f"✅ <b>Koneksi Bot 2-Arah Berhasil!</b>\n"
-            f"Ixiera AI Agent siap untuk <b>@{_escape_html(payload.username or 'Threads')}</b>.\n\n"
-            f"💡 <b>Cara Pakai di Telegram:</b>\n"
-            f"• Ketik topik/ide apa saja → langsung jadi draft + tombol Jadwalkan\n"
-            f"• <code>/saldo</code> → cek sisa token & antrean\n"
-            f"• <code>/autopilot on</code> atau <code>off</code> → kontrol autopilot"
+            f"Hai! 👋 Asisten Ixiera untuk <b>@{_escape_html(payload.username or 'Threads')}</b> sudah aktif.\n\n"
+            f"Kamu bisa chat santai buat diskusi ide, tanya status, ganti akun Threads, atau minta langsung buatin draft post.\n"
+            f"Ketik <code>/menu</code> kapan saja buat buka tombol cepat."
         ),
+        reply_markup=_build_main_menu_keyboard(False),
     )
     if not ok:
         raise HTTPException(status_code=400, detail=f"Gagal kirim Telegram: {msg}")
@@ -198,7 +254,6 @@ async def telegram_test(payload: TestTelegramPayload):
 
 @router.post("/telegram/webhook/{account_id}")
 async def telegram_webhook_handler(account_id: str, request: Request, background_tasks: BackgroundTasks):
-    """Menerima pesan chat & klik tombol inline dari BYO Telegram Bot milik user."""
     db = get_supabase()
     ag_res = db.schema("threads").from_("ai_agents").select("*").eq("account_id", account_id).limit(1).execute()
     if not ag_res.data:
@@ -216,9 +271,18 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
     if not bot_token or not allowed_chat_id:
         return {"ok": True}
 
+    user_accounts = _get_user_accounts(db, account_id)
+    valid_ids = {a["id"] for a in user_accounts}
+    active_acc_id = ag.get("active_target_account_id") if ag.get("active_target_account_id") in valid_ids else account_id
+    active_acc = next((a for a in user_accounts if a["id"] == active_acc_id), None) or {
+        "id": active_acc_id,
+        "username": "account",
+        "credit_balance": 0,
+    }
+
     update = await request.json()
 
-    # A. HANDLE KLIK TOMBOL INLINE (Jadwalkan 1 / Bulk 10 / Buat Ulang)
+    # A. HANDLE KLIK TOMBOL INLINE
     cb = update.get("callback_query")
     if cb:
         cb_id = cb.get("id", "")
@@ -234,13 +298,194 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
             await answer_callback_query(bot_token, cb_id)
             return {"ok": True}
 
-        action, draft_id = data_str.split(":", 1)
+        action, param = data_str.split(":", 1)
+
+        # --- MENU ACTIONS ---
+        if action == "menu":
+            if param == "home":
+                await answer_callback_query(bot_token, cb_id)
+                await edit_telegram_message(
+                    bot_token,
+                    allowed_chat_id,
+                    msg_id,
+                    (
+                        f"☰ <b>Menu Asisten Ixiera</b>\n"
+                        f"👤 Akun aktif: <b>@{_escape_html(active_acc.get('username') or 'account')}</b>\n"
+                        f"🪙 Saldo: <b>{format_tokens_id(active_acc.get('credit_balance', 0))} Tokens</b>\n"
+                        f"🎛 Mode Token: <b>{(ag.get('bot_token_mode') or 'hemat').upper()}</b> ({ag.get('bot_max_output_tokens', 350)} max)\n\n"
+                        f"Pilih menu di bawah atau langsung ketik pesan:"
+                    ),
+                    reply_markup=_build_main_menu_keyboard(bool(ag.get("is_active"))),
+                )
+                return {"ok": True}
+
+            if param == "accounts":
+                await answer_callback_query(bot_token, cb_id)
+                if len(user_accounts) <= 1:
+                    await edit_telegram_message(
+                        bot_token,
+                        allowed_chat_id,
+                        msg_id,
+                        f"Saat ini baru ada 1 akun terhubung (<b>@{_escape_html(active_acc.get('username') or 'account')}</b>). Tambahkan akun Threads lain di dashboard web kalau mau kelola multi-akun.",
+                        reply_markup={"inline_keyboard": [[{"text": "← Kembali ke Menu", "callback_data": "menu:home"}]]},
+                    )
+                    return {"ok": True}
+
+                kb_rows = []
+                for a in user_accounts:
+                    is_curr = a["id"] == active_acc_id
+                    label = f"{'✅ ' if is_curr else '👤 '}@{a.get('username')} ({format_tokens_id(a.get('credit_balance', 0))} tok)"
+                    kb_rows.append([{"text": label, "callback_data": f"swacc:{a['id']}"}])
+                kb_rows.append([{"text": "← Kembali ke Menu", "callback_data": "menu:home"}])
+
+                await edit_telegram_message(
+                    bot_token,
+                    allowed_chat_id,
+                    msg_id,
+                    "🔄 <b>Pilih Akun Threads Aktif:</b>\nSemua draft & jadwal berikutnya akan masuk ke akun yang kamu pilih.",
+                    reply_markup={"inline_keyboard": kb_rows},
+                )
+                return {"ok": True}
+
+            if param == "queue":
+                await answer_callback_query(bot_token, cb_id)
+                q_res = (
+                    db.schema("threads")
+                    .from_("scheduled_posts")
+                    .select("text, scheduled_for")
+                    .eq("account_id", active_acc_id)
+                    .eq("status", "scheduled")
+                    .gte("scheduled_for", datetime.now(timezone.utc).isoformat())
+                    .order("scheduled_for", desc=False)
+                    .limit(5)
+                    .execute()
+                )
+                items = q_res.data or []
+                if not items:
+                    body = f"📭 Antrean untuk <b>@{_escape_html(active_acc.get('username') or 'account')}</b> masih kosong."
+                else:
+                    lines = [f"📅 <b>5 Jadwal Terdekat (@{_escape_html(active_acc.get('username') or 'account')}):</b>\n"]
+                    for idx, it in enumerate(items, 1):
+                        dt_wib = datetime.fromisoformat(it["scheduled_for"].replace("Z", "+00:00")).astimezone(WIB).strftime("%d %b %H:%M")
+                        snip = _escape_html((it.get("text") or "")[:65].replace("\n", " "))
+                        lines.append(f"{idx}. <b>{dt_wib} WIB</b> — {snip}...")
+                    body = "\n".join(lines)
+                await edit_telegram_message(
+                    bot_token,
+                    allowed_chat_id,
+                    msg_id,
+                    body,
+                    reply_markup={"inline_keyboard": [[{"text": "← Kembali ke Menu", "callback_data": "menu:home"}]]},
+                )
+                return {"ok": True}
+
+            if param == "token_mode":
+                await answer_callback_query(bot_token, cb_id)
+                curr_m = (ag.get("bot_token_mode") or "hemat").lower()
+                kb = {
+                    "inline_keyboard": [
+                        [{"text": f"{'✅ ' if curr_m == 'hemat' else ''}🍃 Hemat (~200-350 tok, tanpa RAG)", "callback_data": "setmode:hemat"}],
+                        [{"text": f"{'✅ ' if curr_m == 'seimbang' else ''}⚖️ Seimbang (~500-700 tok, 1 RAG)", "callback_data": "setmode:seimbang"}],
+                        [{"text": f"{'✅ ' if curr_m == 'maksimal' else ''}🚀 Maksimal (~1.500+ tok, Full RAG)", "callback_data": "setmode:maksimal"}],
+                        [{"text": "← Kembali ke Menu", "callback_data": "menu:home"}],
+                    ]
+                }
+                await edit_telegram_message(
+                    bot_token,
+                    allowed_chat_id,
+                    msg_id,
+                    "🎛 <b>Pilih Mode Pemakaian Token Bot:</b>\nAtur seberapa hemat atau detail balasan asisten di Telegram.",
+                    reply_markup=kb,
+                )
+                return {"ok": True}
+
+            if param == "toggle_ap":
+                new_state = not bool(ag.get("is_active"))
+                db.schema("threads").from_("ai_agents").update({
+                    "is_active": new_state,
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }).eq("id", ag["id"]).execute()
+                await answer_callback_query(bot_token, cb_id, f"Autopilot {'AKTIF' if new_state else 'OFF'}")
+                await edit_telegram_message(
+                    bot_token,
+                    allowed_chat_id,
+                    msg_id,
+                    f"⚡ Autopilot sekarang <b>{'AKTIF ✅' if new_state else 'NONAKTIF ⏸'}</b>.",
+                    reply_markup=_build_main_menu_keyboard(new_state),
+                )
+                return {"ok": True}
+
+            if param == "status":
+                await answer_callback_query(bot_token, cb_id)
+                q_res = (
+                    db.schema("threads")
+                    .from_("scheduled_posts")
+                    .select("id")
+                    .eq("account_id", active_acc_id)
+                    .eq("status", "scheduled")
+                    .gte("scheduled_for", datetime.now(timezone.utc).isoformat())
+                    .execute()
+                )
+                await edit_telegram_message(
+                    bot_token,
+                    allowed_chat_id,
+                    msg_id,
+                    (
+                        f"📊 <b>Status Akun @{_escape_html(active_acc.get('username') or 'account')}</b>\n"
+                        f"🪙 Sisa Token: <b>{format_tokens_id(active_acc.get('credit_balance', 0))} Tokens</b>\n"
+                        f"📅 Antrean Aktif: <b>{len(q_res.data or [])} post</b>\n"
+                        f"🎛 Mode Bot: <b>{(ag.get('bot_token_mode') or 'hemat').upper()}</b> ({ag.get('bot_max_output_tokens', 350)} max tok)\n"
+                        f"⚡ Autopilot: <b>{'AKTIF' if ag.get('is_active') else 'NONAKTIF'}</b>"
+                    ),
+                    reply_markup=_build_main_menu_keyboard(bool(ag.get("is_active"))),
+                )
+                return {"ok": True}
+
+        # --- SWITCH ACCOUNT ---
+        if action == "swacc":
+            if param not in valid_ids:
+                await answer_callback_query(bot_token, cb_id, "Akun tidak valid.")
+                return {"ok": True}
+            db.schema("threads").from_("ai_agents").update({
+                "active_target_account_id": param,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }).eq("id", ag["id"]).execute()
+            chosen = next((a for a in user_accounts if a["id"] == param), active_acc)
+            await answer_callback_query(bot_token, cb_id, f"Pindah ke @{chosen.get('username')}")
+            await edit_telegram_message(
+                bot_token,
+                allowed_chat_id,
+                msg_id,
+                f"✅ Siap! Sekarang kita pakai akun <b>@{_escape_html(chosen.get('username') or 'account')}</b> (Saldo: <b>{format_tokens_id(chosen.get('credit_balance', 0))} Tokens</b>).",
+                reply_markup=_build_main_menu_keyboard(bool(ag.get("is_active"))),
+            )
+            return {"ok": True}
+
+        # --- SET TOKEN MODE ---
+        if action == "setmode":
+            preset = TOKEN_MODE_PRESETS.get(param, TOKEN_MODE_PRESETS["hemat"])
+            db.schema("threads").from_("ai_agents").update({
+                "bot_token_mode": param,
+                "bot_max_output_tokens": preset["max_output_tokens"],
+                "bot_use_rag": preset["use_rag"],
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }).eq("id", ag["id"]).execute()
+            await answer_callback_query(bot_token, cb_id, f"Mode diubah ke {param.upper()}")
+            await edit_telegram_message(
+                bot_token,
+                allowed_chat_id,
+                msg_id,
+                f"🎛 Mode token diubah ke <b>{param.upper()}</b> (Maks {preset['max_output_tokens']} output tokens, RAG: {'ON' if preset['use_rag'] else 'OFF'}).",
+                reply_markup=_build_main_menu_keyboard(bool(ag.get("is_active"))),
+            )
+            return {"ok": True}
+
+        # --- DRAFT ACTIONS (sched / regen / bulk10) ---
         d_res = (
             db.schema("threads")
             .from_("agent_tg_drafts")
             .select("*")
-            .eq("id", draft_id)
-            .eq("account_id", account_id)
+            .eq("id", param)
             .limit(1)
             .execute()
         )
@@ -248,6 +493,7 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
             await answer_callback_query(bot_token, cb_id, "Draft sudah kedaluwarsa.")
             return {"ok": True}
         draft_row = d_res.data[0]
+        draft_acc_id = draft_row["account_id"]
 
         if action == "sched":
             if draft_row.get("is_scheduled"):
@@ -259,7 +505,7 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
                 db.schema("threads")
                 .from_("scheduled_posts")
                 .select("scheduled_for")
-                .eq("account_id", account_id)
+                .eq("account_id", draft_acc_id)
                 .eq("status", "scheduled")
                 .gte("scheduled_for", now_utc.isoformat())
                 .order("scheduled_for", desc=True)
@@ -273,7 +519,7 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
                 slot_dt = now_utc + timedelta(minutes=10)
 
             db.schema("threads").from_("scheduled_posts").insert({
-                "account_id": account_id,
+                "account_id": draft_acc_id,
                 "text": draft_row["draft_text"],
                 "scheduled_for": slot_dt.isoformat(),
                 "media": None,
@@ -284,7 +530,7 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
                 "idempotency_key": str(uuid.uuid4()),
             }).execute()
 
-            db.schema("threads").from_("agent_tg_drafts").update({"is_scheduled": True}).eq("id", draft_id).execute()
+            db.schema("threads").from_("agent_tg_drafts").update({"is_scheduled": True}).eq("id", param).execute()
             slot_wib = slot_dt.astimezone(WIB).strftime("%d %b %H:%M WIB")
             await answer_callback_query(bot_token, cb_id, f"Terjadwal: {slot_wib}")
             await edit_telegram_message(
@@ -292,16 +538,23 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
                 allowed_chat_id,
                 msg_id,
                 f"✅ <b>Terjadwal pada {slot_wib}</b>\n\n{_escape_html(draft_row['draft_text'])}",
-                reply_markup={"inline_keyboard": [[{"text": "📦 Bulk 10 Post Topik Ini", "callback_data": f"bulk10:{draft_id}"}]]},
+                reply_markup={"inline_keyboard": [[{"text": "📦 Bulk 10 Post Topik Ini", "callback_data": f"bulk10:{param}"}]]},
             )
             return {"ok": True}
 
         if action == "regen":
-            await answer_callback_query(bot_token, cb_id, "Membuat variasi baru...")
+            await answer_callback_query(bot_token, cb_id, "Lagi nyusun variasi baru...")
+            await send_chat_action(bot_token, allowed_chat_id, "typing")
+            await edit_telegram_message(
+                bot_token,
+                allowed_chat_id,
+                msg_id,
+                "⏳ <i>Sebentar, lagi nyusun ulang variasi baru...</i>",
+            )
             try:
-                res_new = await generate_single_telegram_draft(account_id, draft_row["topic"])
+                res_new = await generate_single_telegram_draft(draft_acc_id, draft_row["topic"])
                 body = (
-                    f"📝 <b>Draft Baru (Topik: {_escape_html(draft_row['topic'][:50])})</b>\n\n"
+                    f"Ini variasi barunya ya:\n\n"
                     f"{_escape_html(res_new['draft_text'])}\n\n"
                     f"🪙 Terpakai: <b>{format_tokens_id(res_new['tokens_used'])}</b> | "
                     f"Sisa: <b>{format_tokens_id(res_new['remaining_tokens'])} Tokens</b>"
@@ -314,14 +567,14 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
                     reply_markup=_build_draft_keyboard(res_new["draft_id"]),
                 )
             except Exception as e:
-                await send_telegram_message(bot_token, allowed_chat_id, f"⚠️ Gagal regenerate: {_escape_html(str(e))}")
+                await edit_telegram_message(bot_token, allowed_chat_id, msg_id, f"⚠️ Gagal regenerate: {_escape_html(str(e))}")
             return {"ok": True}
 
         if action == "bulk10":
             await answer_callback_query(bot_token, cb_id, "Menjalankan Bulk 10 Post...")
             background_tasks.add_task(
                 execute_bulk_generate_and_schedule,
-                account_id=account_id,
+                account_id=draft_acc_id,
                 topic=draft_row["topic"],
                 count=10,
                 tone=ag.get("tone") or "Edukasi & Insight Kasual",
@@ -333,7 +586,7 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
             await send_telegram_message(
                 bot_token,
                 allowed_chat_id,
-                f"⏳ Sedang generate & jadwalkan <b>10 post</b> untuk topik <i>{_escape_html(draft_row['topic'][:60])}</i>...",
+                f"⏳ Siap! Lagi proses generate & jadwalkan <b>10 post</b> untuk topik <i>{_escape_html(draft_row['topic'][:60])}</i>...",
             )
             return {"ok": True}
 
@@ -346,39 +599,41 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
 
     chat_id = str((msg.get("chat") or {}).get("id") or "")
     if chat_id != allowed_chat_id:
-        # Abaikan pesan dari orang asing yang menemukan username bot
         return {"ok": True}
 
     text_in = msg["text"].strip()
     lower = text_in.lower()
+    bal_str = format_tokens_id(active_acc.get("credit_balance", 0))
 
-    acc_res = (
-        db.schema("threads")
-        .from_("threads_accounts")
-        .select("username, credit_balance, plan")
-        .eq("id", account_id)
-        .limit(1)
-        .execute()
-    )
-    acc = acc_res.data[0] if acc_res.data else {}
-    bal_str = format_tokens_id(acc.get("credit_balance", 0))
+    # Nyalakan indikator "typing..." langsung begitu pesan diterima
+    await send_chat_action(bot_token, allowed_chat_id, "typing")
 
-    if lower in ("/start", "/help"):
-        model_label = ag.get("model_name") or ag.get("provider") or "gemini"
-        status_ap = "AKTIF ✅" if ag.get("is_active") else "NONAKTIF ⏸"
+    if lower in ("/start", "/help", "/menu"):
         await send_telegram_message(
             bot_token,
             allowed_chat_id,
             (
-                f"🤖 <b>Ixiera AI Agent (@{_escape_html(acc.get('username') or 'account')})</b>\n"
-                f"🪙 Sisa Saldo: <b>{bal_str} Tokens</b>\n"
-                f"🧠 Model Aktif: <code>{_escape_html(model_label)}</code>\n"
-                f"⚡ Autopilot: <b>{status_ap}</b> ({ag.get('posts_per_day', 10)} post/hari)\n\n"
-                f"✍️ <b>Kirim topik/ide apa saja</b> di chat ini untuk langsung membuat draft + tombol jadwal otomatis.\n\n"
-                f"Perintah cepat:\n"
-                f"• <code>/saldo</code> — Cek token & antrean\n"
-                f"• <code>/autopilot on</code> / <code>/autopilot off</code>"
+                f"Halo! 👋 Aku asisten Ixiera untuk <b>@{_escape_html(active_acc.get('username') or 'account')}</b>.\n"
+                f"🪙 Sisa Saldo: <b>{bal_str} Tokens</b> · Mode: <b>{(ag.get('bot_token_mode') or 'hemat').upper()}</b>\n\n"
+                f"Kamu bisa langsung chat santai buat diskusi ide, tanya status, ganti akun, atau ketik topik untuk kubuatin draft post."
             ),
+            reply_markup=_build_main_menu_keyboard(bool(ag.get("is_active"))),
+        )
+        return {"ok": True}
+
+    if lower in ("/akun", "/accounts", "/switch"):
+        kb_rows = []
+        for a in user_accounts:
+            is_curr = a["id"] == active_acc_id
+            kb_rows.append([{
+                "text": f"{'✅ ' if is_curr else '👤 '}@{a.get('username')} ({format_tokens_id(a.get('credit_balance', 0))} tok)",
+                "callback_data": f"swacc:{a['id']}",
+            }])
+        await send_telegram_message(
+            bot_token,
+            allowed_chat_id,
+            "🔄 <b>Pilih Akun Threads Aktif:</b>",
+            reply_markup={"inline_keyboard": kb_rows},
         )
         return {"ok": True}
 
@@ -387,21 +642,21 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
             db.schema("threads")
             .from_("scheduled_posts")
             .select("id")
-            .eq("account_id", account_id)
+            .eq("account_id", active_acc_id)
             .eq("status", "scheduled")
             .gte("scheduled_for", datetime.now(timezone.utc).isoformat())
             .execute()
         )
-        q_count = len(q_res.data or [])
         await send_telegram_message(
             bot_token,
             allowed_chat_id,
             (
-                f"📊 <b>Status Akun @{_escape_html(acc.get('username') or 'account')}</b>\n"
+                f"📊 <b>Status Akun @{_escape_html(active_acc.get('username') or 'account')}</b>\n"
                 f"🪙 Sisa Token: <b>{bal_str} Tokens</b>\n"
-                f"📅 Antrean Terjadwal: <b>{q_count} post</b>\n"
+                f"📅 Antrean Terjadwal: <b>{len(q_res.data or [])} post</b>\n"
                 f"⚡ Autopilot: <b>{'AKTIF' if ag.get('is_active') else 'NONAKTIF'}</b>"
             ),
+            reply_markup=_build_main_menu_keyboard(bool(ag.get("is_active"))),
         )
         return {"ok": True}
 
@@ -418,25 +673,91 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
         )
         return {"ok": True}
 
-    # Semua pesan teks lain langsung diproses sebagai topik pembuatan post
+    # Kirim bubble loading sementara + refresh typing indicator
+    _, _, loading_msg_id = await send_telegram_message(
+        bot_token,
+        allowed_chat_id,
+        "⏳ <i>Sebentar ya, lagi diproses...</i>",
+    )
+    await send_chat_action(bot_token, allowed_chat_id, "typing")
+
     try:
-        draft_res = await generate_single_telegram_draft(account_id, text_in)
-        reply_text = (
-            f"📝 <b>Draft Siap</b>\n\n"
-            f"{_escape_html(draft_res['draft_text'])}\n\n"
-            f"🪙 Terpakai: <b>{format_tokens_id(draft_res['tokens_used'])}</b> | "
-            f"Sisa: <b>{format_tokens_id(draft_res['remaining_tokens'])} Tokens</b>"
+        res = await process_telegram_assistant_message(
+            root_agent=ag,
+            active_account_id=active_acc_id,
+            user_message=text_in,
+            available_accounts=user_accounts,
         )
-        await send_telegram_message(
+
+        # Jika AI mendeteksi user ingin ganti akun
+        if res["intent"] == "switch_account" and res.get("target_username"):
+            matched = next(
+                (a for a in user_accounts if (a.get("username") or "").lower() == res["target_username"].lower()),
+                None,
+            )
+            if matched:
+                db.schema("threads").from_("ai_agents").update({
+                    "active_target_account_id": matched["id"],
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }).eq("id", ag["id"]).execute()
+                final_text = (
+                    f"{_escape_html(res['reply'])}\n\n"
+                    f"✅ Akun aktif dipindah ke <b>@{_escape_html(matched.get('username'))}</b>\n"
+                    f"🪙 Terpakai: <b>{format_tokens_id(res['tokens_used'])}</b> | Sisa: <b>{format_tokens_id(matched.get('credit_balance', 0))} Tokens</b>"
+                )
+                await edit_telegram_message(
+                    bot_token,
+                    allowed_chat_id,
+                    loading_msg_id,
+                    final_text,
+                    reply_markup=_build_main_menu_keyboard(bool(ag.get("is_active"))),
+                )
+                return {"ok": True}
+
+        # Jika AI menghasilkan draft post Threads
+        if res["intent"] == "draft" and res.get("draft_text"):
+            intro = f"{_escape_html(res['reply'])}\n\n" if res.get("reply") else ""
+            final_text = (
+                f"{intro}"
+                f"{_escape_html(res['draft_text'])}\n\n"
+                f"🪙 Terpakai: <b>{format_tokens_id(res['tokens_used'])}</b> | "
+                f"Sisa: <b>{format_tokens_id(res['remaining_tokens'])} Tokens</b>"
+            )
+            await edit_telegram_message(
+                bot_token,
+                allowed_chat_id,
+                loading_msg_id,
+                final_text,
+                reply_markup=_build_draft_keyboard(res["draft_id"]),
+            )
+            return {"ok": True}
+
+        # Default: Obrolan asisten humanis + tombol cepat relevan
+        extra_kb = []
+        if len(user_accounts) > 1 and any(w in lower for w in ("akun", "ganti", "pindah", "switch")):
+            for a in user_accounts:
+                is_curr = a["id"] == active_acc_id
+                extra_kb.append([{
+                    "text": f"{'✅ ' if is_curr else '🔄 Pindah ke '}@{a.get('username')}",
+                    "callback_data": f"swacc:{a['id']}",
+                }])
+        extra_kb.append([{"text": "☰ Menu Utama", "callback_data": "menu:home"}])
+
+        final_text = (
+            f"{_escape_html(res['reply'])}\n\n"
+            f"🪙 <i>-{format_tokens_id(res['tokens_used'])} | Sisa {format_tokens_id(res['remaining_tokens'])} Tokens</i>"
+        )
+        await edit_telegram_message(
             bot_token,
             allowed_chat_id,
-            reply_text,
-            reply_markup=_build_draft_keyboard(draft_res["draft_id"]),
+            loading_msg_id,
+            final_text,
+            reply_markup={"inline_keyboard": extra_kb},
         )
     except BillingError as be:
-        await send_telegram_message(bot_token, allowed_chat_id, f"⚠️ {_escape_html(be.message)}")
+        await edit_telegram_message(bot_token, allowed_chat_id, loading_msg_id, f"⚠️ {_escape_html(be.message)}")
     except Exception as e:
-        await send_telegram_message(bot_token, allowed_chat_id, f"⚠️ Gagal membuat draft: {_escape_html(str(e))}")
+        await edit_telegram_message(bot_token, allowed_chat_id, loading_msg_id, f"⚠️ Ada kendala: {_escape_html(str(e))}")
 
     return {"ok": True}
 

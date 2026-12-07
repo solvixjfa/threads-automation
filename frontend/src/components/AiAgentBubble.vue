@@ -174,7 +174,6 @@
             </select>
           </div>
 
-          <!-- PROGRESS BAR FOR LARGE JOBS -->
           <div v-if="runningJob" class="p-3.5 rounded-xl border theme-border theme-bg-sec space-y-2">
             <div class="flex items-center justify-between text-xs font-bold">
               <span>Memproses Batch AI...</span>
@@ -196,7 +195,6 @@
             {{ isGenerating ? 'Sedang Menjadwalkan...' : `Generate & Jadwalkan ${bulkForm.count} Post` }}
           </button>
 
-          <!-- PREVIEW HASIL -->
           <div v-if="previewPosts.length > 0" class="space-y-2 pt-2 border-t theme-border">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold">
@@ -236,10 +234,10 @@
           </div>
 
           <div class="space-y-1.5">
-            <label class="text-xs font-bold block">Niche & Instruksi Utama Agent</label>
+            <label class="text-xs font-bold block">Niche & Instruksi Autopilot</label>
             <textarea
               v-model="configForm.niche_prompt"
-              rows="3"
+              rows="2"
               placeholder="Contoh: Bahas SaaS bootstrapping, produktivitas solo founder, dan insight growth Threads..."
               class="w-full rounded-xl border theme-border theme-bg-sec px-3.5 py-2.5 text-xs"
             ></textarea>
@@ -325,12 +323,12 @@
             </div>
           </div>
 
-          <!-- BYO TELEGRAM BOT 2-ARAH -->
+          <!-- BYO TELEGRAM BOT 2-ARAH & PERSONA -->
           <div class="p-4 rounded-xl border theme-border space-y-3">
             <div>
-              <div class="text-xs font-bold">BYO Telegram Bot (2-Arah: Chat & Laporan)</div>
+              <div class="text-xs font-bold">BYO Telegram Bot (Asisten 2-Arah)</div>
               <p class="text-[11px] theme-text-muted">
-                Buat bot di <b>@BotFather</b>, kirim <code>/start</code> ke botmu, klik <b>Deteksi</b>, lalu <b>Simpan</b>. Setelah aktif, cukup chat topik apa saja ke botmu untuk generate & jadwalkan konten langsung dari Telegram.
+                Chat santai untuk diskusi, ganti akun (<code>/akun</code>), cek antrean, atau ketik topik untuk draft otomatis. Ketik <code>/menu</code> di Telegram.
               </p>
             </div>
 
@@ -364,10 +362,73 @@
               </div>
             </div>
 
-            <div class="flex items-center justify-between pt-1">
+            <!-- CUSTOM PROMPT PERSONA -->
+            <div class="space-y-1.5 pt-1 border-t theme-border">
+              <label class="text-[11px] font-bold block">Custom Persona / Gaya Bicara Bot</label>
+              <textarea
+                v-model="configForm.bot_custom_prompt"
+                rows="3"
+                placeholder="Contoh: Kamu Ashley, asisten pribadi gue yang santai, pakai bahasa lo-gue, singkat, to-the-point, dan jago copywriting Threads."
+                class="w-full rounded-xl border theme-border theme-bg-sec px-3 py-2 text-xs"
+              ></textarea>
+            </div>
+
+            <!-- CUSTOM TOKEN BUDGET -->
+            <div class="space-y-2 pt-1 border-t theme-border">
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-bold">Kontrol Token Chat Telegram</label>
+                <span class="text-[10px] theme-text-muted">Max {{ configForm.bot_max_output_tokens }} out</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  @click="applyTokenMode('hemat', 350, false)"
+                  class="py-1.5 rounded-lg border text-[11px] font-bold"
+                  :class="configForm.bot_token_mode === 'hemat' ? 'bg-black text-white dark:bg-white dark:text-black' : 'theme-border theme-bg-sec'"
+                >
+                  Hemat
+                </button>
+                <button
+                  type="button"
+                  @click="applyTokenMode('seimbang', 700, true)"
+                  class="py-1.5 rounded-lg border text-[11px] font-bold"
+                  :class="configForm.bot_token_mode === 'seimbang' ? 'bg-black text-white dark:bg-white dark:text-black' : 'theme-border theme-bg-sec'"
+                >
+                  Seimbang
+                </button>
+                <button
+                  type="button"
+                  @click="applyTokenMode('maksimal', 1800, true)"
+                  class="py-1.5 rounded-lg border text-[11px] font-bold"
+                  :class="configForm.bot_token_mode === 'maksimal' ? 'bg-black text-white dark:bg-white dark:text-black' : 'theme-border theme-bg-sec'"
+                >
+                  Maksimal
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2 items-center">
+                <div>
+                  <label class="text-[10px] theme-text-muted block">Custom Max Output Tokens</label>
+                  <input
+                    type="number"
+                    min="150"
+                    max="4000"
+                    step="50"
+                    v-model.number="configForm.bot_max_output_tokens"
+                    @input="configForm.bot_token_mode = 'custom'"
+                    class="w-full rounded-lg border theme-border theme-bg-sec px-2.5 py-1.5 text-xs font-bold"
+                  />
+                </div>
+                <label class="flex items-center gap-2 text-[11px] cursor-pointer pt-3">
+                  <input type="checkbox" v-model="configForm.bot_use_rag" @change="configForm.bot_token_mode = 'custom'" />
+                  <span>Pakai RAG di chat</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1 border-t theme-border">
               <label class="flex items-center gap-2 text-xs cursor-pointer">
                 <input type="checkbox" v-model="configForm.telegram_notify_on_generate" />
-                <span>Kirim laporan tiap jadwal dibuat</span>
+                <span>Laporan jadwal otomatis</span>
               </label>
               <button
                 type="button"
@@ -473,9 +534,19 @@ const configForm = reactive({
   telegram_bot_token: '',
   telegram_chat_id: '',
   telegram_notify_on_generate: true,
+  bot_custom_prompt: '',
+  bot_token_mode: 'hemat',
+  bot_max_output_tokens: 350,
+  bot_use_rag: false,
 })
 
 const runningJob = computed(() => jobs.value.find((j) => j.status === 'running') || null)
+
+function applyTokenMode(mode: string, maxOut: number, useRag: boolean) {
+  configForm.bot_token_mode = mode
+  configForm.bot_max_output_tokens = maxOut
+  configForm.bot_use_rag = useRag
+}
 
 function formatTokens(val: number) {
   return Number(val || 0).toLocaleString('id-ID')
@@ -548,6 +619,10 @@ async function loadAgentState() {
         telegram_bot_token: data.config.telegram_bot_token || '',
         telegram_chat_id: data.config.telegram_chat_id || '',
         telegram_notify_on_generate: data.config.telegram_notify_on_generate ?? true,
+        bot_custom_prompt: data.config.bot_custom_prompt || '',
+        bot_token_mode: data.config.bot_token_mode || 'hemat',
+        bot_max_output_tokens: data.config.bot_max_output_tokens || 350,
+        bot_use_rag: !!data.config.bot_use_rag,
       })
       if (!bulkForm.model_name && data.config.model_name) {
         bulkForm.provider = data.config.provider || 'gemini'
@@ -641,7 +716,7 @@ async function saveConfig() {
       return
     }
     if (data.webhook_connected) {
-      showBanner('Tersimpan & Bot Telegram 2-arah aktif! Coba kirim topik ke botmu.', 'info')
+      showBanner('Tersimpan & Asisten Telegram 2-arah diperbarui!', 'info')
     } else if (configForm.telegram_bot_token && !data.webhook_connected) {
       showBanner(`Pengaturan tersimpan, namun webhook Telegram gagal: ${data.webhook_detail}`, 'error')
     } else {
@@ -669,7 +744,7 @@ async function detectChatId() {
       return
     }
     configForm.telegram_chat_id = data.chat_id
-    showBanner(`Chat ID terdeteksi (${data.chat_title}) dari @${data.bot_username}. Klik Simpan untuk mengaktifkan chat 2-arah.`, 'info')
+    showBanner(`Chat ID terdeteksi (${data.chat_title}) dari @${data.bot_username}. Klik Simpan.`, 'info')
   } catch (e: any) {
     showBanner(e.message || 'Gagal menghubungi Telegram', 'error')
   } finally {

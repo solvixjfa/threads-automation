@@ -28,6 +28,12 @@ BULK_LIMITS_BY_PLAN = {
     "agency": 100,
 }
 
+TOKEN_MODE_PRESETS = {
+    "hemat": {"max_output_tokens": 350, "use_rag": False, "avoid_limit": 3},
+    "seimbang": {"max_output_tokens": 700, "use_rag": True, "avoid_limit": 6},
+    "maksimal": {"max_output_tokens": 1800, "use_rag": True, "avoid_limit": 12},
+}
+
 
 def format_tokens_id(val: int) -> str:
     return f"{int(val or 0):,}".replace(",", ".")
@@ -100,13 +106,17 @@ def compute_safe_schedule_slots(
     return slots
 
 
-def _parse_json_posts(raw_text: str) -> List[str]:
-    cleaned = raw_text.strip()
+def _clean_json_str(raw_text: str) -> str:
+    cleaned = (raw_text or "").strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.split("\n", 1)[-1]
         if cleaned.endswith("```"):
             cleaned = cleaned[:-3].strip()
-    parsed = json.loads(cleaned)
+    return cleaned
+
+
+def _parse_json_posts(raw_text: str) -> List[str]:
+    parsed = json.loads(_clean_json_str(raw_text))
     items = parsed.get("posts") or parsed.get("options") or []
     result = []
     for item in items:
@@ -128,40 +138,23 @@ async def _generate_single_batch(
     model_name: Optional[str],
     context_text: str,
     avoid_list: List[str],
+    max_output_tokens: int = 3600,
 ) -> tuple[List[str], int]:
     account_id = account["id"]
     custom_gemini = account.get("custom_gemini_key")
     custom_groq = account.get("custom_groq_key")
     db = get_supabase()
 
-    avoid_block = "\n".join([f"- {t[:110]}" for t in avoid_list[-20:]]) if avoid_list else "None"
+    avoid_block = "\n".join([f"- {t[:90]}" for t in avoid_list[-12:]]) if avoid_list else "None"
 
-    prompt = f"""You are an expert Meta Threads Ghostwriter & Growth Strategist.
-Generate {batch_size} UNIQUE, high-engagement Threads posts about the topic below.
-
-[TOPIC / NICHE]
-{topic}
-
-[TONE / STYLE]
-{tone}
-
-[BRAND KNOWLEDGE (RAG)]
-{context_text if context_text else "No specific brand document."}
-
-[ALREADY GENERATED / RECENT POSTS - DO NOT REPEAT ANGLES OR HOOKS]
+    prompt = f"""Write {batch_size} UNIQUE Threads posts about: {topic}
+Tone: {tone}
+Brand context: {context_text if context_text else "None"}
+Avoid repeating:
 {avoid_block}
 
-[RULES]
-1. Create exactly {batch_size} distinct posts (vary formats: sharp one-liners, tactical mini-lists, contrarian takes, relatable observations, and open questions).
-2. Each post MUST be under 480 characters, natural, human-sounding, and formatted with clean line breaks for Threads readability. Avoid hashtag spam.
-3. Return ONLY valid JSON with key "posts":
-{{
-  "posts": [
-    {{"content": "..."}},
-    {{"content": "..."}}
-  ]
-}}
-"""
+Rules: Under 460 chars each, natural human tone, clean line breaks, no hashtag spam.
+Return ONLY JSON: {{"posts":[{{"content":"..."}}]}}"""
 
     if provider == "groq":
         api_key = custom_groq or GROQ_API_KEY
@@ -174,7 +167,7 @@ Generate {batch_size} UNIQUE, high-engagement Threads posts about the topic belo
             model=m_name,
             response_format={"type": "json_object"},
             temperature=0.78,
-            max_tokens=3600,
+            max_tokens=max_output_tokens,
         )
         p_tok = getattr(comp.usage, "prompt_tokens", 0) or 0
         c_tok = getattr(comp.usage, "completion_tokens", 0) or 0
@@ -195,7 +188,11 @@ Generate {batch_size} UNIQUE, high-engagement Threads posts about the topic belo
         if not api_key:
             raise ValueError("Gemini API Key tidak tersedia. Tambahkan key di Settings.")
         client = genai.Client(api_key=api_key)
-        cfg = types.GenerateContentConfig(response_mime_type="application/json", max_output_tokens=4096, temperature=0.78)
+        cfg = types.GenerateContentConfig(
+            response_mime_type="application/json",
+            max_output_tokens=max_output_tokens,
+            temperature=0.78,
+        )
         models_to_try = [model_name] if model_name else list(GEMINI_FALLBACK_MODELS)
         response = None
         last_err = ""
@@ -223,94 +220,224 @@ Generate {batch_size} UNIQUE, high-engagement Threads posts about the topic belo
         return posts[:batch_size], (p_tok + c_tok)
 
 
-async def generate_single_telegram_draft(account_id: str, topic: str) -> dict:
-    """Generate 1 draft cepat dari chat Telegram, potong token aktual, dan simpan untuk tombol inline."""
+async def process_telegram_assistant_message(
+    root_agent: dict,
+    active_account_id: str,
+    user_message: str,
+    available_accounts: List[dict],
+    force_draft: bool = False,
+) -> dict:
+    """
+    Asisten pribadi humanis untuk Telegram:
+    - Bisa diajak ngobrol, jawab pertanyaan seputar akun/jadwal/fitur, atau pindah akun.
+    - Otomatis deteksi kapan user cuma tanya/ngobrol vs minta dibuatkan draft konten.
+    - Hemat token sesuai pengaturan bot_token_mode & bot_max_output_tokens.
+    """
     db = get_supabase()
     acc_res = (
         db.schema("threads")
         .from_("threads_accounts")
         .select("id, username, plan, credit_balance, ai_provider, custom_gemini_key, custom_groq_key")
-        .eq("id", account_id)
+        .eq("id", active_account_id)
         .limit(1)
         .execute()
     )
     if not acc_res.data:
-        raise ValueError("Akun Threads tidak ditemukan")
+        raise ValueError("Akun Threads aktif tidak ditemukan")
     account = acc_res.data[0]
 
-    ag_res = db.schema("threads").from_("ai_agents").select("*").eq("account_id", account_id).limit(1).execute()
-    ag = ag_res.data[0] if ag_res.data else {}
+    provider = (root_agent.get("provider") or account.get("ai_provider") or "gemini").lower()
+    model_name = root_agent.get("model_name") or None
+    tone = root_agent.get("tone") or "Edukasi & Insight Kasual"
 
-    provider = (ag.get("provider") or account.get("ai_provider") or "gemini").lower()
-    model_name = ag.get("model_name") or None
-    tone = ag.get("tone") or "Edukasi & Insight Kasual"
+    mode = (root_agent.get("bot_token_mode") or "hemat").lower()
+    preset = TOKEN_MODE_PRESETS.get(mode, TOKEN_MODE_PRESETS["hemat"])
+    max_out = int(root_agent.get("bot_max_output_tokens") or preset["max_output_tokens"])
+    max_out = max(150, min(4000, max_out))
+    use_rag = bool(root_agent.get("bot_use_rag")) if mode == "custom" else bool(root_agent.get("bot_use_rag") or preset["use_rag"])
 
-    gemini_embed_key = account.get("custom_gemini_key") or GEMINI_API_KEY
     context_text = ""
-    if gemini_embed_key:
-        try:
-            k_docs = await search_knowledge(account_id, topic, limit=3, api_key=gemini_embed_key)
-            context_text = "\n".join([f"- [{k.get('title')}]: {k.get('content')}" for k in k_docs])
-        except Exception:
-            context_text = ""
+    if use_rag:
+        gemini_embed_key = account.get("custom_gemini_key") or GEMINI_API_KEY
+        if gemini_embed_key:
+            try:
+                k_limit = 1 if mode == "seimbang" else 3
+                k_docs = await search_knowledge(active_account_id, user_message, limit=k_limit, api_key=gemini_embed_key)
+                context_text = "\n".join([f"- {k.get('title')}: {(k.get('content') or '')[:220]}" for k in k_docs])
+            except Exception:
+                context_text = ""
 
-    recent_res = (
-        db.schema("threads")
-        .from_("scheduled_posts")
-        .select("text")
-        .eq("account_id", account_id)
-        .order("created_at", desc=True)
-        .limit(8)
-        .execute()
-    )
-    avoid_list = [r["text"] for r in (recent_res.data or []) if r.get("text")]
+    avoid_list: List[str] = []
+    if force_draft or any(w in user_message.lower() for w in ("buat", "bikin", "draft", "ide", "thread", "post", "konten", "tulis")):
+        recent_res = (
+            db.schema("threads")
+            .from_("scheduled_posts")
+            .select("text")
+            .eq("account_id", active_account_id)
+            .order("created_at", desc=True)
+            .limit(preset["avoid_limit"])
+            .execute()
+        )
+        avoid_list = [r["text"][:80] for r in (recent_res.data or []) if r.get("text")]
 
-    tx_ref = check_and_spend(account_id, "generate")
-    posts, used_tokens = await _generate_single_batch(
-        account=account,
-        topic=topic,
-        batch_size=1,
-        tone=tone,
-        provider=provider,
-        model_name=model_name,
-        context_text=context_text,
-        avoid_list=avoid_list,
-    )
-    if not posts:
-        raise ValueError("AI gagal menghasilkan draft")
+    custom_persona = (root_agent.get("bot_custom_prompt") or "").strip()
+    if not custom_persona:
+        custom_persona = (
+            "Kamu adalah asisten pribadi Ixiera yang hangat, santai, cerdas, dan humanis (pakai bahasa Indonesia natural, "
+            "jangan kaku seperti robot). Bantu user mengelola akun Meta Threads, ide konten, dan penjadwalan."
+        )
 
-    spend_token_credits(account_id, "generate", used_tokens, ref_id=tx_ref)
+    other_usernames = [f"@{a.get('username')}" for a in available_accounts if a.get("username")]
+    accounts_summary = ", ".join(other_usernames) if other_usernames else f"@{account.get('username')}"
 
-    bal_res = db.schema("threads").from_("threads_accounts").select("credit_balance").eq("id", account_id).limit(1).execute()
+    system_prompt = f"""{custom_persona}
+
+[KONTEKS AKUN SAAT INI]
+- Akun aktif: @{account.get('username')} (Sisa saldo: {format_tokens_id(account.get('credit_balance', 0))} Tokens)
+- Semua akun Threads terhubung milik user: {accounts_summary} (user BISA ganti akun langsung dari Telegram lewat tombol/perintah /akun atau sebut username-nya)
+- Autopilot: {'AKTIF' if root_agent.get('is_active') else 'NONAKTIF'} ({root_agent.get('posts_per_day', 10)} post/hari)
+- Gaya bahasa konten default: {tone}
+{f'- Brand Knowledge: {context_text}' if context_text else ''}
+{f'- Hindari topik mirip: {avoid_list}' if avoid_list else ''}
+
+[TUGAS]
+Pahami maksud pesan user:
+1. Jika user bertanya, curhat, minta saran, cek status, atau tanya soal ganti akun -> set intent="chat" (atau intent="switch_account" jika user menyebut username akun tujuan), jawab ramah & ringkas di "reply", dan isi "draft_text": null.
+2. Jika user meminta dibuatkan post/thread/ide konten (atau force_draft={force_draft}) -> set intent="draft", tulis sapaan singkat 1 kalimat di "reply", dan tulis isi post Threads siap tayang (<460 karakter, natural, tanpa spam hashtag) di "draft_text".
+
+Balas HANYA JSON valid:
+{{"intent":"chat|draft|switch_account","reply":"...","draft_text":null,"target_username":null}}"""
+
+    tx_ref = check_and_spend(active_account_id, "generate")
+
+    if provider == "groq":
+        api_key = account.get("custom_groq_key") or GROQ_API_KEY
+        if not api_key:
+            raise ValueError("Groq API Key tidak tersedia.")
+        client = Groq(api_key=api_key)
+        m_name = model_name or "llama-3.3-70b-versatile"
+        comp = client.chat.completions.create(
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_message},
+            ],
+            model=m_name,
+            response_format={"type": "json_object"},
+            temperature=0.72,
+            max_tokens=max_out,
+        )
+        p_tok = getattr(comp.usage, "prompt_tokens", 0) or 0
+        c_tok = getattr(comp.usage, "completion_tokens", 0) or 0
+        raw_out = comp.choices[0].message.content or "{}"
+    else:
+        api_key = account.get("custom_gemini_key") or GEMINI_API_KEY
+        if not api_key:
+            raise ValueError("Gemini API Key tidak tersedia.")
+        client = genai.Client(api_key=api_key)
+        cfg = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            response_mime_type="application/json",
+            max_output_tokens=max_out,
+            temperature=0.72,
+        )
+        models_to_try = [model_name] if model_name else list(GEMINI_FALLBACK_MODELS)
+        response = None
+        last_err = ""
+        for m_name in models_to_try:
+            try:
+                response = client.models.generate_content(model=m_name, contents=user_message, config=cfg)
+                break
+            except Exception as e:
+                last_err = str(e)
+        if not response:
+            raise ValueError(f"AI gagal merespons: {last_err}")
+        p_tok = getattr(response.usage_metadata, "prompt_token_count", 0) or 0
+        c_tok = getattr(response.usage_metadata, "candidates_token_count", 0) or 0
+        raw_out = response.text or "{}"
+
+    used_tokens = int(p_tok + c_tok)
+    spend_token_credits(active_account_id, "generate", used_tokens, ref_id=tx_ref)
+
+    try:
+        db.schema("threads").from_("api_call_logs").insert({
+            "account_id": active_account_id,
+            "endpoint": "telegram_assistant",
+            "status": 200,
+            "prompt_tokens": p_tok,
+            "completion_tokens": c_tok,
+        }).execute()
+    except Exception:
+        pass
+
+    try:
+        parsed = json.loads(_clean_json_str(raw_out))
+    except Exception:
+        parsed = {"intent": "chat", "reply": raw_out.strip(), "draft_text": None, "target_username": None}
+
+    intent = (parsed.get("intent") or "chat").lower()
+    reply_msg = (parsed.get("reply") or "").strip()
+    draft_text = (parsed.get("draft_text") or "").strip() or None
+    target_username = (parsed.get("target_username") or "").strip().lstrip("@") or None
+
+    if force_draft and not draft_text and reply_msg:
+        draft_text = reply_msg
+        intent = "draft"
+
+    bal_res = db.schema("threads").from_("threads_accounts").select("credit_balance").eq("id", active_account_id).limit(1).execute()
     remaining_tokens = int((bal_res.data[0] if bal_res.data else {}).get("credit_balance") or 0)
 
-    draft_ins = (
-        db.schema("threads")
-        .from_("agent_tg_drafts")
-        .insert({
-            "account_id": account_id,
-            "topic": topic[:400],
-            "draft_text": posts[0],
-            "tokens_used": used_tokens,
-        })
-        .execute()
-    )
-    draft_id = draft_ins.data[0]["id"] if draft_ins.data else ""
+    draft_id = ""
+    if intent == "draft" and draft_text:
+        draft_ins = (
+            db.schema("threads")
+            .from_("agent_tg_drafts")
+            .insert({
+                "account_id": active_account_id,
+                "topic": user_message[:400],
+                "draft_text": draft_text,
+                "tokens_used": used_tokens,
+            })
+            .execute()
+        )
+        draft_id = draft_ins.data[0]["id"] if draft_ins.data else ""
 
     db.schema("threads").from_("agent_logs").insert({
-        "account_id": account_id,
-        "action_type": "telegram_chat_draft",
-        "summary": f"Draft via Telegram untuk '{topic[:45]}'",
+        "account_id": active_account_id,
+        "action_type": f"tg_{intent}",
+        "summary": f"Chat Telegram ({mode}): '{user_message[:42]}'",
         "posts_created": 0,
         "tokens_used": used_tokens,
         "telegram_sent": True,
     }).execute()
 
     return {
+        "intent": intent,
+        "reply": reply_msg,
+        "draft_text": draft_text,
         "draft_id": draft_id,
-        "draft_text": posts[0],
+        "target_username": target_username,
         "tokens_used": used_tokens,
         "remaining_tokens": remaining_tokens,
+    }
+
+
+async def generate_single_telegram_draft(account_id: str, topic: str) -> dict:
+    """Wrapper cepat untuk tombol Regenerate draft di Telegram."""
+    db = get_supabase()
+    ag_res = db.schema("threads").from_("ai_agents").select("*").eq("account_id", account_id).limit(1).execute()
+    ag = ag_res.data[0] if ag_res.data else {"provider": "gemini", "tone": "Edukasi & Insight Kasual"}
+    res = await process_telegram_assistant_message(
+        root_agent=ag,
+        active_account_id=account_id,
+        user_message=f"Buatkan 1 variasi baru post Threads tentang: {topic}",
+        available_accounts=[],
+        force_draft=True,
+    )
+    return {
+        "draft_id": res["draft_id"],
+        "draft_text": res["draft_text"] or res["reply"],
+        "tokens_used": res["tokens_used"],
+        "remaining_tokens": res["remaining_tokens"],
     }
 
 
@@ -354,7 +481,7 @@ async def execute_bulk_generate_and_schedule(
     context_text = ""
     if gemini_embed_key:
         try:
-            k_docs = await search_knowledge(account_id, topic, limit=3, api_key=gemini_embed_key)
+            k_docs = await search_knowledge(account_id, topic, limit=2, api_key=gemini_embed_key)
             context_text = "\n".join([f"- [{k.get('title')}]: {k.get('content')}" for k in k_docs])
         except Exception:
             context_text = ""
@@ -365,7 +492,7 @@ async def execute_bulk_generate_and_schedule(
         .select("text")
         .eq("account_id", account_id)
         .order("created_at", desc=True)
-        .limit(15)
+        .limit(12)
         .execute()
     )
     avoid_list = [r["text"] for r in (recent_res.data or []) if r.get("text")]
@@ -479,14 +606,14 @@ async def execute_bulk_generate_and_schedule(
         last_wib = slots[-1].astimezone(WIB).strftime("%d %b %H:%M WIB")
         sample = all_generated[0][:140].replace("<", "&lt;").replace(">", "&gt;")
         msg = (
-            f"🤖 <b>Ixiera AI Agent (@{account.get('username') or 'account'})</b>\n"
-            f"✅ Berhasil menjadwalkan <b>{len(all_generated)} post</b> otomatis.\n"
+            f"✨ <b>Jadwal Otomatis Selesai (@{account.get('username') or 'account'})</b>\n"
+            f"✅ <b>{len(all_generated)} post</b> sudah masuk antrean.\n"
             f"📌 Topik: <i>{topic[:80]}</i>\n"
             f"🕒 Jadwal: {first_wib} → {last_wib}\n"
             f"🪙 Token: <b>-{format_tokens_id(total_tokens_used)}</b> | Sisa: <b>{format_tokens_id(remaining_tokens)}</b>\n\n"
             f"📝 Contoh Post #1:\n\"{sample}...\""
         )
-        tg_sent, _ = await send_telegram_message(bot_token, chat_id, msg)
+        tg_sent, _, _ = await send_telegram_message(bot_token, chat_id, msg)
 
     summary = f"Menjadwalkan {len(all_generated)} post ({format_tokens_id(total_tokens_used)} tokens) untuk '{topic[:45]}'"
     db.schema("threads").from_("agent_logs").insert({
