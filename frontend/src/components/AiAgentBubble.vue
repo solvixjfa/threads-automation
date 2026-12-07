@@ -48,7 +48,7 @@
       <div
         v-if="isOpen"
         @click="isOpen = false"
-        class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]"
+        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]"
       ></div>
     </Transition>
 
@@ -838,6 +838,7 @@ const tabs = [
   { id: 'bulk' as const, label: 'Bulk 5-100' },
   { id: 'autopilot' as const, label: 'Autopilot & Bot' },
   { id: 'logs' as const, label: 'Riwayat' },
+  { id: 'chat' as const, label: 'Asisten Chat' },
 ]
 
 const scheduleOptions = [
@@ -1180,6 +1181,140 @@ watch(
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
 })
+
+const ASSISTANT_API = `${import.meta.env.VITE_API_URL || 'https://api.ixiera.online'}/api/v1/assistant`
+const assistantSending = ref(false)
+const executingActionMsgId = ref<string | null>(null)
+const assistantMode = ref<'hemat' | 'seimbang' | 'maksimal'>('seimbang')
+const activeAssistantSessionId = ref<string | null>(null)
+const assistantMessages = ref<any[]>([])
+
+async function loadAssistantChat() {
+  const accId = accountStore.activeAccountId
+  if (!accId) return
+  try {
+    const res = await fetch(`${ASSISTANT_API}/context/${accId}`)
+    if (!res.ok) return
+    const data = await res.json()
+    if (!activeAssistantSessionId.value && data.active_session_id) {
+      activeAssistantSessionId.value = data.active_session_id
+    }
+    if (Array.isArray(data.messages)) {
+      assistantMessages.value = data.messages
+    }
+  } catch {
+    // silent
+  }
+}
+
+async function createAssistantSession() {
+  const accId = accountStore.activeAccountId
+  if (!accId) return
+  const res = await fetch(`${ASSISTANT_API}/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ account_id: accId }),
+  })
+  if (res.ok) {
+    const data = await res.json()
+    activeAssistantSessionId.value = data.session?.id || null
+    assistantMessages.value = []
+  }
+}
+
+async function sendAssistantMessage(text: string) {
+  const accId = accountStore.activeAccountId
+  if (!accId || !text.trim()) return
+  assistantSending.value = true
+  assistantMessages.value.push({
+    id: `tmp-${Date.now()}`,
+    role: 'user',
+    content: text,
+    action_status: 'none',
+    tokens_used: 0,
+  })
+  try {
+    const res = await fetch(`${ASSISTANT_API}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        account_id: accId,
+        session_id: activeAssistantSessionId.value,
+        message: text,
+        mode: assistantMode.value,
+        provider: bulkForm.value.ai_provider || undefined,
+        model_name: bulkForm.value.model_name || undefined,
+      }),
+    })
+    const data = await res.json()
+    if (!res.ok) {
+      feedbackMsg.value = data.detail || 'Gagal mengirim pesan ke asisten.'
+      return
+    }
+    activeAssistantSessionId.value = data.session_id
+    if (data.message) assistantMessages.value.push(data.message)
+    if (typeof data.remaining_tokens === 'number' && accountStore.activeAccount) {
+      accountStore.activeAccount.credit_balance = data.remaining_tokens
+    }
+  } catch (e: any) {
+    feedbackMsg.value = e.message || 'Kesalahan jaringan.'
+  } finally {
+    assistantSending.value = false
+  }
+}
+
+async function handleExecuteAction(ev: { messageId: string; action: any }) {
+  const accId = accountStore.activeAccountId
+  if (!accId) return
+  executingActionMsgId.value = ev.messageId
+  try {
+    const res = await fetch(`${ASSISTANT_API}/action/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        account_id: accId,
+        message_id: ev.messageId,
+        action_type: ev.action.type,
+        payload: ev.action.payload || {},
+      }),
+    })
+    const data = await res.json()
+    if (!res.ok) {
+      feedbackMsg.value = data.detail || 'Gagal menjalankan aksi.'
+      return
+    }
+    const target = assistantMessages.value.find((m) => m.id === ev.messageId)
+    if (target) target.action_status = 'executed'
+    feedbackMsg.value = data.message || 'Aksi berhasil dijalankan.'
+    if (typeof data.remaining_tokens === 'number' && accountStore.activeAccount) {
+      accountStore.activeAccount.credit_balance = data.remaining_tokens
+    }
+    await fetchLogs()
+  } catch (e: any) {
+    feedbackMsg.value = e.message || 'Gagal mengeksekusi aksi.'
+  } finally {
+    executingActionMsgId.value = null
+  }
+}
+
+async function handleCancelAction(messageId: string) {
+  const accId = accountStore.activeAccountId
+  if (!accId) return
+  await fetch(`${ASSISTANT_API}/action/cancel`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ account_id: accId, message_id: messageId }),
+  })
+  const target = assistantMessages.value.find((m) => m.id === messageId)
+  if (target) target.action_status = 'cancelled'
+}
+
+watch(activeTab, (tab) => {
+  if (tab === 'chat') {
+    loadAssistantChat()
+  }
+})
+
 </script>
 
 <style scoped>

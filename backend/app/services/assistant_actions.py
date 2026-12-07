@@ -240,7 +240,12 @@ async def run_web_assistant_turn(
             max_output_tokens=max_tok,
             temperature=0.65,
         )
-        models_to_try = [model_name] if model_name else list(GEMINI_FALLBACK_MODELS)
+        models_to_try = []
+        if model_name:
+            models_to_try.append(model_name)
+        for m_fb in list(GEMINI_FALLBACK_MODELS) + ["gemini-3.8-flash", "gemini-3.1-flash-lite-preview"]:
+            if m_fb and "2.0-flash" not in m_fb and m_fb not in models_to_try:
+                models_to_try.append(m_fb)
         response = None
         last_err = ""
         for m_name in models_to_try:

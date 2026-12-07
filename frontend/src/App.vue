@@ -44,31 +44,6 @@
       </main>
     </div>
         <AiAgentBubble />
-    <AssistantBubbleTrigger
-      v-if="accountStore.activeAccount"
-      :has-pending-action="hasPendingAssistantAction"
-      @open="openAssistantWorkspace"
-    />
-    <AssistantFullScreenModal
-      v-if="accountStore.activeAccount"
-      :open="assistantOpen"
-      :account="accountStore.activeAccount"
-      :context="assistantContext"
-      :active-session-id="activeSessionId"
-      :messages="assistantMessages"
-      :sending="assistantSending"
-      :mode="assistantMode"
-      :executing-msg-id="executingActionMsgId"
-      :feedback="assistantFeedback"
-      @close="assistantOpen = false"
-      @new-session="createAssistantSession"
-      @select-session="loadSessionMessages"
-      @send="sendAssistantMessage"
-      @update:mode="(m) => (assistantMode = m)"
-      @execute-action="handleExecuteAction"
-      @cancel-action="handleCancelAction"
-      @clear-feedback="assistantFeedback = ''"
-    />
     <BottomNav />
   </div>
   <NotifyOverlay />
@@ -76,8 +51,6 @@
 
 <script setup lang="ts">
 import AiAgentBubble from './components/AiAgentBubble.vue'
-import AssistantBubbleTrigger from './components/ai-assistant/AssistantBubbleTrigger.vue'
-import AssistantFullScreenModal from './components/ai-assistant/AssistantFullScreenModal.vue'
 
 const ASSISTANT_API = `${import.meta.env.VITE_API_URL || 'https://api.ixiera.online'}/api/v1/assistant`
 const assistantOpen = ref(false)
