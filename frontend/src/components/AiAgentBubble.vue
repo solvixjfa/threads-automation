@@ -153,7 +153,7 @@
           <!-- ==================== TAB 1: BULK GENERATE ==================== -->
 <!-- ==================== TAB 2: AUTOPILOT & BOT ==================== -->
 <!-- ==================== TAB 3: RIWAYAT (5 TERBARU + LOAD MORE) ==================== -->
-          <div v-else class="space-y-3">
+          <div v-if="activeTab === 'logs'" class="space-y-3">
             <div class="flex items-center justify-between">
               <span class="text-xs font-semibold">
                 Riwayat Aktivitas ({{ Math.min(visibleLogsCount, logs.length) }}/{{ logs.length }})
