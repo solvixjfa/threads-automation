@@ -256,7 +256,7 @@ async def dispatch_account_notification(
     ag_res = (
         db.schema("threads")
         .from_("ai_agents")
-        .select("telegram_bot_token, telegram_chat_id, telegram_enabled")
+        .select("telegram_bot_token, telegram_chat_id")
         .eq("account_id", account_id)
         .limit(1)
         .execute()
