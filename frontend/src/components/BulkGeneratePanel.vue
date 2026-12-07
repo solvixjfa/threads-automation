@@ -386,30 +386,103 @@ function selectBulkCount(preset: number) {
   bulkForm.count = preset
 }
 
+const BULK_PREF_CACHE_PREFIX = 'ixiera_bulk_pref_v1_'
+const MODELS_CACHE_PREFIX = 'ixiera_models_cache_v1_'
+
+function persistBulkPrefs() {
+  const accId = accountStore.activeAccountId
+  if (!accId) return
+  try {
+    localStorage.setItem(
+      `${BULK_PREF_CACHE_PREFIX}${accId}`,
+      JSON.stringify({
+        provider: bulkForm.provider,
+        model_name: bulkForm.model_name,
+        schedule_mode: bulkForm.schedule_mode,
+        tone: bulkForm.tone,
+        max_bulk: maxBulk.value,
+      })
+    )
+  } catch {}
+}
+
+watch(
+  () => [bulkForm.provider, bulkForm.model_name, bulkForm.schedule_mode, bulkForm.tone],
+  () => persistBulkPrefs()
+)
+
 async function loadModels(prov: string) {
-  bulkModels.value = DEFAULT_MODELS_BY_PROVIDER[prov] || []
-  bulkModels.value = await fetchMergedModels(prov, accountStore.activeAccountId)
+  const base = [...(DEFAULT_MODELS_BY_PROVIDER[prov] || [])]
+  if (bulkForm.model_name && bulkForm.provider === prov && !base.includes(bulkForm.model_name)) {
+    base.unshift(bulkForm.model_name)
+  }
+  bulkModels.value = base
+
+  const cacheKey = `${MODELS_CACHE_PREFIX}${prov}`
+  try {
+    const cachedRaw = localStorage.getItem(cacheKey)
+    if (cachedRaw) {
+      const cachedList = JSON.parse(cachedRaw)
+      if (Array.isArray(cachedList) && cachedList.length > 0) {
+        bulkModels.value = Array.from(new Set<string>([...base, ...cachedList]))
+      }
+    }
+  } catch {}
+
+  const fresh = await fetchMergedModels(prov, accountStore.activeAccountId)
+  const merged = new Set<string>([
+    ...(bulkForm.model_name && bulkForm.provider === prov ? [bulkForm.model_name] : []),
+    ...fresh,
+  ])
+  bulkModels.value = Array.from(merged)
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify(bulkModels.value))
+  } catch {}
 }
 
 async function selectProvider(prov: string, _target: 'bulk' | 'config') {
   bulkForm.provider = prov
   bulkForm.model_name = ''
   openDropdown.value = null
+  persistBulkPrefs()
   await loadModels(prov)
 }
 
 async function loadConfig() {
   const accId = accountStore.activeAccountId
   if (!accId) return
+  let hasSavedPref = false
+  try {
+    const cachedRaw = localStorage.getItem(`${BULK_PREF_CACHE_PREFIX}${accId}`)
+    if (cachedRaw) {
+      const pref = JSON.parse(cachedRaw)
+      if (pref.provider) {
+        bulkForm.provider = pref.provider
+        hasSavedPref = true
+      }
+      if (typeof pref.model_name === 'string') {
+        bulkForm.model_name = pref.model_name
+        hasSavedPref = true
+      }
+      if (pref.schedule_mode) bulkForm.schedule_mode = pref.schedule_mode
+      if (pref.tone) bulkForm.tone = pref.tone
+      if (pref.max_bulk) maxBulk.value = Number(pref.max_bulk)
+      await loadModels(bulkForm.provider)
+    }
+  } catch {}
+
   try {
     const res = await fetch(`${API_BASE}/config/${accId}`)
     if (!res.ok) return
     const data = await res.json()
     if (data.max_bulk) maxBulk.value = Number(data.max_bulk)
-    if (data.config?.ai_provider) {
-      bulkForm.provider = data.config.ai_provider
+    if (!hasSavedPref) {
+      const serverProv = data.config?.provider || data.config?.ai_provider
+      if (serverProv) bulkForm.provider = serverProv
+      if (data.config?.model_name) bulkForm.model_name = data.config.model_name
       await loadModels(bulkForm.provider)
     }
+    persistBulkPrefs()
   } catch {}
 }
 

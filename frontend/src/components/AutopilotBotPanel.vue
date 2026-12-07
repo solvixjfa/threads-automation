@@ -404,9 +404,63 @@ const isDetectingTg = ref(false)
 const isTestingTg = ref(false)
 const configModels = ref<string[]>([])
 
+const AP_CFG_CACHE_PREFIX = 'ixiera_ap_cfg_v1_'
+const MODELS_CACHE_PREFIX = 'ixiera_models_cache_v1_'
+
+function applyConfigPayload(cfg: any) {
+  if (!cfg) return
+  const prov = cfg.provider || cfg.ai_provider || 'gemini'
+  const savedModel = cfg.model_name || ''
+  Object.assign(configForm, {
+    is_active: Boolean(cfg.is_active),
+    niche_prompt: cfg.niche_prompt || '',
+    tone: cfg.tone || 'Edukasi & Insight Kasual',
+    provider: prov,
+    model_name: savedModel,
+    posts_per_day: Number(cfg.posts_per_day || 10),
+    active_start_hour: Number(cfg.active_start_hour ?? 7),
+    active_end_hour: Number(cfg.active_end_hour ?? 22),
+    min_buffer_posts: Number(cfg.min_buffer_posts ?? 5),
+    telegram_bot_token: cfg.telegram_bot_token || '',
+    telegram_chat_id: cfg.telegram_chat_id || '',
+    telegram_notify_on_generate: cfg.telegram_notify_on_generate !== undefined ? Boolean(cfg.telegram_notify_on_generate) : true,
+    bot_custom_prompt: cfg.bot_custom_prompt || '',
+    bot_token_mode: cfg.bot_token_mode || 'hemat',
+    bot_max_output_tokens: Number(cfg.bot_max_output_tokens || 350),
+    bot_use_rag: Boolean(cfg.bot_use_rag),
+  })
+  if (savedModel && !configModels.value.includes(savedModel)) {
+    configModels.value = [savedModel, ...configModels.value]
+  }
+}
+
 async function loadModels(prov: string) {
-  configModels.value = DEFAULT_MODELS_BY_PROVIDER[prov] || []
-  configModels.value = await fetchMergedModels(prov, accountStore.activeAccountId)
+  const base = [...(DEFAULT_MODELS_BY_PROVIDER[prov] || [])]
+  if (configForm.model_name && configForm.provider === prov && !base.includes(configForm.model_name)) {
+    base.unshift(configForm.model_name)
+  }
+  configModels.value = base
+
+  const cacheKey = `${MODELS_CACHE_PREFIX}${prov}`
+  try {
+    const cachedRaw = localStorage.getItem(cacheKey)
+    if (cachedRaw) {
+      const cachedList = JSON.parse(cachedRaw)
+      if (Array.isArray(cachedList) && cachedList.length > 0) {
+        configModels.value = Array.from(new Set<string>([...base, ...cachedList]))
+      }
+    }
+  } catch {}
+
+  const fresh = await fetchMergedModels(prov, accountStore.activeAccountId)
+  const mergedFresh = new Set<string>([
+    ...(configForm.model_name && configForm.provider === prov ? [configForm.model_name] : []),
+    ...fresh,
+  ])
+  configModels.value = Array.from(mergedFresh)
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify(configModels.value))
+  } catch {}
 }
 
 async function selectProvider(prov: string, _target: 'bulk' | 'config') {
@@ -419,25 +473,23 @@ async function selectProvider(prov: string, _target: 'bulk' | 'config') {
 async function loadConfig() {
   const accId = accountStore.activeAccountId
   if (!accId) return
+  const cacheKey = `${AP_CFG_CACHE_PREFIX}${accId}`
+  try {
+    const cachedRaw = localStorage.getItem(cacheKey)
+    if (cachedRaw) {
+      applyConfigPayload(JSON.parse(cachedRaw))
+    }
+  } catch {}
+
   try {
     const res = await fetch(`${API_BASE}/config/${accId}`)
     if (!res.ok) return
     const data = await res.json()
     if (data.config) {
-      Object.assign(configForm, {
-        is_active: Boolean(data.config.is_active),
-        niche_prompt: data.config.niche_prompt || '',
-        tone: data.config.tone || 'Edukasi & Insight Kasual',
-        provider: data.config.ai_provider || data.config.provider || 'gemini',
-        model_name: data.config.model_name || '',
-        posts_per_day: Number(data.config.posts_per_day || 10),
-        active_start_hour: Number(data.config.active_start_hour ?? 7),
-        active_end_hour: Number(data.config.active_end_hour ?? 22),
-        min_buffer_posts: Number(data.config.min_buffer_posts ?? 5),
-        telegram_bot_token: data.config.telegram_bot_token || '',
-        telegram_chat_id: data.config.telegram_chat_id || '',
-        bot_custom_prompt: data.config.bot_custom_prompt || '',
-      })
+      applyConfigPayload(data.config)
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(data.config))
+      } catch {}
       await loadModels(configForm.provider)
     }
   } catch {}
@@ -496,6 +548,11 @@ async function saveConfig() {
     })
     const data = await res.json()
     if (res.ok) {
+      const savedCfg = data.config || { ...configForm, ai_provider: configForm.provider }
+      applyConfigPayload(savedCfg)
+      try {
+        localStorage.setItem(`${AP_CFG_CACHE_PREFIX}${accId}`, JSON.stringify(savedCfg))
+      } catch {}
       const msg = data.message || 'Pengaturan Autopilot & Bot tersimpan.'
       banner.type = 'info'
       banner.text = msg
