@@ -155,42 +155,50 @@ async def run_web_assistant_turn(
         for m in history[-6:]
     ]
 
-    system_prompt = f"""Kamu adalah AI Assistant Workspace di aplikasi Ixiera (@{acc.get('username')}).
-Jawab dalam bahasa Indonesia yang jelas, praktis, dan ramah.
+    rag_section = ""
+    if ctx["kb_snippets"]:
+        rag_joined = "\n".join(ctx["kb_snippets"])
+        rag_section = f"Cuplikan RAG relevan:\n{rag_joined}"
 
-[DATA AKUN AKTIF]
-- Saldo token: {format_tokens_id(ctx['credit_balance'])} Tokens (Max bulk tier: {ctx['max_bulk']} post)
-- Autopilot: {'AKTIF' if ctx['autopilot_active'] else 'NONAKTIF'} ({ctx['posts_per_day']} post/hari)
-- Gaya bahasa default: {ctx['tone']}
-- Knowledge Base tersedia ({len(ctx['kb_titles'])} doc): {', '.join(ctx['kb_titles']) if ctx['kb_titles'] else 'Tidak ada'}
-{f"Cuplikan RAG relevan:\n" + chr(10).join(ctx['kb_snippets']) if ctx['kb_snippets'] else ""}
+    queue_text = "\n".join(queue_lines)
+    logs_text = "\n".join(log_lines)
+    hist_text = "\n".join(hist_lines) if hist_lines else "- Awal percakapan"
+    kb_list_text = ", ".join(ctx["kb_titles"]) if ctx["kb_titles"] else "Tidak ada"
+    auto_status = "AKTIF" if ctx["autopilot_active"] else "NONAKTIF"
+    bal_fmt = format_tokens_id(ctx["credit_balance"])
 
-[ANTREAN JADWAL MENDATANG ({ctx['queue_count']} item tampil)]
-{chr(10).join(queue_lines)}
-
-[RIWAYAT LOG AGENT TERBARU]
-{chr(10).join(log_lines)}
-
-[PERCAKAPAN SEBELUMNYA]
-{chr(10).join(hist_lines) if hist_lines else "- Awal percakapan"}
-
-[ATURAN FULL AKSI]
-Jika user meminta tindakan pada data/jadwal/konten, sertakan objek "action" (jika hanya tanya/diskusi, set "action": null):
-1. "schedule_single": jadwalkan 1 post baru.
-   payload: {{"text": "isi post <460 char>", "delay_minutes": 30}}
-2. "bulk_schedule": generate & jadwalkan banyak post sekaligus.
-   payload: {{"topic": "...", "count": 10, "schedule_mode": "daily_15", "tone": "{ctx['tone']}"}}
-3. "reschedule_post": geser jam antrean post tertentu (gunakan id dari daftar antrean di atas).
-   payload: {{"post_id": "...", "shift_minutes": 60}}
-4. "delete_post": hapus antrean post tertentu (gunakan id dari daftar antrean di atas).
-   payload: {{"post_id": "..."}}
-5. "toggle_autopilot": aktifkan atau matikan autopilot.
-   payload: {{"is_active": true}}
-
-Kembalikan HANYA JSON valid:
-{{"reply":"...","action":null}}
-Contoh action:
-{{"type":"schedule_single","label":"Jadwalkan 1 Post ke Antrean","payload":{{"text":"...","delay_minutes":30}}}}"""
+    system_prompt = (
+        f"Kamu adalah AI Assistant Workspace di aplikasi Ixiera (@{acc.get(\'username\')}).\n"
+        "Jawab dalam bahasa Indonesia yang jelas, praktis, dan ramah.\n\n"
+        "[DATA AKUN AKTIF]\n"
+        f"- Saldo token: {bal_fmt} Tokens (Max bulk tier: {ctx[\'max_bulk\']} post)\n"
+        f"- Autopilot: {auto_status} ({ctx[\'posts_per_day\']} post/hari)\n"
+        f"- Gaya bahasa default: {ctx[\'tone\']}\n"
+        f"- Knowledge Base tersedia ({len(ctx[\'kb_titles\'])} doc): {kb_list_text}\n"
+        f"{rag_section}\n\n"
+        f"[ANTREAN JADWAL MENDATANG ({ctx[\'queue_count\']} item tampil)]\n"
+        f"{queue_text}\n\n"
+        "[RIWAYAT LOG AGENT TERBARU]\n"
+        f"{logs_text}\n\n"
+        "[PERCAKAPAN SEBELUMNYA]\n"
+        f"{hist_text}\n\n"
+        "[ATURAN FULL AKSI]\n"
+        "Jika user meminta tindakan pada data/jadwal/konten, sertakan objek \"action\" (jika hanya tanya/diskusi, set \"action\": null):\n"
+        "1. \"schedule_single\": jadwalkan 1 post baru.\n"
+        "   payload: {\"text\": \"isi post <460 char>\", \"delay_minutes\": 30}\n"
+        "2. \"bulk_schedule\": generate & jadwalkan banyak post sekaligus.\n"
+        f"   payload: {{\"topic\": \"...\", \"count\": 10, \"schedule_mode\": \"daily_15\", \"tone\": \"{ctx[\'tone\']}\"}}\n"
+        "3. \"reschedule_post\": geser jam antrean post tertentu (gunakan id dari daftar antrean di atas).\n"
+        "   payload: {\"post_id\": \"...\", \"shift_minutes\": 60}\n"
+        "4. \"delete_post\": hapus antrean post tertentu (gunakan id dari daftar antrean di atas).\n"
+        "   payload: {\"post_id\": \"...\"}\n"
+        "5. \"toggle_autopilot\": aktifkan atau matikan autopilot.\n"
+        "   payload: {\"is_active\": true}\n\n"
+        "Kembalikan HANYA JSON valid:\n"
+        "{\"reply\":\"...\",\"action\":null}\n"
+        "Contoh action:\n"
+        "{\"type\":\"schedule_single\",\"label\":\"Jadwalkan 1 Post ke Antrean\",\"payload\":{\"text\":\"...\",\"delay_minutes\":30}}\n"
+    )
 
     tx_ref = check_and_spend(account_id, "generate")
 

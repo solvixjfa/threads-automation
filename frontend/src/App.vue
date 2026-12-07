@@ -43,8 +43,7 @@
         </div>
       </main>
     </div>
-    <AiAgentBubble />
-    <AssistantBubbleTrigger
+        <AssistantBubbleTrigger
       v-if="accountStore.activeAccount"
       :has-pending-action="hasPendingAssistantAction"
       @open="openAssistantWorkspace"
@@ -244,7 +243,6 @@ import AppSidebar from './components/AppSidebar.vue'
 import AccountSwitcher from './components/AccountSwitcher.vue'
 import NotifyOverlay from './components/NotifyOverlay.vue'
 import BottomNav from './components/BottomNav.vue'
-import AiAgentBubble from './components/AiAgentBubble.vue'
 import { useTheme } from './composables/useTheme'
 import { useAccountStore } from './stores/accounts'
 
