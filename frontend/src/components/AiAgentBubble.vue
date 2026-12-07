@@ -48,7 +48,7 @@
       <div
         v-if="isOpen"
         @click="isOpen = false"
-        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]"
+        class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]"
       ></div>
     </Transition>
 

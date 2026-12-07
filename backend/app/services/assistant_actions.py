@@ -8,10 +8,9 @@ from google.genai import types
 
 from app.core.config import GEMINI_API_KEY, GROQ_API_KEY
 from app.services.rag import get_supabase, search_knowledge, list_knowledge_docs
-from app.services.billing import check_and_spend, spend_token_credits
+from app.services.billing import check_and_spend, spend_token_credits, BillingError
 from app.services.agent_runner import (
     execute_bulk_generate_and_schedule,
-    compute_safe_schedule_slots,
     format_tokens_id,
     get_max_bulk_for_account,
     GEMINI_FALLBACK_MODELS,
@@ -35,7 +34,6 @@ def _clean_json(raw: str) -> str:
 
 
 async def build_account_context(account_id: str, query: str, use_rag: bool = True) -> dict:
-    """Membaca ringkasan terukur dari antrean jadwal, Knowledge Base, log agent, dan saldo token."""
     db = get_supabase()
     now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -67,7 +65,11 @@ async def build_account_context(account_id: str, query: str, use_rag: bool = Tru
     for item in queued_items[:6]:
         dt_str = ""
         if item.get("scheduled_for"):
-            dt_str = datetime.fromisoformat(item["scheduled_for"].replace("Z", "+00:00")).astimezone(WIB).strftime("%d %b %H:%M WIB")
+            dt_str = (
+                datetime.fromisoformat(item["scheduled_for"].replace("Z", "+00:00"))
+                .astimezone(WIB)
+                .strftime("%d %b %H:%M WIB")
+            )
         queue_preview.append({
             "id": item["id"],
             "scheduled_for": item.get("scheduled_for"),
@@ -103,7 +105,14 @@ async def build_account_context(account_id: str, query: str, use_rag: bool = Tru
             except Exception:
                 kb_snippets = []
 
-    ag_res = db.schema("threads").from_("ai_agents").select("is_active, posts_per_day, niche_prompt, tone").eq("account_id", account_id).limit(1).execute()
+    ag_res = (
+        db.schema("threads")
+        .from_("ai_agents")
+        .select("is_active, posts_per_day, niche_prompt, tone")
+        .eq("account_id", account_id)
+        .limit(1)
+        .execute()
+    )
     ag = ag_res.data[0] if ag_res.data else {}
 
     return {
@@ -121,6 +130,64 @@ async def build_account_context(account_id: str, query: str, use_rag: bool = Tru
     }
 
 
+def _build_system_prompt(acc: dict, ctx: dict, history: List[dict]) -> str:
+    queue_lines = [
+        f"- id={q['id']} | {q['time_wib']} | \"{q['snippet']}\""
+        for q in ctx["queue_preview"]
+    ] or ["- Kosong"]
+    log_lines = [
+        f"- [{l.get('action_type')}] {l.get('summary')} ({l.get('tokens_used', 0)} tok)"
+        for l in ctx["recent_logs"]
+    ] or ["- Belum ada log"]
+    hist_lines = [
+        f"{m.get('role', 'user').upper()}: {(m.get('content') or '')[:260]}"
+        for m in history[-6:]
+    ]
+
+    username = acc.get("username") or "account"
+    bal_fmt = format_tokens_id(ctx["credit_balance"])
+    auto_status = "AKTIF" if ctx["autopilot_active"] else "NONAKTIF"
+    kb_list = ", ".join(ctx["kb_titles"]) if ctx["kb_titles"] else "Tidak ada"
+    rag_block = ("\nCuplikan RAG relevan:\n" + "\n".join(ctx["kb_snippets"])) if ctx["kb_snippets"] else ""
+    queue_block = "\n".join(queue_lines)
+    logs_block = "\n".join(log_lines)
+    hist_block = "\n".join(hist_lines) if hist_lines else "- Awal percakapan"
+    tone_val = ctx["tone"]
+
+    return (
+        f"Kamu adalah AI Assistant Workspace di aplikasi Ixiera (@{username}).\n"
+        "Jawab dalam bahasa Indonesia yang jelas, praktis, dan ramah.\n\n"
+        "[DATA AKUN AKTIF]\n"
+        f"- Saldo token: {bal_fmt} Tokens (Max bulk tier: {ctx['max_bulk']} post)\n"
+        f"- Autopilot: {auto_status} ({ctx['posts_per_day']} post/hari)\n"
+        f"- Gaya bahasa default: {tone_val}\n"
+        f"- Knowledge Base tersedia ({len(ctx['kb_titles'])} doc): {kb_list}\n"
+        f"{rag_block}\n\n"
+        f"[ANTREAN JADWAL MENDATANG ({ctx['queue_count']} item tampil)]\n"
+        f"{queue_block}\n\n"
+        "[RIWAYAT LOG AGENT TERBARU]\n"
+        f"{logs_block}\n\n"
+        "[PERCAKAPAN SEBELUMNYA]\n"
+        f"{hist_block}\n\n"
+        "[ATURAN FULL AKSI]\n"
+        'Jika user meminta tindakan pada data/jadwal/konten, sertakan objek "action" (jika hanya tanya/diskusi, set "action": null):\n'
+        '1. "schedule_single": jadwalkan 1 post baru.\n'
+        '   payload: {"text": "isi post <460 char>", "delay_minutes": 30}\n'
+        '2. "bulk_schedule": generate & jadwalkan banyak post sekaligus.\n'
+        f'   payload: {{"topic": "...", "count": 10, "schedule_mode": "daily_15", "tone": "{tone_val}"}}\n'
+        '3. "reschedule_post": geser jam antrean post tertentu (gunakan id dari daftar antrean di atas).\n'
+        '   payload: {"post_id": "...", "shift_minutes": 60}\n'
+        '4. "delete_post": hapus antrean post tertentu (gunakan id dari daftar antrean di atas).\n'
+        '   payload: {"post_id": "..."}\n'
+        '5. "toggle_autopilot": aktifkan atau matikan autopilot.\n'
+        '   payload: {"is_active": true}\n\n'
+        "Kembalikan HANYA JSON valid:\n"
+        '{"reply":"...","action":null}\n'
+        "Contoh action:\n"
+        '{"type":"schedule_single","label":"Jadwalkan 1 Post ke Antrean","payload":{"text":"...","delay_minutes":30}}'
+    )
+
+
 async def run_web_assistant_turn(
     account_id: str,
     message: str,
@@ -131,7 +198,6 @@ async def run_web_assistant_turn(
     provider_override: Optional[str] = None,
     model_override: Optional[str] = None,
 ) -> dict:
-    """Menghasilkan jawaban asisten web + proposal Full Aksi terstruktur."""
     preset = TOKEN_PRESETS.get((mode or "seimbang").lower(), TOKEN_PRESETS["seimbang"])
     use_rag = preset["use_rag"] if use_rag_override is None else bool(use_rag_override)
     max_tok = max(200, min(4000, int(max_output_tokens or preset["max_tokens"])))
@@ -140,65 +206,7 @@ async def run_web_assistant_turn(
     acc = ctx["account"]
     provider = (provider_override or acc.get("ai_provider") or "gemini").lower()
     model_name = model_override or None
-
-    queue_lines = [
-        f"- id={q['id']} | {q['time_wib']} | \"{q['snippet']}\""
-        for q in ctx["queue_preview"]
-    ] or ["- Kosong"]
-    log_lines = [
-        f"- [{l.get('action_type')}] {l.get('summary')} ({l.get('tokens_used', 0)} tok)"
-        for l in ctx["recent_logs"]
-    ] or ["- Belum ada log"]
-
-    hist_lines = [
-        f"{m.get('role', 'user').upper()}: {(m.get('content') or '')[:260]}"
-        for m in history[-6:]
-    ]
-
-    rag_section = ""
-    if ctx["kb_snippets"]:
-        rag_joined = "\n".join(ctx["kb_snippets"])
-        rag_section = f"Cuplikan RAG relevan:\n{rag_joined}"
-
-    queue_text = "\n".join(queue_lines)
-    logs_text = "\n".join(log_lines)
-    hist_text = "\n".join(hist_lines) if hist_lines else "- Awal percakapan"
-    kb_list_text = ", ".join(ctx["kb_titles"]) if ctx["kb_titles"] else "Tidak ada"
-    auto_status = "AKTIF" if ctx["autopilot_active"] else "NONAKTIF"
-    bal_fmt = format_tokens_id(ctx["credit_balance"])
-
-    system_prompt = (
-        f"Kamu adalah AI Assistant Workspace di aplikasi Ixiera (@{acc.get(\'username\')}).\n"
-        "Jawab dalam bahasa Indonesia yang jelas, praktis, dan ramah.\n\n"
-        "[DATA AKUN AKTIF]\n"
-        f"- Saldo token: {bal_fmt} Tokens (Max bulk tier: {ctx[\'max_bulk\']} post)\n"
-        f"- Autopilot: {auto_status} ({ctx[\'posts_per_day\']} post/hari)\n"
-        f"- Gaya bahasa default: {ctx[\'tone\']}\n"
-        f"- Knowledge Base tersedia ({len(ctx[\'kb_titles\'])} doc): {kb_list_text}\n"
-        f"{rag_section}\n\n"
-        f"[ANTREAN JADWAL MENDATANG ({ctx[\'queue_count\']} item tampil)]\n"
-        f"{queue_text}\n\n"
-        "[RIWAYAT LOG AGENT TERBARU]\n"
-        f"{logs_text}\n\n"
-        "[PERCAKAPAN SEBELUMNYA]\n"
-        f"{hist_text}\n\n"
-        "[ATURAN FULL AKSI]\n"
-        "Jika user meminta tindakan pada data/jadwal/konten, sertakan objek \"action\" (jika hanya tanya/diskusi, set \"action\": null):\n"
-        "1. \"schedule_single\": jadwalkan 1 post baru.\n"
-        "   payload: {\"text\": \"isi post <460 char>\", \"delay_minutes\": 30}\n"
-        "2. \"bulk_schedule\": generate & jadwalkan banyak post sekaligus.\n"
-        f"   payload: {{\"topic\": \"...\", \"count\": 10, \"schedule_mode\": \"daily_15\", \"tone\": \"{ctx[\'tone\']}\"}}\n"
-        "3. \"reschedule_post\": geser jam antrean post tertentu (gunakan id dari daftar antrean di atas).\n"
-        "   payload: {\"post_id\": \"...\", \"shift_minutes\": 60}\n"
-        "4. \"delete_post\": hapus antrean post tertentu (gunakan id dari daftar antrean di atas).\n"
-        "   payload: {\"post_id\": \"...\"}\n"
-        "5. \"toggle_autopilot\": aktifkan atau matikan autopilot.\n"
-        "   payload: {\"is_active\": true}\n\n"
-        "Kembalikan HANYA JSON valid:\n"
-        "{\"reply\":\"...\",\"action\":null}\n"
-        "Contoh action:\n"
-        "{\"type\":\"schedule_single\",\"label\":\"Jadwalkan 1 Post ke Antrean\",\"payload\":{\"text\":\"...\",\"delay_minutes\":30}}\n"
-    )
+    system_prompt = _build_system_prompt(acc, ctx, history)
 
     tx_ref = check_and_spend(account_id, "generate")
 
@@ -272,7 +280,14 @@ async def run_web_assistant_turn(
     if action_obj and not action_obj.get("type"):
         action_obj = None
 
-    bal_res = db.schema("threads").from_("threads_accounts").select("credit_balance").eq("id", account_id).limit(1).execute()
+    bal_res = (
+        db.schema("threads")
+        .from_("threads_accounts")
+        .select("credit_balance")
+        .eq("id", account_id)
+        .limit(1)
+        .execute()
+    )
     remaining = int((bal_res.data[0] if bal_res.data else {}).get("credit_balance") or 0)
 
     return {
@@ -284,7 +299,6 @@ async def run_web_assistant_turn(
 
 
 async def execute_assistant_action(account_id: str, action_type: str, payload: dict) -> dict:
-    """Mengeksekusi proposal aksi yang sudah dikonfirmasi user."""
     db = get_supabase()
     now_utc = datetime.now(timezone.utc)
 

@@ -43,7 +43,8 @@
         </div>
       </main>
     </div>
-        <AssistantBubbleTrigger
+        <AiAgentBubble />
+    <AssistantBubbleTrigger
       v-if="accountStore.activeAccount"
       :has-pending-action="hasPendingAssistantAction"
       @open="openAssistantWorkspace"
@@ -74,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import AiAgentBubble from './components/AiAgentBubble.vue'
 import AssistantBubbleTrigger from './components/ai-assistant/AssistantBubbleTrigger.vue'
 import AssistantFullScreenModal from './components/ai-assistant/AssistantFullScreenModal.vue'
 
