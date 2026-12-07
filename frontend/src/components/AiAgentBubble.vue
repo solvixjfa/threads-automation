@@ -140,7 +140,6 @@
             @cancel-action="handleCancelAction"
           />
         </div>
-        </div>
       </div>
     </Transition>
   </div>
