@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col h-full min-h-0">
-    <!-- TOP BAR: SLASH COMMANDS / QUICK PROMPTS -->
+    <!-- TOP BAR: DYNAMIC SLASH COMMANDS FROM JSON -->
     <div class="px-3.5 py-2 border-b theme-border flex items-center gap-1.5 overflow-x-auto theme-bg-sec shrink-0">
       <button
         v-for="cmd in slashCommands"
@@ -34,7 +34,7 @@
         <div class="text-[11px] theme-text-muted leading-relaxed space-y-1">
           <p class="font-semibold theme-text">Fungsi yang bisa kamu jalankan di sini:</p>
           <ul class="list-disc pl-4 space-y-0.5">
-            <li>Cek sisa saldo token, status antrean jadwal, & riwayat log posting.</li>
+            <li>Cek sisa saldo token, status antrean jadwal, & riwayat log posting (<span class="font-medium theme-text">0 Token</span>).</li>
             <li>Baca & manfaatkan isi <span class="font-medium theme-text">Knowledge Base</span> akun.</li>
             <li>Buat, jadwalkan 1 post, atau jalankan <span class="font-medium theme-text">Bulk Generate</span> langsung dari chat.</li>
           </ul>
@@ -90,7 +90,7 @@
         </div>
       </div>
 
-      <div v-if="sending" class="flex items-start">
+      <div v-if="sending && !sendingStatic" class="flex items-start">
         <div class="px-3.5 py-2.5 rounded-xl border theme-border theme-bg-sec inline-flex items-center gap-2 text-xs theme-text-muted">
           <svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 12a9 9 0 1 1-6.219-8.56" />
@@ -114,23 +114,50 @@
       </button>
     </div>
 
-    <!-- INPUT BAR -->
-    <form @submit.prevent="submitForm" class="p-3.5 border-t theme-border theme-bg-sec flex items-end gap-2 shrink-0">
-      <textarea
-        v-model="draftInput"
-        rows="2"
-        :disabled="sending"
-        placeholder="Ketik / untuk perintah cepat atau tulis chat biasa (contoh: buatkan 1 post tentang validasi produk)..."
-        class="flex-1 rounded-lg border theme-border theme-bg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 resize-none"
-        @keydown.enter.exact.prevent="submitForm"
-      ></textarea>
-      <button
-        type="submit"
-        :disabled="sending || !draftInput.trim()"
-        class="px-4 py-2.5 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 disabled:opacity-40 transition shrink-0"
-      >
-        Kirim
-      </button>
+    <!-- CLAUDE / GEMINI STYLE COMPOSER BAR (INPUT + BOTTOM MODEL SELECTOR) -->
+    <form @submit.prevent="submitForm" class="p-3 border-t theme-border theme-bg-sec shrink-0">
+      <div class="rounded-xl border theme-border theme-bg p-2 space-y-2 focus-within:ring-1 focus-within:ring-zinc-900 dark:focus-within:ring-zinc-100">
+        <textarea
+          v-model="draftInput"
+          rows="2"
+          :disabled="sending"
+          placeholder="Ketik / untuk perintah cepat atau tulis chat biasa..."
+          class="w-full bg-transparent px-1.5 py-0.5 text-xs leading-relaxed focus:outline-none resize-none"
+          @keydown.enter.exact.prevent="submitForm"
+        ></textarea>
+
+        <div class="flex items-center justify-between gap-1.5 pt-1 border-t theme-border">
+          <!-- CUSTOM UI SELECT DROPDOWNS (OPEN UPWARD) -->
+          <div class="flex items-center gap-1.5 min-w-0 flex-1">
+            <div class="w-24 shrink-0">
+              <Select
+                :model-value="activeProvider || 'gemini'"
+                :options="providerOptions"
+                placement="top"
+                class="text-[11px]"
+                @update:model-value="(v: string) => $emit('update:activeProvider', v as 'gemini' | 'groq')"
+              />
+            </div>
+            <div class="min-w-0 flex-1 max-w-[200px]">
+              <Select
+                :model-value="activeModel || ''"
+                :options="modelOptions"
+                placement="top"
+                class="text-[11px] font-mono"
+                @update:model-value="(v: string) => $emit('update:activeModel', v)"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            :disabled="sending || !draftInput.trim()"
+            class="px-3.5 py-2 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 disabled:opacity-40 transition shrink-0"
+          >
+            Kirim
+          </button>
+        </div>
+      </div>
     </form>
   </div>
 </template>
@@ -138,18 +165,25 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import AssistantActionCard from './AssistantActionCard.vue'
+import Select from '../ui/Select.vue'
+import slashCommandsData from '../../data/assistantSlashCommands.json'
 
 const props = defineProps<{
   messages: any[]
   sending: boolean
+  sendingStatic?: boolean
   executingMsgId: string | null
+  activeProvider?: 'gemini' | 'groq'
   activeModel?: string
+  availableModels?: string[]
 }>()
 
 const emit = defineEmits<{
   (e: 'send', text: string): void
   (e: 'execute-action', data: { messageId: string; action: any }): void
   (e: 'cancel-action', messageId: string): void
+  (e: 'update:activeProvider', val: 'gemini' | 'groq'): void
+  (e: 'update:activeModel', val: string): void
 }>()
 
 interface SlashCmd {
@@ -157,16 +191,19 @@ interface SlashCmd {
   desc: string
   prompt: string
   autoSend: boolean
+  isStatic?: boolean
 }
 
-const slashCommands: SlashCmd[] = [
-  { slash: '/ringkas', desc: 'Ringkas antrean jadwal & saldo token', prompt: 'Ringkas antrean jadwal & saldo token saat ini', autoSend: true },
-  { slash: '/antrean', desc: 'Cek daftar postingan yang terjadwal', prompt: 'Cek status dan daftar antrean jadwal postingan terbaru', autoSend: true },
-  { slash: '/kb', desc: 'Cek Knowledge Base & log aktivitas', prompt: 'Cek ringkasan Knowledge Base & log terbaru akun ini', autoSend: true },
-  { slash: '/buat', desc: 'Buatkan & jadwalkan 1 post baru', prompt: '/buat topik: ', autoSend: false },
-  { slash: '/bulk', desc: 'Generate banyak post ke antrean', prompt: '/bulk jumlah: 5, topik: ', autoSend: false },
-  { slash: '/bantuan', desc: 'Lihat semua fungsi AI Agent', prompt: 'Jelaskan secara ringkas semua fungsi dan perintah yang bisa kamu lakukan untuk akun ini', autoSend: true },
+const slashCommands: SlashCmd[] = slashCommandsData as SlashCmd[]
+
+const providerOptions = [
+  { label: 'Gemini', value: 'gemini' },
+  { label: 'Groq', value: 'groq' },
 ]
+
+const modelOptions = computed(() =>
+  (props.availableModels || []).map((m) => ({ label: m, value: m }))
+)
 
 const draftInput = ref('')
 const scrollBox = ref<HTMLElement | null>(null)
@@ -179,15 +216,25 @@ const filteredSlash = computed(() => {
 
 function expandSlashText(raw: string): string {
   const trimmed = raw.trim()
-  const exact = slashCommands.find((c) => c.slash === trimmed.toLowerCase())
-  if (exact && exact.autoSend) return exact.slash
-  if (trimmed.toLowerCase().startsWith('/buat')) {
+  const lower = trimmed.toLowerCase()
+  const exact = slashCommands.find((c) => c.slash === lower)
+  if (exact && (exact.autoSend || exact.isStatic)) return exact.slash
+  if (lower.startsWith('/buat')) {
     const rest = trimmed.slice(5).trim()
-    return rest ? `Buatkan dan jadwalkan 1 post Threads dengan detail: ${rest}` : 'Buatkan dan jadwalkan 1 post Threads yang relevan dengan Knowledge Base akun ini'
+    return rest
+      ? `Buatkan dan jadwalkan 1 post Threads dengan detail: ${rest}`
+      : 'Buatkan dan jadwalkan 1 post Threads yang relevan dengan Knowledge Base akun ini'
   }
-  if (trimmed.toLowerCase().startsWith('/bulk')) {
+  if (lower.startsWith('/bulk')) {
     const rest = trimmed.slice(5).trim()
-    return rest ? `Buatkan bulk post Threads dan jadwalkan ke antrean dengan detail: ${rest}` : 'Buatkan 5 post Threads secara bulk dan jadwalkan ke antrean'
+    return rest
+      ? `Buatkan bulk post Threads dan jadwalkan ke antrean dengan detail: ${rest}`
+      : 'Buatkan 5 post Threads secara bulk dan jadwalkan ke antrean'
+  }
+  const prefixMatch = slashCommands.find((c) => !c.autoSend && lower.startsWith(c.slash + ' '))
+  if (prefixMatch) {
+    const rest = trimmed.slice(prefixMatch.slash.length).trim()
+    return `${prefixMatch.prompt}${rest}`
   }
   return trimmed
 }
@@ -218,7 +265,7 @@ function submitForm() {
 }
 
 watch(
-  () => props.messages.length,
+  () => [props.messages.length, props.sending],
   async () => {
     await nextTick()
     if (scrollBox.value) {

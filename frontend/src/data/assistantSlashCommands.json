@@ -1,0 +1,44 @@
+[
+  {
+    "slash": "/ringkas",
+    "desc": "Ringkas antrean jadwal & saldo token (0 Token)",
+    "prompt": "/ringkas",
+    "autoSend": true,
+    "isStatic": true
+  },
+  {
+    "slash": "/antrean",
+    "desc": "Cek daftar postingan yang terjadwal (0 Token)",
+    "prompt": "/antrean",
+    "autoSend": true,
+    "isStatic": true
+  },
+  {
+    "slash": "/kb",
+    "desc": "Cek Knowledge Base & log aktivitas (0 Token)",
+    "prompt": "/kb",
+    "autoSend": true,
+    "isStatic": true
+  },
+  {
+    "slash": "/buat",
+    "desc": "Buatkan & jadwalkan 1 post baru",
+    "prompt": "/buat topik: ",
+    "autoSend": false,
+    "isStatic": false
+  },
+  {
+    "slash": "/bulk",
+    "desc": "Generate banyak post ke antrean",
+    "prompt": "/bulk jumlah: 5, topik: ",
+    "autoSend": false,
+    "isStatic": false
+  },
+  {
+    "slash": "/bantuan",
+    "desc": "Lihat semua perintah AI Agent (0 Token)",
+    "prompt": "/bantuan",
+    "autoSend": true,
+    "isStatic": true
+  }
+]

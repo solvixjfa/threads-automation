@@ -19,7 +19,8 @@
 
     <div
       v-if="isOpen"
-      class="absolute z-[100] w-full mt-1.5 rounded-xl overflow-hidden border theme-bg-elevated"
+      :class="placement === 'top' ? 'bottom-full mb-1.5' : 'mt-1.5'"
+      class="absolute z-[100] w-full rounded-xl overflow-hidden border theme-bg-elevated"
       style="border-color: var(--border-strong); box-shadow: var(--shadow-elevated);"
     >
       <ul class="max-h-60 overflow-y-auto py-1 divide-y divide-transparent">
@@ -52,6 +53,7 @@ const props = defineProps<{
   label?: string
   placeholder?: string
   disabled?: boolean
+  placement?: 'bottom' | 'top'
 }>()
 
 const emit = defineEmits(['update:modelValue'])
