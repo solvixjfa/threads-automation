@@ -385,11 +385,13 @@ function selectBulkCount(preset: number) {
 }
 
 async function loadModels(prov: string) {
+  bulkModels.value = FALLBACK_MODELS[prov] || []
   try {
     const res = await fetch(`${API_BASE}/models?provider=${encodeURIComponent(prov)}`)
     if (!res.ok) return
     const data = await res.json()
-    bulkModels.value = Array.isArray(data.models) ? data.models : []
+    const list = Array.isArray(data.models) ? data.models : []
+    bulkModels.value = list.length > 0 ? list : (FALLBACK_MODELS[prov] || [])
   } catch {}
 }
 
@@ -459,6 +461,12 @@ onMounted(async () => {
   await loadConfig()
 })
 watch(() => accountStore.activeAccountId, loadConfig)
+
+const FALLBACK_MODELS: Record<string, string[]> = {
+  gemini: ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-3.1-pro'],
+  groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'gemma2-9b-it'],
+}
+
 </script>
 
 <style scoped>

@@ -101,26 +101,6 @@
           </button>
         </div>
 
-        <!-- SHADCN SEGMENTED TABS -->
-        <div class="px-5 pt-3 pb-2 border-b theme-border">
-          <div class="grid grid-cols-4 p-1 rounded-lg border theme-border theme-bg-sec">
-            <button
-              v-for="t in tabs"
-              :key="t.id"
-              type="button"
-              @click="activeTab = t.id"
-              class="py-1.5 text-xs font-medium rounded-md transition-all duration-150"
-              :class="
-                activeTab === t.id
-                  ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-xs font-semibold'
-                  : 'theme-text-muted hover:theme-text'
-              "
-            >
-              {{ t.label }}
-            </button>
-          </div>
-        </div>
-
         <!-- STATUS ALERT BANNER -->
         <Transition name="fade-alert">
           <div
@@ -149,60 +129,17 @@
         </Transition>
 
         <!-- CONTENT BODY -->
-        <div class="flex-1 overflow-y-auto p-5 space-y-4">
-          <!-- ==================== TAB 1: BULK GENERATE ==================== -->
-<!-- ==================== TAB 2: AUTOPILOT & BOT ==================== -->
-<!-- ==================== TAB 3: RIWAYAT (5 TERBARU + LOAD MORE) ==================== -->
-          <div v-if="activeTab === 'logs'" class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold">
-                Riwayat Aktivitas ({{ Math.min(visibleLogsCount, logs.length) }}/{{ logs.length }})
-              </span>
-              <button
-                type="button"
-                @click="refreshLogs"
-                class="inline-flex items-center gap-1 text-[11px] font-medium theme-text-muted hover:theme-text transition"
-              >
-                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                  <path d="M3 3v5h5" />
-                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-                  <path d="M16 16h5v5" />
-                </svg>
-                <span>Refresh</span>
-              </button>
-            </div>
-
-            <div v-if="logs.length === 0" class="py-12 text-center text-xs theme-text-muted border border-dashed theme-border rounded-lg">
-              Belum ada aktivitas AI Agent untuk akun ini.
-            </div>
-
-            <div
-              v-for="log in displayedLogs"
-              :key="log.id"
-              class="p-3.5 rounded-lg border theme-border theme-bg-sec space-y-1.5 transition-all"
-            >
-              <div class="flex items-center justify-between text-[10px] font-mono theme-text-muted">
-                <span class="uppercase px-1.5 py-0.5 rounded border theme-border">{{ log.action_type }}</span>
-                <span>{{ formatDate(log.created_at) }}</span>
-              </div>
-              <p class="text-xs font-medium leading-relaxed">{{ log.summary }}</p>
-              <div class="flex items-center justify-between text-[10px] font-mono theme-text-muted pt-0.5">
-                <span>-{{ formatTokens(log.tokens_used) }} tokens</span>
-                <span>Telegram: {{ log.telegram_sent ? 'Terkirim' : 'Off' }}</span>
-              </div>
-            </div>
-
-            <!-- LOAD MORE BUTTON -->
-            <button
-              v-if="visibleLogsCount < logs.length"
-              type="button"
-              @click="visibleLogsCount += 5"
-              class="w-full py-2 rounded-lg border theme-border theme-bg-sec text-xs font-medium hover:bg-zinc-500/10 transition"
-            >
-              Muat 5 Lagi ({{ logs.length - visibleLogsCount }} tersisa)
-            </button>
-          </div>
+        <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <AssistantChatStream
+            :messages="assistantMessages"
+            :sending="isSendingAssistant"
+            :mode="assistantMode"
+            @update:mode="(m) => (assistantMode = m)"
+            @send="sendAssistantMessage"
+            @execute-action="handleExecuteAction"
+            @cancel-action="handleCancelAction"
+          />
+        </div>
         </div>
       </div>
     </Transition>
@@ -214,6 +151,7 @@ import { ref, reactive, computed, watch, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAccountStore } from '../stores/accounts'
+import AssistantChatStream from './ai-assistant/AssistantChatStream.vue'
 
 const API_ROOT = import.meta.env.VITE_API_URL || 'https://api.ixiera.online'
 const API_BASE = `${API_ROOT}/api/v1/agent`

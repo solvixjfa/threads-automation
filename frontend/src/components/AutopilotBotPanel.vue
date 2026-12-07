@@ -328,14 +328,7 @@
               {{ isSavingConfig ? 'Menyimpan...' : 'Simpan & Aktifkan Bot Webhook' }}
             </button>
           
-    <button
-      type="button"
-      @click="saveConfig"
-      :disabled="isSavingConfig"
-      class="w-full py-2.5 px-4 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 disabled:opacity-40 transition"
-    >
-      {{ isSavingConfig ? 'Menyimpan...' : 'Simpan Pengaturan Autopilot & Bot' }}
-    </button>
+
   </div>
 </template>
 
@@ -398,6 +391,9 @@ const configForm = reactive({
   bot_custom_prompt: '',
   bot_token_mode: 'hemat',
   bot_max_output_tokens: 350,
+  bot_rag_enabled: false,
+  bot_token_mode: 'hemat',
+  bot_max_output_tokens: 350,
   bot_use_rag: false,
 })
 
@@ -406,11 +402,13 @@ const isDetectingTg = ref(false)
 const configModels = ref<string[]>([])
 
 async function loadModels(prov: string) {
+  configModels.value = FALLBACK_MODELS[prov] || []
   try {
     const res = await fetch(`${API_BASE}/models?provider=${encodeURIComponent(prov)}`)
     if (!res.ok) return
     const data = await res.json()
-    configModels.value = Array.isArray(data.models) ? data.models : []
+    const list = Array.isArray(data.models) ? data.models : []
+    configModels.value = list.length > 0 ? list : (FALLBACK_MODELS[prov] || [])
   } catch {}
 }
 
@@ -499,6 +497,42 @@ onMounted(async () => {
   await loadConfig()
 })
 watch(() => accountStore.activeAccountId, loadConfig)
+
+const FALLBACK_MODELS: Record<string, string[]> = {
+  gemini: ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-3.1-pro'],
+  groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'gemma2-9b-it'],
+}
+
+function applyTokenMode(mode: 'hemat' | 'seimbang' | 'maksimal', maxTokens: number, ragEnabled: boolean) {
+  ;(configForm as any).bot_token_mode = mode
+  ;(configForm as any).bot_max_output_tokens = maxTokens
+  ;(configForm as any).bot_rag_enabled = ragEnabled
+}
+
+async function testTelegram() {
+  const accId = accountStore.activeAccountId
+  if (!accId || !configForm.telegram_bot_token || !configForm.telegram_chat_id) return
+  banner.text = ''
+  try {
+    const res = await fetch(`${API_ROOT}/api/v1/assistant/notifications/send-report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        account_id: accId,
+        event_key: 'daily_dashboard_report',
+        bot_token: configForm.telegram_bot_token,
+        chat_id: configForm.telegram_chat_id,
+      }),
+    })
+    const data = await res.json()
+    banner.type = data.sent ? 'info' : 'error'
+    banner.text = data.sent ? 'Pesan tes Telegram terkirim.' : (data.reason || data.detail || 'Gagal mengirim tes Telegram.')
+  } catch (e: any) {
+    banner.type = 'error'
+    banner.text = e.message || 'Gagal mengirim tes Telegram.'
+  }
+}
+
 </script>
 
 <style scoped>
