@@ -43,6 +43,7 @@
         </div>
       </main>
     </div>
+    <AiAgentBubble />
     <BottomNav />
   </div>
   <NotifyOverlay />
@@ -56,6 +57,7 @@ import AppSidebar from './components/AppSidebar.vue'
 import AccountSwitcher from './components/AccountSwitcher.vue'
 import NotifyOverlay from './components/NotifyOverlay.vue'
 import BottomNav from './components/BottomNav.vue'
+import AiAgentBubble from './components/AiAgentBubble.vue'
 import { useTheme } from './composables/useTheme'
 import { useAccountStore } from './stores/accounts'
 

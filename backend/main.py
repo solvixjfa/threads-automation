@@ -2,8 +2,9 @@ import asyncio
 import logging
 from fastapi import FastAPI, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.v1 import rag, history, leads, queue, analytics, admin, payment, trending, threads_extra, chat
+from app.api.v1 import rag, history, leads, queue, analytics, admin, payment, trending, threads_extra, chat, agent
 from app.workers.replies import reply_worker_loop
+from app.services.agent_runner import agent_worker_loop
 
 logging.basicConfig(level=logging.WARNING, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s", force=True)
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -29,10 +30,12 @@ app.include_router(payment.router, prefix="/api/v1/payment", tags=["Payment"])
 app.include_router(trending.router, prefix="/api/v1/trending", tags=["Trending & Outreach"])
 app.include_router(threads_extra.router, prefix="/api/v1/threads-extra", tags=["Threads Location & Mentions"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["Support Chat"])
+app.include_router(agent.router, prefix="/api/v1/agent", tags=["AI Agent & Bulk"])
 
 @app.on_event("startup")
 async def startup_event():
     asyncio.create_task(reply_worker_loop())
+    asyncio.create_task(agent_worker_loop())
 
 @app.api_route("/", methods=["GET", "HEAD"])
 def root():
