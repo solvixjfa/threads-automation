@@ -2,7 +2,7 @@ import asyncio
 import logging
 from fastapi import FastAPI, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.v1 import rag, history, leads, queue, analytics, admin, payment, trending, threads_extra, chat, agent
+from app.api.v1 import assistant, rag, history, leads, queue, analytics, admin, payment, trending, threads_extra, chat, agent
 from app.workers.replies import reply_worker_loop
 from app.services.agent_runner import agent_worker_loop
 
@@ -31,6 +31,7 @@ app.include_router(trending.router, prefix="/api/v1/trending", tags=["Trending &
 app.include_router(threads_extra.router, prefix="/api/v1/threads-extra", tags=["Threads Location & Mentions"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["Support Chat"])
 app.include_router(agent.router, prefix="/api/v1/agent", tags=["AI Agent & Bulk"])
+app.include_router(assistant.router, prefix="/api/v1/assistant", tags=["Web AI Assistant"])
 
 @app.on_event("startup")
 async def startup_event():
