@@ -75,7 +75,6 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
 import AssistantBubbleTrigger from './components/ai-assistant/AssistantBubbleTrigger.vue'
 import AssistantFullScreenModal from './components/ai-assistant/AssistantFullScreenModal.vue'
 
