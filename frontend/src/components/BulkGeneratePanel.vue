@@ -293,7 +293,7 @@
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useAccountStore } from '../../stores/accounts'
+import { useAccountStore } from '../stores/accounts'
 
 const API_ROOT = import.meta.env.VITE_API_URL || 'https://api.ixiera.online'
 const API_BASE = `${API_ROOT}/api/v1/agent`
