@@ -822,11 +822,14 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAccountStore } from '../stores/accounts'
 
 const API_ROOT = import.meta.env.VITE_API_URL || 'https://api.ixiera.online'
 const API_BASE = `${API_ROOT}/api/v1/agent`
 const RAG_API_BASE = `${API_ROOT}/api/v1/rag`
+const { locale: i18nLocale } = useI18n()
+const $locale = computed(() => i18nLocale.value)
 const accountStore = useAccountStore()
 
 const isOpen = ref(false)

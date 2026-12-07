@@ -8,6 +8,7 @@ from google.genai import types
 
 from app.core.config import GEMINI_API_KEY, GROQ_API_KEY
 from app.services.rag import get_supabase, search_knowledge, list_knowledge_docs
+from app.services.telegram_notifier import detect_telegram_chat_id, configure_telegram_webhook, send_telegram_message, upsert_notification_rules
 from app.services.billing import check_and_spend, spend_token_credits, BillingError
 from app.services.agent_runner import (
     execute_bulk_generate_and_schedule,
@@ -392,5 +393,43 @@ async def execute_assistant_action(account_id: str, action_type: str, payload: d
             "updated_at": now_utc.isoformat(),
         }, on_conflict="account_id").execute()
         return {"message": f"Autopilot diubah menjadi {'AKTIF' if target_active else 'NONAKTIF'}."}
+
+
+    if action_type == "connect_telegram_bot":
+        bot_token = (payload.get("bot_token") or "").strip()
+        chat_id = (payload.get("chat_id") or "").strip()
+        if not bot_token:
+            raise ValueError("Bot Token Telegram wajib diisi.")
+        if not chat_id:
+            detected = await detect_telegram_chat_id(bot_token)
+            chat_id = detected["chat_id"]
+        secret = uuid.uuid4().hex[:24]
+        await configure_telegram_webhook(bot_token, account_id, secret)
+        db.schema("threads").from_("ai_agents").upsert({
+            "account_id": account_id,
+            "telegram_bot_token": bot_token,
+            "telegram_chat_id": chat_id,
+            "telegram_webhook_secret": secret,
+            "telegram_enabled": True,
+            "updated_at": now_utc.isoformat(),
+        }, on_conflict="account_id").execute()
+        await send_telegram_message(bot_token, chat_id, "<b>Ixiera AI Agent</b>\nKoneksi Telegram berhasil diaktifkan.")
+        return {"message": f"Telegram terhubung ke Chat ID {chat_id}."}
+
+    if action_type == "toggle_telegram_notification":
+        event_key = (payload.get("event_key") or "").strip()
+        if not event_key:
+            raise ValueError("event_key notifikasi wajib ada.")
+        is_enabled = bool(payload.get("is_enabled", True))
+        frequency = payload.get("frequency") or "realtime"
+        config_json = payload.get("config_json") if isinstance(payload.get("config_json"), dict) else {}
+        upsert_notification_rules(account_id, [{
+            "event_key": event_key,
+            "is_enabled": is_enabled,
+            "frequency": frequency,
+            "config_json": config_json,
+        }])
+        state_label = "AKTIF" if is_enabled else "NONAKTIF"
+        return {"message": f"Notifikasi '{event_key}' diubah menjadi {state_label}."}
 
     raise ValueError(f"Tipe aksi tidak dikenali: {action_type}")

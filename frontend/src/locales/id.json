@@ -3,28 +3,29 @@
     "dashboard": "Dashboard",
     "content": "Konten",
     "comments": "Komentar",
-    "analytics": "Analytics",
+    "analytics": "Analitik",
     "settings": "Pengaturan",
-    "profile": "Profil",
-    "tutorial": "Panduan"
+    "profile": "Lainnya",
+    "tutorial": "Panduan",
+    "more": "Lainnya"
   },
   "common": {
-    "save": "Save",
+    "save": "Simpan",
     "cancel": "Batal",
     "delete": "Hapus",
     "edit": "Edit",
-    "loading": "Loading...",
-    "refresh": "Refresh",
-    "retry": "Retry",
+    "loading": "Memuat...",
+    "refresh": "Muat Ulang",
+    "retry": "Coba Lagi",
     "close": "Tutup",
     "search": "Cari",
     "select_all": "Pilih Semua",
     "language": "Bahasa",
     "dark_mode": "Mode Gelap",
     "light_mode": "Mode Terang",
-    "sign_out": "Logout",
-    "processing": "Proses...",
-    "syncing": "Sinkron..."
+    "sign_out": "Keluar",
+    "processing": "Memproses...",
+    "syncing": "Menyinkronkan..."
   },
   "login": {
     "welcome": "Welcome back!",
@@ -194,18 +195,20 @@
       "save_changes": "Simpan Perubahan",
       "delete_threads": "Hapus di Threads"
     },
-    "desc_create": "Tulis atau generate post baru",
-    "desc_variant": "Ubah post jadi variasi",
-    "desc_queue": "Post terjadwal & terpublikasi",
+    "desc_create": "Tulis atau buat draf post baru dengan AI",
+    "desc_variant": "Ubah post menjadi beberapa variasi gaya",
+    "desc_queue": "Postingan terjadwal dan sudah terbit",
     "title": "Konten",
-    "subtitle": "Buat, remix, dan jadwalkan thread kamu",
+    "subtitle": "Buat, ubah gaya, jadwalkan, dan otomatiskan postingan Threads Anda",
     "tabs": {
-      "create": "Buat",
-      "variant": "Variant",
-      "queue": "Antrian",
-      "trending": "Trending"
+      "create": "Buat Post",
+      "variant": "Varian",
+      "queue": "Antrean",
+      "trending": "Trending",
+      "automation": "Otomasi & Bulk"
     },
-    "desc_trending": "Temukan topik tren, post viral, balasan AI 1-klik, dan auto-comment."
+    "desc_trending": "Temukan topik tren, post viral, dan balasan AI",
+    "desc_automation": "Generate massal (5-100 post) dan autopilot harian"
   },
   "comments": {
     "title": "Komentar",
@@ -351,13 +354,14 @@
   },
   "settings": {
     "title": "Pengaturan",
-    "subtitle": "Atur akun, auto-reply, basis pengetahuan, dan billing AI kamu.",
+    "subtitle": "Kelola akun, konektor, notifikasi, dan preferensi sistem",
     "tabs": {
-      "account": "Akun",
-      "auto_reply": "Auto Reply",
+      "account": "Profil & Akun",
+      "integrations": "Konektor & Notifikasi",
+      "auto_reply": "Balasan Otomatis",
       "templates": "Template",
-      "knowledge": "Pengetahuan",
-      "ai": "AI & Billing"
+      "knowledge": "Basis Pengetahuan",
+      "ai": "Pengaturan AI"
     },
     "account": {
       "title": "Akun Terhubung",
@@ -535,12 +539,13 @@
     }
   },
   "profile": {
-    "desc_account": "Akun Threads & tampilan",
-    "desc_auto_reply": "Atur aturan auto-reply AI",
-    "desc_templates": "Edit template balasan",
-    "desc_knowledge": "Knowledge base brand untuk RAG",
-    "desc_ai": "Setting AI & billing",
-    "desc_tutorial": "Panduan lengkap semua fitur"
+    "desc_account": "Informasi akun Threads, paket, dan saldo token",
+    "desc_auto_reply": "Aturan balasan otomatis komentar",
+    "desc_templates": "Template teks dan gaya balasan",
+    "desc_knowledge": "Dokumen referensi AI untuk akun Anda",
+    "desc_ai": "Provider dan model AI yang digunakan",
+    "desc_tutorial": "Panduan penggunaan dan alur fitur",
+    "desc_integrations": "Hubungkan bot Telegram dan atur semua notifikasi"
   },
   "days": {
     "sunday": "Minggu",

@@ -6,6 +6,12 @@ from pydantic import BaseModel
 
 from app.services.rag import get_supabase
 from app.services.billing import BillingError
+from app.services.telegram_notifier import (
+    get_account_notification_rules,
+    upsert_notification_rules,
+    send_daily_dashboard_report,
+    send_telegram_message,
+)
 from app.services.assistant_actions import (
     build_account_context,
     run_web_assistant_turn,
@@ -244,3 +250,73 @@ async def cancel_action_endpoint(payload: CancelActionPayload):
         "action_status": "cancelled",
     }).eq("id", payload.message_id).eq("account_id", payload.account_id).execute()
     return {"status": "cancelled"}
+
+
+class NotificationRulesPayload(BaseModel):
+    account_id: str
+    rules: list[dict]
+
+
+class SendReportPayload(BaseModel):
+    account_id: str
+    event_key: str = "daily_dashboard_report"
+
+
+@router.get("/notifications/{account_id}")
+async def get_notifications(account_id: str):
+    rules = get_account_notification_rules(account_id)
+    db = get_supabase()
+    logs_res = (
+        db.schema("threads")
+        .from_("telegram_notification_logs")
+        .select("id, event_key, status, title, detail, created_at")
+        .eq("account_id", account_id)
+        .order("created_at", desc=True)
+        .limit(15)
+        .execute()
+    )
+    ag_res = (
+        db.schema("threads")
+        .from_("ai_agents")
+        .select("telegram_enabled, telegram_chat_id, telegram_bot_token")
+        .eq("account_id", account_id)
+        .limit(1)
+        .execute()
+    )
+    ag = ag_res.data[0] if ag_res.data else {}
+    return {
+        "connected": bool((ag.get("telegram_bot_token") or "").strip() and (ag.get("telegram_chat_id") or "").strip()),
+        "telegram_enabled": bool(ag.get("telegram_enabled")),
+        "chat_id": ag.get("telegram_chat_id") or "",
+        "rules": rules,
+        "logs": logs_res.data or [],
+    }
+
+
+@router.post("/notifications")
+async def save_notifications(req: NotificationRulesPayload):
+    updated = upsert_notification_rules(req.account_id, req.rules)
+    return {"rules": updated}
+
+
+@router.post("/notifications/send-report")
+async def trigger_notification_report(req: SendReportPayload):
+    if req.event_key == "daily_dashboard_report":
+        res = await send_daily_dashboard_report(req.account_id, force=True)
+        return res
+    db = get_supabase()
+    ag_res = (
+        db.schema("threads")
+        .from_("ai_agents")
+        .select("telegram_bot_token, telegram_chat_id")
+        .eq("account_id", req.account_id)
+        .limit(1)
+        .execute()
+    )
+    ag = ag_res.data[0] if ag_res.data else {}
+    ok, msg, _ = await send_telegram_message(
+        ag.get("telegram_bot_token") or "",
+        ag.get("telegram_chat_id") or "",
+        f"<b>Tes Notifikasi: {req.event_key}</b>\nPesan uji coba dari Ixiera berhasil dikirim.",
+    )
+    return {"sent": ok, "reason": msg}

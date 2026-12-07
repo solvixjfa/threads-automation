@@ -5,8 +5,9 @@
     "comments": "Comments",
     "analytics": "Analytics",
     "settings": "Settings",
-    "profile": "Profile",
-    "tutorial": "Tutorial"
+    "profile": "More",
+    "tutorial": "Tutorial",
+    "more": "More"
   },
   "common": {
     "save": "Save",
@@ -22,7 +23,7 @@
     "language": "Language",
     "dark_mode": "Dark Mode",
     "light_mode": "Light Mode",
-    "sign_out": "Logout",
+    "sign_out": "Log Out",
     "processing": "Processing...",
     "syncing": "Syncing..."
   },
@@ -194,18 +195,20 @@
       "save_changes": "Save Changes",
       "delete_threads": "Delete on Threads"
     },
-    "desc_create": "Write or AI-generate new post",
-    "desc_variant": "Remix posts into variations",
-    "desc_queue": "Scheduled & published posts",
+    "desc_create": "Write or AI-generate a new post",
+    "desc_variant": "Remix posts into multiple variations",
+    "desc_queue": "Scheduled and published posts",
     "title": "Content",
-    "subtitle": "Create, remix, and schedule your threads",
+    "subtitle": "Create, remix, schedule, and automate your Threads posts",
     "tabs": {
       "create": "Create",
       "variant": "Variant",
       "queue": "Queue",
-      "trending": "Trending"
+      "trending": "Trending",
+      "automation": "Automation & Bulk"
     },
-    "desc_trending": "Discover trending topics, viral posts, AI replies, and auto-comment outreach."
+    "desc_trending": "Discover trending topics, viral posts, and AI replies",
+    "desc_automation": "Bulk generation (5-100 posts) and daily autopilot"
   },
   "comments": {
     "title": "Comments",
@@ -351,13 +354,14 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Manage your account, auto-reply, knowledge base, and AI billing.",
+    "subtitle": "Manage account, connectors, notifications, and preferences",
     "tabs": {
-      "account": "Account",
+      "account": "Profile & Account",
+      "integrations": "Connectors & Notifications",
       "auto_reply": "Auto Reply",
       "templates": "Templates",
-      "knowledge": "Knowledge",
-      "ai": "AI & Billing"
+      "knowledge": "Knowledge Base",
+      "ai": "AI Settings"
     },
     "account": {
       "title": "Connected Account",
@@ -535,12 +539,13 @@
     }
   },
   "profile": {
-    "desc_account": "Connected Threads account & appearance",
-    "desc_auto_reply": "Manage AI auto-reply rules",
-    "desc_templates": "Edit reply templates",
-    "desc_knowledge": "Brand knowledge base for RAG",
-    "desc_ai": "AI provider & billing settings",
-    "desc_tutorial": "Full guide for every feature"
+    "desc_account": "Threads account details, plan, and token balance",
+    "desc_auto_reply": "Automatic comment reply rules",
+    "desc_templates": "Text and reply templates",
+    "desc_knowledge": "AI reference documents for your account",
+    "desc_ai": "Configured AI provider and model",
+    "desc_tutorial": "Feature guides and workflows",
+    "desc_integrations": "Connect Telegram bot and configure notifications"
   },
   "days": {
     "sunday": "Sunday",
