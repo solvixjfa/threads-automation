@@ -385,14 +385,8 @@ function selectBulkCount(preset: number) {
 }
 
 async function loadModels(prov: string) {
-  bulkModels.value = FALLBACK_MODELS[prov] || []
-  try {
-    const res = await fetch(`${API_BASE}/models?provider=${encodeURIComponent(prov)}`)
-    if (!res.ok) return
-    const data = await res.json()
-    const list = Array.isArray(data.models) ? data.models : []
-    bulkModels.value = list.length > 0 ? list : (FALLBACK_MODELS[prov] || [])
-  } catch {}
+  bulkModels.value = DEFAULT_MODELS_BY_PROVIDER[prov] || []
+  bulkModels.value = await fetchMergedModels(prov, accountStore.activeAccountId)
 }
 
 async function selectProvider(prov: string, _target: 'bulk' | 'config') {
@@ -462,9 +456,50 @@ onMounted(async () => {
 })
 watch(() => accountStore.activeAccountId, loadConfig)
 
-const FALLBACK_MODELS: Record<string, string[]> = {
-  gemini: ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-3.1-pro'],
-  groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'gemma2-9b-it'],
+
+
+
+const DEFAULT_MODELS_BY_PROVIDER: Record<string, string[]> = {
+  gemini: [
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-3.1-pro',
+  ],
+  groq: [
+    'llama-3.3-70b-versatile',
+    'llama-3.1-8b-instant',
+    'gemma2-9b-it',
+  ],
+}
+
+async function fetchMergedModels(prov: string, accId?: string | null): Promise<string[]> {
+  const base = DEFAULT_MODELS_BY_PROVIDER[prov] || []
+  const merged = new Set<string>(base)
+  try {
+    if (accId) {
+      const r1 = await fetch(`${API_ROOT}/api/v1/rag/models/${encodeURIComponent(prov)}?account_id=${encodeURIComponent(accId)}`)
+      if (r1.ok) {
+        const d1 = await r1.json()
+        for (const item of (d1.models || [])) {
+          const name = typeof item === 'string' ? item : (item?.id || item?.name || '')
+          if (name) merged.add(name)
+        }
+      }
+    }
+  } catch {}
+  try {
+    const r2 = await fetch(`${API_BASE}/models?provider=${encodeURIComponent(prov)}`)
+    if (r2.ok) {
+      const d2 = await r2.json()
+      for (const item of (d2.models || [])) {
+        const name = typeof item === 'string' ? item : (item?.id || item?.name || '')
+        if (name) merged.add(name)
+      }
+    }
+  } catch {}
+  return Array.from(merged)
 }
 
 </script>

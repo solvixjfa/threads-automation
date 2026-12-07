@@ -514,6 +514,7 @@ const assistantSending = ref(false)
 const executingActionMsgId = ref<string | null>(null)
 const assistantMode = ref<'hemat' | 'seimbang' | 'maksimal'>('seimbang')
 const activeAssistantSessionId = ref<string | null>(null)
+const feedbackMsg = ref('')
 const assistantMessages = ref<any[]>([])
 
 async function loadAssistantChat() {
