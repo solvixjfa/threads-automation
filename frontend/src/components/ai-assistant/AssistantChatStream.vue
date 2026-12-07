@@ -180,7 +180,7 @@ const filteredSlash = computed(() => {
 function expandSlashText(raw: string): string {
   const trimmed = raw.trim()
   const exact = slashCommands.find((c) => c.slash === trimmed.toLowerCase())
-  if (exact && exact.autoSend) return exact.prompt
+  if (exact && exact.autoSend) return exact.slash
   if (trimmed.toLowerCase().startsWith('/buat')) {
     const rest = trimmed.slice(5).trim()
     return rest ? `Buatkan dan jadwalkan 1 post Threads dengan detail: ${rest}` : 'Buatkan dan jadwalkan 1 post Threads yang relevan dengan Knowledge Base akun ini'
@@ -195,7 +195,7 @@ function expandSlashText(raw: string): string {
 function triggerSlash(cmd: SlashCmd) {
   if (props.sending) return
   if (cmd.autoSend) {
-    emit('send', cmd.prompt)
+    emit('send', cmd.slash)
   } else {
     draftInput.value = cmd.prompt
   }
@@ -204,7 +204,7 @@ function triggerSlash(cmd: SlashCmd) {
 function selectSlashSuggestion(cmd: SlashCmd) {
   if (cmd.autoSend) {
     draftInput.value = ''
-    emit('send', cmd.prompt)
+    emit('send', cmd.slash)
   } else {
     draftInput.value = cmd.prompt
   }

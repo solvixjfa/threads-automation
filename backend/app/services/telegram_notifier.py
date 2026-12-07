@@ -338,7 +338,7 @@ async def send_daily_dashboard_report(account_id: str, force: bool = False) -> d
         .select("id", count="exact")
         .eq("account_id", account_id)
         .eq("status", "published")
-        .gte("updated_at", day_ago_iso)
+        .gte("created_at", day_ago_iso)
         .execute()
     )
     published_24h = pub_res.count or 0
