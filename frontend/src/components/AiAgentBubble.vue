@@ -532,7 +532,6 @@ const CHAT_MODEL_STORAGE_KEY = 'ixiera_ai_chat_model'
 
 const CHAT_DEFAULT_MODELS: Record<string, string[]> = {
   gemini: [
-    'gemini-3.1-flash-lite',
     'gemini-3.5-flash-lite',
     'gemini-3.6-flash',
     'gemini-3.8-flash',
@@ -547,7 +546,8 @@ const CHAT_DEFAULT_MODELS: Record<string, string[]> = {
 
 const savedProvRaw = typeof window !== 'undefined' ? localStorage.getItem(CHAT_PROVIDER_STORAGE_KEY) : null
 const initialProv: 'gemini' | 'groq' = savedProvRaw === 'groq' ? 'groq' : 'gemini'
-const savedModelRaw = typeof window !== 'undefined' ? localStorage.getItem(CHAT_MODEL_STORAGE_KEY) : null
+const _rawSavedModel = typeof window !== 'undefined' ? localStorage.getItem(CHAT_MODEL_STORAGE_KEY) : null
+const savedModelRaw = (_rawSavedModel && _rawSavedModel !== 'gemini-3.1-flash-lite') ? _rawSavedModel : null
 
 const chatProvider = ref<'gemini' | 'groq'>(initialProv)
 const chatModels = ref<string[]>([...CHAT_DEFAULT_MODELS[initialProv]])

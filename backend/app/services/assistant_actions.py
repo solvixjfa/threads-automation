@@ -244,19 +244,19 @@ async def run_web_assistant_turn(
         models_to_try = []
         if model_name:
             models_to_try.append(model_name)
-        for m_fb in list(GEMINI_FALLBACK_MODELS) + ["gemini-3.8-flash", "gemini-3.1-flash-lite-preview"]:
-            if m_fb and "2.0-flash" not in m_fb and m_fb not in models_to_try:
+        for m_fb in ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]:
+            if m_fb not in models_to_try:
                 models_to_try.append(m_fb)
         response = None
-        last_err = ""
+        errors_by_model = []
         for m_name in models_to_try:
             try:
                 response = client.models.generate_content(model=m_name, contents=message, config=cfg)
                 break
             except Exception as e:
-                last_err = str(e)
+                errors_by_model.append(f"{m_name}: {e}")
         if not response:
-            raise ValueError(f"AI gagal merespons: {last_err}")
+            raise ValueError(f"AI gagal merespons ({errors_by_model[0] if errors_by_model else 'unknown'})")
         p_tok = getattr(response.usage_metadata, "prompt_token_count", 0) or 0
         c_tok = getattr(response.usage_metadata, "candidates_token_count", 0) or 0
         raw_out = response.text or "{}"
