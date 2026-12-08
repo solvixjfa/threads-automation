@@ -37,6 +37,20 @@ class CreateInvoiceRequest(BaseModel):
 def _md5(text: str) -> str:
     return hashlib.md5(text.encode("utf-8")).hexdigest()
 
+def _get_user_from_header(db, authorization: Optional[str]):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing auth token")
+    token = authorization.replace("Bearer ", "").strip()
+    try:
+        user_res = db.auth.get_user(token)
+        if not user_res or not user_res.user:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        return user_res.user
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Auth failed: {str(e)}")
+
 async def _send_resend_email(to_email: str, subject: str, html_body: str):
     api_key = os.getenv("RESEND_API_KEY", "").strip()
     if not api_key or not to_email:
@@ -65,20 +79,8 @@ async def _send_resend_email(to_email: str, subject: str, html_body: str):
 
 @router.post("/create-invoice")
 async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[str] = Header(None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing auth token")
-
-    token = authorization.replace("Bearer ", "").strip()
     db = get_supabase()
-    try:
-        user_res = db.auth.get_user(token)
-        if not user_res or not user_res.user:
-            raise HTTPException(status_code=401, detail="Invalid token")
-        user = user_res.user
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=401, detail=f"Auth failed: {str(e)}")
+    user = _get_user_from_header(db, authorization)
 
     selected = PLANS.get(payload.plan_type)
     if not selected:
@@ -93,12 +95,12 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
     if not merchant_code or not api_key:
         raise HTTPException(status_code=500, detail="Konfigurasi Duitku belum diisi di server")
 
-    # Format orderId <= 50 chars: IX-<32_hex_uid>-<st|pr|bs|ag>-<timestamp> (49 chars)
     uid_hex = str(user.id).replace("-", "")
     plan_code = selected["code"]
     merchant_order_id = f"IX-{uid_hex}-{plan_code}-{int(time.time())}"
     amount = selected["amount"]
     signature = _md5(f"{merchant_code}{merchant_order_id}{amount}{api_key}")
+    customer_name = (user.email or "Ixiera User").split("@")[0]
 
     inquiry_url = (
         "https://sandbox.duitku.com/webapi/api/merchant/v2/inquiry"
@@ -113,9 +115,13 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
         "merchantOrderId": merchant_order_id,
         "productDetails": selected["name"],
         "email": user.email or "user@ixiera.online",
-        "customerVaName": (user.email or "Ixiera User").split("@")[0],
+        "customerVaName": customer_name,
+        "customerDetail": {
+            "firstName": customer_name,
+            "email": user.email or "user@ixiera.online",
+        },
         "callbackUrl": f"{backend_url}/api/v1/payment/callback",
-        "returnUrl": f"{frontend_url}/pricing?payment=success",
+        "returnUrl": f"{frontend_url}/invoice/{merchant_order_id}",
         "signature": signature,
         "expiryPeriod": 1440,
     }
@@ -129,7 +135,24 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
         raise HTTPException(status_code=400, detail=data.get("statusMessage", "Gagal membuat invoice Duitku"))
 
     va_number = data.get("vaNumber") or ""
-    payment_url = data.get("paymentUrl") or f"{frontend_url}/pricing"
+    payment_url = data.get("paymentUrl") or ""
+    invoice_page_url = f"{frontend_url}/invoice/{merchant_order_id}"
+    expires_at = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+
+    try:
+        db.schema("threads").from_("payment_invoices").insert({
+            "order_id": merchant_order_id,
+            "user_id": str(user.id),
+            "plan_type": payload.plan_type,
+            "payment_method": payload.payment_method,
+            "va_number": va_number,
+            "payment_url": payment_url,
+            "amount": amount,
+            "status": "pending",
+            "expires_at": expires_at,
+        }).execute()
+    except Exception as db_err:
+        logger.error(f"Failed saving payment_invoices: {db_err}")
 
     if user.email:
         is_en = str(payload.lang or "id").lower().startswith("en")
@@ -150,15 +173,14 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
             <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:12px;color:#111;">
               <div style="font-weight:900;font-size:18px;letter-spacing:-0.5px;margin-bottom:4px;">IXIERA</div>
               <div style="font-size:12px;color:#71717a;margin-bottom:20px;">Subscription Invoice · Awaiting Payment</div>
-              <p style="font-size:14px;line-height:1.5;">Hi, your invoice for <b>Ixiera {plan_upper} (30 Days)</b> is ready.</p>
+              <p style="font-size:14px;line-height:1.5;">Hi {customer_name}, your invoice for <b>Ixiera {plan_upper} (30 Days)</b> is ready.</p>
               <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;">
                 <div style="margin-bottom:6px;"><b>Invoice No:</b> {merchant_order_id}</div>
                 {va_row_en}
                 <div style="margin-bottom:6px;"><b>Amount Due:</b> IDR {amount:,}</div>
                 <div><b>Valid For:</b> 24 Hours</div>
               </div>
-              <a href="{payment_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">View Payment Instructions</a>
-              <p style="font-size:11px;color:#71717a;margin-top:20px;">Ignore this email if you have already completed the transfer.</p>
+              <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Open Payment Page</a>
             </div>
             """
         else:
@@ -167,27 +189,55 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
             <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:12px;color:#111;">
               <div style="font-weight:900;font-size:18px;letter-spacing:-0.5px;margin-bottom:4px;">IXIERA</div>
               <div style="font-size:12px;color:#71717a;margin-bottom:20px;">Tagihan Langganan Menunggu Pembayaran</div>
-              <p style="font-size:14px;line-height:1.5;">Halo, tagihan untuk paket <b>Ixiera {plan_upper} (30 Hari)</b> telah dibuat.</p>
+              <p style="font-size:14px;line-height:1.5;">Halo {customer_name}, tagihan untuk paket <b>Ixiera {plan_upper} (30 Hari)</b> telah dibuat.</p>
               <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;">
                 <div style="margin-bottom:6px;"><b>No. Invoice:</b> {merchant_order_id}</div>
                 {va_row_id}
                 <div style="margin-bottom:6px;"><b>Total Tagihan:</b> Rp {amount:,}</div>
                 <div><b>Masa Berlaku:</b> 24 Jam</div>
               </div>
-              <a href="{payment_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Lihat Instruksi Pembayaran</a>
-              <p style="font-size:11px;color:#71717a;margin-top:20px;">Abaikan email ini jika Anda sudah menyelesaikan pembayaran.</p>
+              <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Buka Halaman Pembayaran</a>
             </div>
             """
         await _send_resend_email(user.email, subj, html_pending)
 
     return {
         "success": True,
-        "paymentUrl": data.get("paymentUrl"),
-        "vaNumber": data.get("vaNumber"),
-        "reference": data.get("reference"),
         "merchantOrderId": merchant_order_id,
+        "vaNumber": va_number,
+        "paymentUrl": payment_url,
         "amount": amount,
+        "expiresAt": expires_at,
     }
+
+@router.get("/invoice/{order_id}")
+async def get_invoice(order_id: str, authorization: Optional[str] = Header(None)):
+    db = get_supabase()
+    user = _get_user_from_header(db, authorization)
+
+    res = (
+        db.schema("threads")
+        .from_("payment_invoices")
+        .select("*")
+        .eq("order_id", order_id)
+        .eq("user_id", str(user.id))
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Invoice tidak ditemukan")
+
+    inv = res.data[0]
+    if inv.get("status") == "pending" and inv.get("expires_at"):
+        try:
+            exp_dt = datetime.fromisoformat(str(inv["expires_at"]).replace("Z", "+00:00"))
+            if datetime.now(timezone.utc) > exp_dt:
+                inv["status"] = "expired"
+                db.schema("threads").from_("payment_invoices").update({"status": "expired"}).eq("order_id", order_id).execute()
+        except ValueError:
+            pass
+
+    return {"invoice": inv}
 
 @router.post("/callback")
 async def duitku_callback(
@@ -223,6 +273,14 @@ async def duitku_callback(
             db = get_supabase()
             now = datetime.now(timezone.utc)
             added_credits = PLAN_CREDITS.get(plan_type, 0)
+
+            try:
+                db.schema("threads").from_("payment_invoices").update({
+                    "status": "paid",
+                    "paid_at": now.isoformat(),
+                }).eq("order_id", merchantOrderId).execute()
+            except Exception as inv_err:
+                logger.warning(f"Failed updating payment_invoices status: {inv_err}")
 
             accs = (
                 db.schema("threads")
@@ -314,7 +372,7 @@ async def duitku_callback(
                         <div style="margin-bottom:6px;"><b>Total Dibayar / Paid:</b> Rp {amt_int:,}</div>
                         <div><b>Status:</b> Aktif Otomatis / Active</div>
                       </div>
-                      <a href="https://app.ixiera.online/pricing" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Buka Dashboard / Open Dashboard</a>
+                      <a href="https://app.ixiera.online/invoice/{merchantOrderId}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Lihat Invoice / View Invoice</a>
                     </div>
                     """
                     await _send_resend_email(

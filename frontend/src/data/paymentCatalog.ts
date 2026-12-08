@@ -1,0 +1,295 @@
+export interface PlanSpec {
+  label: string
+  amount: number
+  tokensId: string
+  tokensEn: string
+  accounts: number
+}
+
+export interface InstructionTab {
+  key: string
+  label: string
+  stepsId: (va: string, amountText: string) => string[]
+  stepsEn: (va: string, amountText: string) => string[]
+}
+
+export interface PaymentMethodSpec {
+  code: string
+  name: string
+  shortName: string
+  descId: string
+  descEn: string
+  category: 'va' | 'retail' | 'coming_soon'
+  instructions?: InstructionTab[]
+}
+
+export const PLAN_CATALOG: Record<string, PlanSpec> = {
+  starter: {
+    label: 'Starter',
+    amount: 59000,
+    tokensId: '100.000 Tokens AI / bulan',
+    tokensEn: '100,000 AI Tokens / month',
+    accounts: 2,
+  },
+  pro: {
+    label: 'Pro',
+    amount: 99000,
+    tokensId: '300.000 Tokens AI / bulan',
+    tokensEn: '300,000 AI Tokens / month',
+    accounts: 5,
+  },
+  business: {
+    label: 'Business',
+    amount: 179000,
+    tokensId: '750.000 Tokens AI / bulan',
+    tokensEn: '750,000 AI Tokens / month',
+    accounts: 20,
+  },
+  agency: {
+    label: 'Agency (BYOK)',
+    amount: 249000,
+    tokensId: 'Unlimited AI (Pakai API Key sendiri)',
+    tokensEn: 'Unlimited AI (Bring Your Own Key)',
+    accounts: 50,
+  },
+}
+
+export const PAYMENT_METHODS: PaymentMethodSpec[] = [
+  {
+    code: 'M2',
+    name: 'Mandiri VA',
+    shortName: 'MANDIRI',
+    descId: "Livin' by Mandiri & ATM Mandiri",
+    descEn: "Livin' by Mandiri & Mandiri ATM",
+    category: 'va',
+    instructions: [
+      {
+        key: 'mobile',
+        label: "Livin' by Mandiri",
+        stepsId: (va, amt) => [
+          "Buka aplikasi Livin' by Mandiri dan login ke akun Anda.",
+          'Pilih menu "Bayar" (Multipayment).',
+          'Cari penyedia jasa "Duitku" atau masukkan 5 digit awal kode perusahaan dari nomor VA.',
+          `Masukkan Nomor Virtual Account ${va}, lalu tekan "Lanjutkan".`,
+          `Pastikan nama penerima Ixiera dan nominal ${amt} sesuai, lalu konfirmasi dengan PIN.`,
+        ],
+        stepsEn: (va, amt) => [
+          "Open Livin' by Mandiri app and log in.",
+          'Select "Pay" (Multipayment).',
+          'Search service provider "Duitku" or enter the first 5 digits of the VA number.',
+          `Enter Virtual Account Number ${va}, then tap "Continue".`,
+          `Verify recipient Ixiera and amount ${amt}, then confirm with your PIN.`,
+        ],
+      },
+      {
+        key: 'atm',
+        label: 'ATM Mandiri',
+        stepsId: (va, amt) => [
+          'Masukkan kartu ATM Mandiri dan ketik PIN Anda.',
+          'Pilih menu "Bayar/Beli" > "Lainnya" > "Lainnya" > "Multi Payment".',
+          'Masukkan 5 digit kode perusahaan (awal nomor VA), lalu tekan "BENAR".',
+          `Masukkan Nomor Virtual Account ${va}, lalu tekan "BENAR".`,
+          `Periksa detail tagihan (${amt}), pilih nomor 1, lalu tekan "YA" untuk menyelesaikan.`,
+        ],
+        stepsEn: (va, amt) => [
+          'Insert your Mandiri ATM card and enter your PIN.',
+          'Select "Pay/Buy" > "Others" > "Others" > "Multi Payment".',
+          'Enter the 5-digit company code (prefix of VA number), then press "CORRECT".',
+          `Enter Virtual Account Number ${va}, then press "CORRECT".`,
+          `Verify billing details (${amt}), choose option 1, and press "YES" to complete.`,
+        ],
+      },
+    ],
+  },
+  {
+    code: 'I1',
+    name: 'BNI VA',
+    shortName: 'BNI',
+    descId: 'wondr / BNI Mobile & ATM BNI',
+    descEn: 'wondr / BNI Mobile & BNI ATM',
+    category: 'va',
+    instructions: [
+      {
+        key: 'mobile',
+        label: 'wondr / BNI Mobile',
+        stepsId: (va, amt) => [
+          'Buka aplikasi wondr by BNI atau BNI Mobile Banking.',
+          'Pilih menu "Transfer" > "Virtual Account Billing".',
+          `Masukkan Nomor Virtual Account ${va} pada tab Input Baru.`,
+          `Pastikan nominal tagihan ${amt} dan nama Ixiera sudah sesuai, lalu masukkan password transaksi.`,
+        ],
+        stepsEn: (va, amt) => [
+          'Open wondr by BNI or BNI Mobile Banking app.',
+          'Select "Transfer" > "Virtual Account Billing".',
+          `Enter Virtual Account Number ${va} in New Input.`,
+          `Verify amount ${amt} and recipient Ixiera, then enter your transaction password.`,
+        ],
+      },
+      {
+        key: 'atm',
+        label: 'ATM BNI',
+        stepsId: (va, amt) => [
+          'Masukkan kartu ATM BNI dan PIN Anda.',
+          'Pilih "Menu Lain" > "Transfer" > "Dari Rekening Tabungan" > "Virtual Account Billing".',
+          `Masukkan Nomor Virtual Account ${va}, lalu tekan "Benar".`,
+          `Konfirmasi tagihan sebesar ${amt} dan tekan "Ya".`,
+        ],
+        stepsEn: (va, amt) => [
+          'Insert your BNI ATM card and enter your PIN.',
+          'Select "Other Menu" > "Transfer" > "From Savings" > "Virtual Account Billing".',
+          `Enter Virtual Account Number ${va}, then press "Correct".`,
+          `Confirm the amount ${amt} and press "Yes".`,
+        ],
+      },
+    ],
+  },
+  {
+    code: 'BR',
+    name: 'BRI VA',
+    shortName: 'BRI',
+    descId: 'BRImo & ATM BRI',
+    descEn: 'BRImo & BRI ATM',
+    category: 'va',
+    instructions: [
+      {
+        key: 'mobile',
+        label: 'BRImo',
+        stepsId: (va, amt) => [
+          'Login ke aplikasi BRImo di ponsel Anda.',
+          'Pilih menu "Pembayaran" > "BRIVA".',
+          `Masukkan Nomor BRIVA ${va} dan klik "Lanjutkan".`,
+          `Periksa detail tagihan sebesar ${amt}, klik "Bayar", dan masukkan PIN BRImo.`,
+        ],
+        stepsEn: (va, amt) => [
+          'Log in to the BRImo app on your phone.',
+          'Select "Payment" > "BRIVA".',
+          `Enter BRIVA Number ${va} and tap "Continue".`,
+          `Verify amount ${amt}, tap "Pay", and enter your BRImo PIN.`,
+        ],
+      },
+      {
+        key: 'atm',
+        label: 'ATM BRI',
+        stepsId: (va, amt) => [
+          'Masukkan kartu ATM BRI dan PIN Anda.',
+          'Pilih "Transaksi Lain" > "Pembayaran" > "Lainnya" > "BRIVA".',
+          `Masukkan Nomor BRIVA ${va} dan tekan "Benar".`,
+          `Periksa jumlah pembayaran ${amt} lalu tekan "Ya".`,
+        ],
+        stepsEn: (va, amt) => [
+          'Insert your BRI ATM card and enter your PIN.',
+          'Select "Other Transactions" > "Payment" > "Others" > "BRIVA".',
+          `Enter BRIVA Number ${va} and press "Correct".`,
+          `Verify amount ${amt} and press "Yes".`,
+        ],
+      },
+    ],
+  },
+  {
+    code: 'BT',
+    name: 'Permata VA',
+    shortName: 'PERMATA',
+    descId: 'Transfer dari semua bank (Realtime Online)',
+    descEn: 'Transfer from any Indonesian bank',
+    category: 'va',
+    instructions: [
+      {
+        key: 'mobile',
+        label: 'PermataMobile X / Bank Lain',
+        stepsId: (va, amt) => [
+          'Buka aplikasi Mobile Banking bank mana saja (BCA, Mandiri, BRI, SeaBank, Jago, dll) atau PermataMobile X.',
+          'Pilih "Transfer Antar Bank" (Online / Realtime) dengan bank tujuan Bank Permata (kode 013).',
+          `Masukkan Nomor Rekening tujuan ${va}.`,
+          `Masukkan nominal transfer tepat sebesar ${amt} dan selesaikan transaksi.`,
+        ],
+        stepsEn: (va, amt) => [
+          'Open any Indonesian Mobile Banking app (BCA, Mandiri, BRI, SeaBank, Jago, etc.) or PermataMobile X.',
+          'Select "Interbank Transfer" (Online / Realtime) to Bank Permata (code 013).',
+          `Enter destination Account Number ${va}.`,
+          `Enter exact transfer amount ${amt} and complete the transfer.`,
+        ],
+      },
+    ],
+  },
+  {
+    code: 'B1',
+    name: 'CIMB Niaga VA',
+    shortName: 'CIMB NIAGA',
+    descId: 'OCTO Mobile & ATM CIMB',
+    descEn: 'OCTO Mobile & CIMB ATM',
+    category: 'va',
+    instructions: [
+      {
+        key: 'mobile',
+        label: 'OCTO Mobile',
+        stepsId: (va, amt) => [
+          'Login ke aplikasi OCTO Mobile.',
+          'Pilih menu "Transfer" > "Transfer ke CIMB Niaga Lain".',
+          `Masukkan Nomor Virtual Account ${va} dan nominal ${amt}.`,
+          'Periksa nama penerima lalu konfirmasi menggunakan PIN OCTO Mobile.',
+        ],
+        stepsEn: (va, amt) => [
+          'Log in to OCTO Mobile.',
+          'Select "Transfer" > "Transfer to Other CIMB Niaga".',
+          `Enter Virtual Account Number ${va} and amount ${amt}.`,
+          'Verify recipient name and confirm with your OCTO Mobile PIN.',
+        ],
+      },
+    ],
+  },
+  {
+    code: 'FT',
+    name: 'Alfamart / Pegadaian / Pos',
+    shortName: 'RETAIL',
+    descId: 'Tunjukkan kode bayar ke kasir gerai terdekat',
+    descEn: 'Show payment code to cashier at nearest store',
+    category: 'retail',
+    instructions: [
+      {
+        key: 'cashier',
+        label: 'Kasir Gerai',
+        stepsId: (va, amt) => [
+          'Kunjungi gerai Alfamart, Alfamidi, Pegadaian, atau Kantor Pos terdekat.',
+          'Sampaikan ke kasir ingin melakukan pembayaran merchant "Duitku / Finpay".',
+          `Tunjukkan Kode Pembayaran ${va} kepada kasir.`,
+          `Bayar tunai/debit sebesar ${amt} dan simpan struk bukti pembayaran.`,
+        ],
+        stepsEn: (va, amt) => [
+          'Visit the nearest Alfamart, Alfamidi, Pegadaian, or Pos Indonesia outlet.',
+          'Inform the cashier you want to make a "Duitku / Finpay" merchant payment.',
+          `Show Payment Code ${va} to the cashier.`,
+          `Pay ${amt} and keep your receipt.`,
+        ],
+      },
+    ],
+  },
+  {
+    code: 'SP',
+    name: 'QRIS All Payment',
+    shortName: 'QRIS',
+    descId: 'Scan via M-Banking & E-Wallet',
+    descEn: 'Scan via M-Banking & E-Wallet',
+    category: 'coming_soon',
+  },
+  {
+    code: 'OV',
+    name: 'OVO / DANA / ShopeePay',
+    shortName: 'E-WALLET',
+    descId: 'Pembayaran instan dompet digital',
+    descEn: 'Instant digital wallet payment',
+    category: 'coming_soon',
+  },
+]
+
+export function getMethodByCode(code: string): PaymentMethodSpec {
+  return (
+    PAYMENT_METHODS.find((m) => m.code === code) || {
+      code,
+      name: code,
+      shortName: code,
+      descId: 'Virtual Account',
+      descEn: 'Virtual Account',
+      category: 'va',
+    }
+  )
+}
