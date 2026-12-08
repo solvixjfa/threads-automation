@@ -163,6 +163,21 @@
           </ol>
         </div>
 
+        <!-- Link Halaman Resmi Duitku (Opsional / Alternatif) -->
+        <div v-if="invoice?.payment_url && invoice?.status === 'pending'" class="card p-4 border theme-border flex items-center justify-between gap-3 text-xs">
+          <div class="theme-text-muted">
+            {{ isEn ? 'Prefer official Duitku checkout page?' : 'Ingin melihat halaman tagihan resmi Duitku?' }}
+          </div>
+          <a
+            :href="invoice.payment_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3 py-1.5 rounded-lg border theme-border font-bold hover:opacity-80 shrink-0"
+          >
+            {{ isEn ? 'Duitku Page ↗' : 'Halaman Duitku ↗' }}
+          </a>
+        </div>
+
         <!-- Footer Auto-Update Info & Action -->
         <div class="card p-4 border theme-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <div class="theme-text-muted text-center sm:text-left">

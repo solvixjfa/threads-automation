@@ -362,7 +362,7 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
             <tr><td style="padding:8px 12px;color:#52525b;">Order ID</td><td style="padding:8px 12px;font-family:monospace;font-size:11px;">{merchant_order_id}</td></tr>
           </table>
 
-          <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-size:13px;font-weight:700;">Buka Halaman Pembayaran & Cek Status</a>
+          <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-size:13px;font-weight:700;">Buka Halaman Pembayaran & Cek Status</a>{"<div style=\"margin-top:8px;font-size:11px;color:#52525b;\">Atau buka halaman resmi Duitku: <a href=\"" + payment_url + "\" style=\"color:#111;font-weight:600;\">" + payment_url + "</a></div>" if payment_url else ""}
 
           {guide_id_html}
 
