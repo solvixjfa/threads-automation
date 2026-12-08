@@ -444,11 +444,60 @@ async function fetchDailyInsights(accountId: string) {
   if (data) dailyInsights.value = [...data].reverse()
 }
 
+const DASH_CACHE_PREFIX = 'ixiera_dash_v1_'
+
+function restoreDashboardCache(accountId: string): boolean {
+  try {
+    const raw = localStorage.getItem(DASH_CACHE_PREFIX + accountId)
+    if (!raw) return false
+    const snap = JSON.parse(raw)
+    if (!snap || Date.now() - (snap.ts || 0) > 1000 * 60 * 30) return false
+    if (snap.queueMetrics) queueMetrics.value = snap.queueMetrics
+    if (snap.failedPosts) failedPosts.value = snap.failedPosts
+    if (snap.trialInfo !== undefined) trialInfo.value = snap.trialInfo
+    if (snap.sentimentMix) sentimentMix.value = snap.sentimentMix
+    if (snap.topicMix) topicMix.value = snap.topicMix
+    if (snap.followers) followers.value = snap.followers
+    if (typeof snap.pendingRepliesCount === 'number') pendingRepliesCount.value = snap.pendingRepliesCount
+    if (snap.nextBestTime !== undefined) nextBestTime.value = snap.nextBestTime
+    if (snap.overview) overview.value = snap.overview
+    if (snap.allPosts) allPosts.value = snap.allPosts
+    if (snap.dailyInsights) dailyInsights.value = snap.dailyInsights
+    applyRangeTotals()
+    return true
+  } catch {
+    return false
+  }
+}
+
+function saveDashboardCache(accountId: string) {
+  try {
+    localStorage.setItem(DASH_CACHE_PREFIX + accountId, JSON.stringify({
+      ts: Date.now(),
+      queueMetrics: queueMetrics.value,
+      failedPosts: failedPosts.value,
+      trialInfo: trialInfo.value,
+      sentimentMix: sentimentMix.value,
+      topicMix: topicMix.value,
+      followers: followers.value,
+      pendingRepliesCount: pendingRepliesCount.value,
+      nextBestTime: nextBestTime.value,
+      overview: overview.value,
+      allPosts: allPosts.value,
+      dailyInsights: dailyInsights.value,
+    }))
+  } catch {
+    // ignore storage quota
+  }
+}
+
 let isDashboardLoading = false
-async function loadAllDashboardData() {
+async function loadAllDashboardData(silent = false) {
   if (isDashboardLoading) return
   isDashboardLoading = true
-  loading.value = true
+  const cachedId = accountStore.activeAccountId
+  const hasCache = cachedId ? restoreDashboardCache(cachedId) : false
+  loading.value = !hasCache && !silent
   toastMessage.value = ''
   try {
     const account = await accountStore.ensureActiveAccount()
@@ -591,6 +640,8 @@ async function loadAllDashboardData() {
     }
     applyRangeTotals()
 
+    saveDashboardCache(account.id)
+
     // 9. Admin health (khusus admin)
     if (isAdmin && healthRes.status === 'fulfilled' && !healthRes.value?.error && healthRes.value?.data?.success && healthRes.value?.data?.health) {
       adminHealth.value = healthRes.value.data.health
@@ -626,9 +677,13 @@ async function handleManualRefresh() {
   toastMessage.value = 'Menyinkronkan data terbaru dari Threads...'
   try {
     if (currentAccountId.value) {
-      await accountStore.syncAccountData(currentAccountId.value, 1500)
+      localStorage.removeItem(DASH_CACHE_PREFIX + currentAccountId.value)
+      await Promise.allSettled([
+        accountStore.syncAccountData(currentAccountId.value, 1500),
+        fetch(`https://api.ixiera.online/api/v1/analytics/invalidate-cache/${currentAccountId.value}`, { method: 'POST' }),
+      ])
     }
-    await loadAllDashboardData()
+    await loadAllDashboardData(true)
     toastMessage.value = 'Data berhasil disinkronkan.'
     setTimeout(() => { toastMessage.value = '' }, 3000)
   } catch (err: any) {

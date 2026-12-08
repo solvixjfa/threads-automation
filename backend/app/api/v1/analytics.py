@@ -7,6 +7,35 @@ import json
 
 router = APIRouter()
 
+import time as _time
+import threading as _threading
+
+_ANALYTICS_CACHE: dict = {}
+_CACHE_LOCK = _threading.Lock()
+_CACHE_TTL_SEC = 60
+
+def _cache_get(key: str):
+    with _CACHE_LOCK:
+        item = _ANALYTICS_CACHE.get(key)
+        if not item:
+            return None
+        ts, val = item
+        if _time.time() - ts > _CACHE_TTL_SEC:
+            del _ANALYTICS_CACHE[key]
+            return None
+        return val
+
+def _cache_set(key: str, val):
+    with _CACHE_LOCK:
+        _ANALYTICS_CACHE[key] = (_time.time(), val)
+
+def invalidate_analytics_cache(account_id: str):
+    with _CACHE_LOCK:
+        keys = [k for k in _ANALYTICS_CACHE if account_id in k]
+        for k in keys:
+            del _ANALYTICS_CACHE[k]
+
+
 WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
 # STOPWORDS DIPERBANYAK (termasuk kata umum yang sering muncul tapi bukan topik)
@@ -30,6 +59,9 @@ INDONESIAN_STOPWORDS = [
 ]
 
 def fetch_posts_with_metrics(account_id: str):
+    cached = _cache_get(f"posts_metrics:{account_id}")
+    if cached is not None:
+        return cached
     db = get_supabase()
     sp_res = db.schema("threads").from_("scheduled_posts").select("published_media_id, text, scheduled_for").eq("account_id", account_id).eq("status", "published").execute()
     sp_map = {}
@@ -59,10 +91,11 @@ def fetch_posts_with_metrics(account_id: str):
         if not ts: ts = p.get("posted_at") or p.get("created_at")
         
         formatted.append({"id": p.get("id"), "text": text, "er": engagement, "views": latest["views"], "timestamp": ts, "hook_type": p.get("hook_type"), "topic_cluster": p.get("topic_cluster"), "length_bucket": p.get("length_bucket"), "sentiment": p.get("sentiment"), "ai_analyzed_at": p.get("ai_analyzed_at")})
+    _cache_set(f"posts_metrics:{account_id}", formatted)
     return formatted
 
 @router.get("/best-time/{account_id}")
-async def get_best_time(account_id: str):
+def get_best_time(account_id: str):
     try:
         posts = fetch_posts_with_metrics(account_id)
         sum_matrix = [[0.0]*24 for _ in range(7)]
@@ -143,7 +176,7 @@ async def get_best_time(account_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/hook-performance/{account_id}")
-async def get_hook_performance(account_id: str):
+def get_hook_performance(account_id: str):
     try:
         import re as _re
         posts = fetch_posts_with_metrics(account_id)
@@ -206,7 +239,7 @@ async def get_hook_performance(account_id: str):
 
 
 @router.get("/length-performance/{account_id}")
-async def get_length_performance(account_id: str):
+def get_length_performance(account_id: str):
     try:
         posts = fetch_posts_with_metrics(account_id)
         BUCKETS = ["<100", "100-200", "200-300", "300-500", ">500"]
@@ -263,7 +296,7 @@ async def get_length_performance(account_id: str):
 
 
 @router.get("/topic-clusters/{account_id}")
-async def get_topic_clusters(account_id: str):
+def get_topic_clusters(account_id: str):
     try:
         posts = fetch_posts_with_metrics(account_id)
         
@@ -352,7 +385,7 @@ async def get_topic_clusters(account_id: str):
 
 
 @router.get("/sentiment-performance/{account_id}")
-async def get_sentiment_performance(account_id: str):
+def get_sentiment_performance(account_id: str):
     try:
         import re as _re
         posts = fetch_posts_with_metrics(account_id)
@@ -398,7 +431,7 @@ async def get_sentiment_performance(account_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/analysis-status/{account_id}")
-async def get_analysis_status(account_id: str):
+def get_analysis_status(account_id: str):
     try:
         db = get_supabase()
         posts_res = db.schema("threads").from_("posts").select("id, ai_analyzed_at").eq("account_id", account_id).execute()
@@ -609,7 +642,7 @@ async def backfill_permalinks(account_id: str):
     }
 
 @router.get("/followers/{account_id}")
-async def get_followers_stats(account_id: str):
+def get_followers_stats(account_id: str):
     try:
         db = get_supabase()
         res = db.schema("threads").from_("account_insights_daily").select("date, followers_count").eq("account_id", account_id).order("date", desc=False).execute()
@@ -643,7 +676,10 @@ async def get_followers_stats(account_id: str):
 
 
 @router.get("/overview/{account_id}")
-async def get_account_overview_cached(account_id: str):
+def get_account_overview_cached(account_id: str):
+    cached = _cache_get(f"overview:{account_id}")
+    if cached is not None:
+        return cached
     db = get_supabase()
     sp_res = (
         db.schema("threads")
@@ -747,7 +783,7 @@ async def get_account_overview_cached(account_id: str):
     formatted_posts.sort(key=lambda x: str(x.get("posted_at") or ""), reverse=True)
     avg_er = round(sum(p["engagement_rate"] for p in formatted_posts) / len(formatted_posts), 2) if formatted_posts else 0.0
 
-    return {
+    res_payload = {
         "success": True,
         "overview": {
             "total_posts": max(len(sp_res.data or []), len(formatted_posts)),
@@ -760,3 +796,11 @@ async def get_account_overview_cached(account_id: str):
         "all_posts": formatted_posts[:50],
         "daily_trends": daily_trends,
     }
+    _cache_set(f"overview:{account_id}", res_payload)
+    return res_payload
+
+
+@router.post("/invalidate-cache/{account_id}")
+def post_invalidate_cache(account_id: str):
+    invalidate_analytics_cache(account_id)
+    return {"success": True}
