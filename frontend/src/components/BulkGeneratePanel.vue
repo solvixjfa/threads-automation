@@ -14,6 +14,26 @@
               ></textarea>
             </div>
 
+            <!-- FORMAT POSTINGAN: SINGLE VS UTASAN STACK -->
+            <div class="space-y-1.5">
+              <label class="text-xs font-medium block">Format Postingan</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button
+                  v-for="fmt in formatOptions"
+                  :key="fmt.value"
+                  type="button"
+                  @click="bulkForm.post_format = fmt.value"
+                  class="p-2 rounded-lg border text-left transition-all"
+                  :class="bulkForm.post_format === fmt.value
+                    ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border-zinc-950 dark:border-white'
+                    : 'theme-border theme-bg-sec hover:bg-zinc-500/10'"
+                >
+                  <div class="text-[11px] font-bold">{{ fmt.label }}</div>
+                  <div class="text-[10px] opacity-75 leading-tight mt-0.5">{{ fmt.sub }}</div>
+                </button>
+              </div>
+            </div>
+
             <!-- JUMLAH POST -->
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
@@ -279,10 +299,15 @@
               <div
                 v-for="(item, idx) in previewPosts.slice(0, 5)"
                 :key="idx"
-                class="p-3 rounded-lg border theme-border theme-bg-sec space-y-1"
+                class="p-3 rounded-lg border theme-border theme-bg-sec space-y-1.5"
               >
-                <div class="text-[10px] font-mono theme-text-muted">{{ formatDate(item.scheduled_for) }}</div>
-                <p class="text-xs whitespace-pre-wrap leading-relaxed">{{ item.text }}</p>
+                <div class="flex items-center justify-between gap-2 text-[10px] font-mono theme-text-muted">
+                  <span>{{ formatDate(item.scheduled_for) }}</span>
+                  <span v-if="(item.parts_count || 1) > 1" class="px-1.5 py-0.5 rounded border theme-border font-semibold">
+                    Utasan {{ item.parts_count }} Part
+                  </span>
+                </div>
+                <p class="text-xs whitespace-pre-wrap leading-relaxed">{{ cleanDisplayPreview(item.text) }}</p>
               </div>
             </div>
           
@@ -350,9 +375,23 @@ const toneOptions = [
   { value: 'Tegas, Singkat & Contrarian', label: 'Contrarian / Tajam' },
   { value: 'Diskusi & Pertanyaan Interaktif', label: 'Interaktif / Tanya' },
 ]
+const formatOptions = [
+  { value: 'auto', label: 'Otomatis', sub: 'Campur single & stack' },
+  { value: 'single', label: 'Single Post', sub: '1 post ringkas (<450)' },
+  { value: 'thread', label: 'Utasan Stack', sub: 'Panjang 2-4 part berantai' },
+]
+
+function cleanDisplayPreview(txt: string) {
+  return (txt || '')
+    .replace(/\*{2,3}/g, '')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .trim()
+}
+
 const bulkForm = reactive({
   topic: '',
   count: 10,
+  post_format: 'auto',
   schedule_mode: 'daily_15',
   tone: 'Edukasi & Insight Kasual',
   provider: 'gemini',
@@ -502,6 +541,7 @@ async function startBulkGenerate() {
         count: bulkForm.count,
         schedule_mode: bulkForm.schedule_mode,
         tone: bulkForm.tone,
+        post_format: bulkForm.post_format,
         provider: bulkForm.provider,
         model_name: bulkForm.model_name || undefined,
       }),

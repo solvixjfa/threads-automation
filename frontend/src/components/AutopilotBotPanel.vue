@@ -35,6 +35,26 @@
               ></textarea>
             </div>
 
+            <!-- FORMAT POSTINGAN AUTOPILOT -->
+            <div class="space-y-1.5">
+              <label class="text-xs font-medium block">Format Postingan Autopilot</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button
+                  v-for="fmt in formatOptions"
+                  :key="fmt.value"
+                  type="button"
+                  @click="configForm.post_format = fmt.value"
+                  class="p-2 rounded-lg border text-left transition-all"
+                  :class="configForm.post_format === fmt.value
+                    ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border-zinc-950 dark:border-white'
+                    : 'theme-border theme-bg-sec hover:bg-zinc-500/10'"
+                >
+                  <div class="text-[11px] font-bold">{{ fmt.label }}</div>
+                  <div class="text-[10px] opacity-75 leading-tight mt-0.5">{{ fmt.sub }}</div>
+                </button>
+              </div>
+            </div>
+
             <!-- PROVIDER & MODEL (AUTOPILOT & TELEGRAM) -->
             <div class="grid grid-cols-2 gap-3">
               <div class="space-y-1.5 relative" @click.stop>
@@ -380,9 +400,16 @@ function formatDate(iso?: string) {
 onMounted(() => window.addEventListener('click', closeDropdowns))
 onUnmounted(() => window.removeEventListener('click', closeDropdowns))
 
+const formatOptions = [
+  { value: 'auto', label: 'Otomatis', sub: 'Campur single & stack' },
+  { value: 'single', label: 'Single Post', sub: '1 post ringkas (<450)' },
+  { value: 'thread', label: 'Utasan Stack', sub: 'Panjang 2-4 part berantai' },
+]
+
 const configForm = reactive({
   is_active: false,
   niche_prompt: '',
+  post_format: 'auto',
   tone: 'Edukasi & Insight Kasual',
   provider: 'gemini',
   model_name: '',
@@ -416,6 +443,7 @@ function applyConfigPayload(cfg: any, preserveLocalNonEmpty = false) {
   Object.assign(configForm, {
     is_active: cfg.is_active !== undefined ? Boolean(cfg.is_active) : configForm.is_active,
     niche_prompt: cfg.niche_prompt ?? configForm.niche_prompt ?? '',
+    post_format: cfg.post_format || configForm.post_format || 'auto',
     tone: cfg.tone || configForm.tone || 'Edukasi & Insight Kasual',
     provider: prov,
     model_name: savedModel,

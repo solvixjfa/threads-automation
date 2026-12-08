@@ -30,6 +30,7 @@ router = APIRouter()
 
 class AgentConfigPayload(BaseModel):
     account_id: str
+    post_format: Optional[str] = "auto"
     is_active: bool = False
     niche_prompt: str = ""
     tone: str = "Edukasi & Insight Kasual"
@@ -67,6 +68,7 @@ class BulkGeneratePayload(BaseModel):
     start_at: Optional[str] = None
     provider: Optional[str] = None
     model_name: Optional[str] = None
+    post_format: str = "auto"
 
 
 def _escape_html(text: str) -> str:
@@ -192,6 +194,7 @@ async def save_agent_config(payload: AgentConfigPayload):
         "account_id": payload.account_id,
         "is_active": payload.is_active,
         "niche_prompt": payload.niche_prompt.strip(),
+        "post_format": (payload.post_format or "auto") if (payload.post_format in ("auto", "single", "thread")) else "auto",
         "tone": payload.tone,
         "provider": payload.provider,
         "model_name": payload.model_name or None,
@@ -799,6 +802,7 @@ async def bulk_generate_endpoint(payload: BulkGeneratePayload, background_tasks:
                 provider=payload.provider,
                 model_name=payload.model_name,
                 source_action="bulk_generate",
+                post_format=payload.post_format,
             )
             return {"status": "completed", "mode": "sync", **result}
         except ValueError as ve:
@@ -829,6 +833,7 @@ async def bulk_generate_endpoint(payload: BulkGeneratePayload, background_tasks:
         schedule_mode=payload.schedule_mode,
         start_at_iso=payload.start_at,
         provider=payload.provider,
+        post_format=payload.post_format,
         model_name=payload.model_name,
         job_id=job_id,
         source_action="bulk_generate",

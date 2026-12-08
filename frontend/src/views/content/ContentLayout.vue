@@ -21,8 +21,8 @@
               <component :is="item.icon" class="w-4 h-4 theme-text-muted" />
             </div>
             <div>
-              <p class="text-sm font-bold">{{ $t(item.labelKey) }}</p>
-              <p class="text-[11px] theme-text-muted">{{ $t(item.descKey) }}</p>
+              <p class="text-sm font-bold">{{ item.label || $t(item.labelKey!) }}</p>
+              <p class="text-[11px] theme-text-muted">{{ item.desc || $t(item.descKey!) }}</p>
             </div>
           </div>
           <ChevronRight class="w-4 h-4 theme-text-muted opacity-50 group-hover:opacity-100 transition" />
@@ -47,13 +47,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, RouterView, RouterLink } from 'vue-router'
-import { PenTool, Plus, Layers, Clock, Flame, ChevronRight, ChevronLeft } from 'lucide-vue-next'
+import { PenTool, Plus, Sparkles, Layers, Clock, Flame, ChevronRight, ChevronLeft } from 'lucide-vue-next'
 
 const route = useRoute()
 const isRoot = computed(() => route.path === '/content' || route.path === '/content/')
 
 const menuItems = [
   { path: '/content/create', icon: Plus, labelKey: 'content.tabs.create', descKey: 'content.desc_create' },
+  { path: '/content/bulk', icon: Sparkles, label: 'Bulk AI Generate', desc: 'Generate 5–100 post & utasan stack otomatis' },
   { path: '/content/variant', icon: Layers, labelKey: 'content.tabs.variant', descKey: 'content.desc_variant' },
   { path: '/content/queue', icon: Clock, labelKey: 'content.tabs.queue', descKey: 'content.desc_queue' },
   { path: '/content/trending', icon: Flame, labelKey: 'content.tabs.trending', descKey: 'content.desc_trending' },

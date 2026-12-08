@@ -106,6 +106,74 @@ def compute_safe_schedule_slots(
     return slots
 
 
+def sanitize_threads_text(raw: str) -> str:
+    if not raw:
+        return ""
+    txt = raw.replace("\r\n", "\n").replace("\r", "\n")
+    txt = re.sub(r"```[a-zA-Z0-9_-]*\n?", "", txt).replace("```", "")
+    txt = re.sub(r"\*{3}(.+?)\*{3}", r"\1", txt, flags=re.DOTALL)
+    txt = re.sub(r"\*{2}(.+?)\*{2}", r"\1", txt, flags=re.DOTALL)
+    txt = re.sub(r"(?<!\w)\*([^\s*][^*]*?[^\s*])\*(?!\w)", r"\1", txt)
+    txt = re.sub(r"_{2}(.+?)_{2}", r"\1", txt, flags=re.DOTALL)
+    txt = txt.replace("***", "").replace("**", "")
+    txt = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", txt)
+    txt = re.sub(r"(?m)^\s*[-=*_]{3,}\s*$", "", txt)
+    txt = re.sub(r"(?m)^\s*\*\s+", "• ", txt)
+    txt = re.sub(r"`([^`]+)`", r"\1", txt)
+    txt = re.sub(r"[ \t]+\n", "\n", txt)
+    txt = re.sub(r"\n{3,}", "\n\n", txt)
+    return txt.strip()
+
+
+def split_threads_stack(text: str, max_len: int = 480) -> List[str]:
+    clean = sanitize_threads_text(text)
+    if not clean:
+        return []
+    if len(clean) <= max_len:
+        return [clean]
+
+    paragraphs = [p.strip() for p in re.split(r"\n+", clean) if p.strip()]
+    parts: List[str] = []
+    current = ""
+
+    for p in paragraphs:
+        candidate = f"{current}\n\n{p}".strip() if current else p
+        if len(candidate) <= max_len:
+            current = candidate
+            continue
+
+        if current:
+            parts.append(current.strip())
+            current = ""
+
+        if len(p) <= max_len:
+            current = p
+            continue
+
+        sentences = re.findall(r"[^.!?]+[.!?]+|[^.!?]+$", p) or [p]
+        for s in sentences:
+            s = s.strip()
+            if not s:
+                continue
+            cand_s = f"{current} {s}".strip() if current else s
+            if len(cand_s) <= max_len:
+                current = cand_s
+            else:
+                if current:
+                    parts.append(current.strip())
+                while len(s) > max_len:
+                    cut = s.rfind(" ", 0, max_len)
+                    if cut <= 0:
+                        cut = max_len
+                    parts.append(s[:cut].strip())
+                    s = s[cut:].strip()
+                current = s
+
+    if current:
+        parts.append(current.strip())
+    return [x for x in parts if x]
+
+
 def _clean_json_str(raw_text: str) -> str:
     cleaned = (raw_text or "").strip()
     if cleaned.startswith("```"):
@@ -121,11 +189,16 @@ def _parse_json_posts(raw_text: str) -> List[str]:
     result = []
     for item in items:
         if isinstance(item, str) and item.strip():
-            result.append(item.strip())
+            cleaned_item = sanitize_threads_text(item)
+            if cleaned_item:
+                result.append(cleaned_item)
         elif isinstance(item, dict):
-            txt = (item.get("content") or item.get("text") or "").strip()
-            if txt:
-                result.append(txt)
+            raw_val = item.get("content") or item.get("text") or ""
+            if isinstance(raw_val, list):
+                raw_val = "\n\n".join(str(x) for x in raw_val if str(x).strip())
+            cleaned_item = sanitize_threads_text(str(raw_val))
+            if cleaned_item:
+                result.append(cleaned_item)
     return result
 
 
@@ -139,6 +212,7 @@ async def _generate_single_batch(
     context_text: str,
     avoid_list: List[str],
     max_output_tokens: int = 3600,
+    post_format: str = "auto",
 ) -> tuple[List[str], int]:
     account_id = account["id"]
     custom_gemini = account.get("custom_gemini_key")
@@ -147,13 +221,29 @@ async def _generate_single_batch(
 
     avoid_block = "\n".join([f"- {t[:90]}" for t in avoid_list[-12:]]) if avoid_list else "None"
 
+    if post_format == "thread":
+        length_rule = (
+            "Write each item as an in-depth multi-part Threads story/breakdown (750 to 1,400 chars total, "
+            "separated into 2 to 4 clear paragraphs so it splits cleanly into a stacked thread)."
+        )
+    elif post_format == "single":
+        length_rule = "Keep each post concise and punchy under 450 chars (single post)."
+    else:
+        length_rule = (
+            "Mix concise single posts (under 450 chars) and deeper multi-paragraph posts (700-1,200 chars) "
+            "when the insight needs a stacked thread breakdown."
+        )
+
     prompt = f"""Write {batch_size} UNIQUE Threads posts about: {topic}
 Tone: {tone}
 Brand context: {context_text if context_text else "None"}
 Avoid repeating:
 {avoid_block}
 
-Rules: Under 460 chars each, natural human tone, clean line breaks, no hashtag spam.
+Rules:
+- {length_rule}
+- Natural human Bahasa Indonesia (or match topic language), clean line breaks, no hashtag spam.
+- STRICT PLAIN TEXT ONLY: NEVER use markdown symbols like ***, **, *, #, ---, or backticks.
 Return ONLY JSON: {{"posts":[{{"content":"..."}}]}}"""
 
     if provider == "groq":
@@ -452,6 +542,7 @@ async def execute_bulk_generate_and_schedule(
     model_name: Optional[str] = None,
     job_id: Optional[str] = None,
     source_action: str = "bulk_generate",
+    post_format: str = "auto",
 ) -> dict:
     db = get_supabase()
     acc_res = (
@@ -523,6 +614,7 @@ async def execute_bulk_generate_and_schedule(
                 model_name=chosen_model,
                 context_text=context_text,
                 avoid_list=avoid_list + all_generated,
+                post_format=post_format,
             )
             spend_token_credits(account_id, "generate", used_tokens, ref_id=tx_ref)
             total_tokens_used += used_tokens
@@ -565,26 +657,57 @@ async def execute_bulk_generate_and_schedule(
         active_end_hour=active_end,
     )
 
-    rows_to_insert = []
+    child_rows_to_insert = []
     preview_items = []
+    total_parts_scheduled = 0
+
     for text_item, slot_dt in zip(all_generated, slots):
-        rows_to_insert.append({
-            "account_id": account_id,
-            "text": text_item,
-            "scheduled_for": slot_dt.isoformat(),
-            "media": None,
-            "status": "scheduled",
-            "share_to_instagram": False,
-            "parent_id": None,
-            "sequence_number": 1,
-            "idempotency_key": str(uuid.uuid4()),
-        })
+        stack_parts = split_threads_stack(text_item, max_len=480)
+        if not stack_parts:
+            continue
+        root_res = (
+            db.schema("threads")
+            .from_("scheduled_posts")
+            .insert({
+                "account_id": account_id,
+                "text": stack_parts[0],
+                "scheduled_for": slot_dt.isoformat(),
+                "media": None,
+                "status": "scheduled",
+                "share_to_instagram": False,
+                "parent_id": None,
+                "sequence_number": 1,
+                "idempotency_key": str(uuid.uuid4()),
+            })
+            .execute()
+        )
+        root_id = root_res.data[0]["id"] if root_res.data else None
+        total_parts_scheduled += 1
+
+        if root_id and len(stack_parts) > 1:
+            for seq_idx, part_txt in enumerate(stack_parts[1:], start=2):
+                child_rows_to_insert.append({
+                    "account_id": account_id,
+                    "text": part_txt,
+                    "scheduled_for": slot_dt.isoformat(),
+                    "media": None,
+                    "status": "scheduled",
+                    "share_to_instagram": False,
+                    "parent_id": root_id,
+                    "sequence_number": seq_idx,
+                    "idempotency_key": str(uuid.uuid4()),
+                })
+                total_parts_scheduled += 1
+
         preview_items.append({
-            "text": text_item,
+            "text": "\n\n---\n\n".join(stack_parts) if len(stack_parts) > 1 else stack_parts[0],
+            "parts": stack_parts,
+            "parts_count": len(stack_parts),
             "scheduled_for": slot_dt.isoformat(),
         })
 
-    db.schema("threads").from_("scheduled_posts").insert(rows_to_insert).execute()
+    if child_rows_to_insert:
+        db.schema("threads").from_("scheduled_posts").insert(child_rows_to_insert).execute()
 
     bal_res = db.schema("threads").from_("threads_accounts").select("credit_balance").eq("id", account_id).limit(1).execute()
     remaining_tokens = int((bal_res.data[0] if bal_res.data else {}).get("credit_balance") or 0)
@@ -691,6 +814,7 @@ async def run_autopilot_tick():
                 provider=ag.get("provider") or "gemini",
                 model_name=ag.get("model_name"),
                 source_action="autopilot_fill",
+                post_format=ag.get("post_format") or "auto",
             )
 
             db.schema("threads").from_("ai_agents").update({

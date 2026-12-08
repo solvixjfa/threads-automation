@@ -34,6 +34,7 @@ import AdminEmailLeads from '../views/admin/AdminEmailLeads.vue'
 import ContentLayout from '../views/content/ContentLayout.vue'
 import QueueView from '../views/content/QueueView.vue'
 import TrendingView from '../views/content/TrendingView.vue'
+import BulkContentView from '../views/content/BulkContentView.vue'
 
 import AnalyticsLayout from '../views/analytics/AnalyticsLayout.vue'
 import BestTimeView from '../views/analytics/BestTimeView.vue'
@@ -75,6 +76,7 @@ const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         { path: 'create', name: 'content-create', component: ComposerView },
+        { path: 'bulk', name: 'content-bulk', component: BulkContentView },
         { path: 'variant', name: 'content-variant', component: RepurposeView },
         { path: 'queue', name: 'content-queue', component: QueueView },
         { path: 'trending', name: 'content-trending', component: TrendingView },
