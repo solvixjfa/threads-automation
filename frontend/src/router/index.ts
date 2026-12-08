@@ -66,7 +66,13 @@ const router = createRouter({
         { path: 'analytics', name: 'admin-analytics', component: AdminCrmAnalytics },
       ]
     },
-    { path: '/pricing', name: 'pricing', component: PricingView, meta: { requiresAuth: true } },
+    { path: '/checkout',
+      name: 'checkout',
+      component: () => import('../views/CheckoutView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/pricing', name: 'pricing', component: PricingView, meta: { requiresAuth: true } },
 
     { path: '/tutorial', name: 'tutorial', component: TutorialView, meta: { requiresAuth: true } },
     { path: '/dashboard', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },

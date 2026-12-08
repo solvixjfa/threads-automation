@@ -1,0 +1,332 @@
+<template>
+  <div class="max-w-5xl mx-auto p-4 sm:p-6 space-y-6 theme-bg theme-text min-h-screen">
+    <!-- Top Header -->
+    <div class="flex items-center justify-between gap-4 pb-4 divider">
+      <div class="flex items-center gap-3">
+        <RouterLink
+          to="/pricing"
+          class="px-3 py-1.5 rounded-lg border theme-border theme-bg-sec text-xs font-bold hover:opacity-80 transition"
+        >
+          ← Ubah Paket
+        </RouterLink>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Checkout & Pembayaran</h1>
+          <p class="text-xs theme-text-muted">Selesaikan pembayaran untuk mengaktifkan paket secara otomatis</p>
+        </div>
+      </div>
+      <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full border theme-border theme-bg-sec">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        SSL Encrypted · Duitku
+      </span>
+    </div>
+
+    <div v-if="loading" class="text-center py-12 text-sm theme-text-muted animate-pulse">
+      Memuat detail pesanan...
+    </div>
+
+    <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- KOLOM KIRI (7 cols): PILIH METODE PEMBAYARAN -->
+      <div class="lg:col-span-7 space-y-5">
+        <!-- Info Akun -->
+        <div class="card p-4 border theme-border space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">Akun Penerima Paket</div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold truncate">{{ userEmail || 'Akun Terdaftar' }}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded border theme-border theme-bg-sec font-mono">
+              Plan saat ini: {{ currentPlan.toUpperCase() }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Group 1: Virtual Account -->
+        <div class="card p-4 sm:p-5 border theme-border space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold">Transfer Virtual Account</h2>
+              <p class="text-[11px] theme-text-muted">Konfirmasi otomatis dalam hitungan detik (24 jam)</p>
+            </div>
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              Instan
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              v-for="m in vaMethods"
+              :key="m.code"
+              type="button"
+              :disabled="isProcessing"
+              @click="selectedMethod = m.code"
+              class="p-3 rounded-xl border text-left flex items-center justify-between gap-2.5 transition-all"
+              :class="selectedMethod === m.code
+                ? 'border-black dark:border-white bg-black/5 dark:bg-white/10 shadow-sm'
+                : 'theme-border theme-bg-sec hover:opacity-90'"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] font-mono font-black px-1.5 py-0.5 rounded border theme-border bg-white text-black">
+                    {{ m.badge }}
+                  </span>
+                  <span class="text-xs font-bold truncate">{{ m.name }}</span>
+                </div>
+                <p class="text-[10px] theme-text-muted mt-1 truncate">{{ m.desc }}</p>
+              </div>
+              <span
+                class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
+                :class="selectedMethod === m.code ? 'border-black dark:border-white' : 'theme-border'"
+              >
+                <span v-if="selectedMethod === m.code" class="w-2 h-2 rounded-full bg-black dark:bg-white"></span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 2: Gerai Retail -->
+        <div class="card p-4 sm:p-5 border theme-border space-y-3">
+          <div>
+            <h2 class="text-sm font-bold">Gerai Retail / Tunai</h2>
+            <p class="text-[11px] theme-text-muted">Bayar langsung di kasir menggunakan kode pembayaran</p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2.5">
+            <button
+              v-for="m in retailMethods"
+              :key="m.code"
+              type="button"
+              :disabled="isProcessing"
+              @click="selectedMethod = m.code"
+              class="p-3 rounded-xl border text-left flex items-center justify-between gap-2.5 transition-all"
+              :class="selectedMethod === m.code
+                ? 'border-black dark:border-white bg-black/5 dark:bg-white/10 shadow-sm'
+                : 'theme-border theme-bg-sec hover:opacity-90'"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] font-mono font-black px-1.5 py-0.5 rounded border theme-border bg-white text-black">
+                    {{ m.badge }}
+                  </span>
+                  <span class="text-xs font-bold">{{ m.name }}</span>
+                </div>
+                <p class="text-[10px] theme-text-muted mt-1">{{ m.desc }}</p>
+              </div>
+              <span
+                class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
+                :class="selectedMethod === m.code ? 'border-black dark:border-white' : 'theme-border'"
+              >
+                <span v-if="selectedMethod === m.code" class="w-2 h-2 rounded-full bg-black dark:bg-white"></span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 3: QRIS & E-Wallet (Coming Soon) -->
+        <div class="card p-4 sm:p-5 border theme-border space-y-3 opacity-75">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold">QRIS & E-Wallet</h2>
+              <p class="text-[11px] theme-text-muted">Dalam proses aktivasi resmi penyedia pembayaran (7–14 hari kerja)</p>
+            </div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border theme-border">
+              Coming Soon
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div
+              v-for="m in comingSoonMethods"
+              :key="m.code"
+              class="p-3 rounded-xl border theme-border theme-bg-sec flex items-center justify-between gap-2 cursor-not-allowed opacity-60"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border theme-border">
+                    {{ m.badge }}
+                  </span>
+                  <span class="text-xs font-bold truncate">{{ m.name }}</span>
+                </div>
+                <p class="text-[10px] theme-text-muted mt-1">{{ m.desc }}</p>
+              </div>
+              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border theme-border shrink-0">
+                Soon
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KOLOM KANAN (5 cols): RINGKASAN CART & TOTAL -->
+      <div class="lg:col-span-5 lg:sticky lg:top-6">
+        <div class="card p-5 border-2 border-black dark:border-white space-y-4 shadow-lg">
+          <div class="flex items-center justify-between pb-3 divider">
+            <span class="text-xs font-bold uppercase tracking-wider theme-text-muted">Ringkasan Pesanan</span>
+            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-black text-white dark:bg-white dark:text-black">
+              30 Hari
+            </span>
+          </div>
+
+          <!-- Detail Paket -->
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold">Ixiera {{ selectedPlanInfo.label }}</h3>
+                <p class="text-xs theme-text-muted">Langganan 1 Bulan (30 Hari)</p>
+              </div>
+              <span class="text-sm font-bold">Rp {{ selectedPlanInfo.amount.toLocaleString('id-ID') }}</span>
+            </div>
+
+            <ul class="pt-2 space-y-1.5 text-xs theme-text-muted">
+              <li class="flex items-center gap-2">✓ <span>{{ selectedPlanInfo.tokens }}</span></li>
+              <li class="flex items-center gap-2">✓ <span>Maksimal <b>{{ selectedPlanInfo.accounts }} Akun</b> Threads</span></li>
+              <li class="flex items-center gap-2">✓ <span>Autopilot, Bulk AI, Smart Inbox & Analytics</span></li>
+            </ul>
+          </div>
+
+          <!-- Rincian Harga -->
+          <div class="pt-3 border-t theme-border space-y-2 text-xs">
+            <div class="flex justify-between theme-text-muted">
+              <span>Subtotal Paket</span>
+              <span>Rp {{ selectedPlanInfo.amount.toLocaleString('id-ID') }}</span>
+            </div>
+            <div class="flex justify-between theme-text-muted">
+              <span>Metode Dipilih</span>
+              <span class="font-semibold theme-text">{{ selectedMethodLabel }}</span>
+            </div>
+            <div class="flex justify-between theme-text-muted">
+              <span>Biaya Admin Gateway</span>
+              <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Rp 0 (Gratis)</span>
+            </div>
+          </div>
+
+          <!-- Total -->
+          <div class="pt-3 border-t theme-border flex items-baseline justify-between">
+            <span class="text-sm font-bold">Total Pembayaran</span>
+            <div class="text-right">
+              <div class="text-2xl font-black tracking-tight">Rp {{ selectedPlanInfo.amount.toLocaleString('id-ID') }}</div>
+              <div class="text-[10px] theme-text-muted">Sudah termasuk PPN</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            @click="submitCheckout"
+            :disabled="isProcessing || !selectedMethod"
+            class="btn btn-primary w-full py-3 text-sm font-bold"
+          >
+            {{ isProcessing ? 'Menyiapkan Virtual Account...' : `Bayar Sekarang · Rp ${selectedPlanInfo.amount.toLocaleString('id-ID')}` }}
+          </button>
+
+          <p class="text-[11px] theme-text-muted text-center leading-relaxed">
+            Nomor VA berlaku selama <b>60 menit</b>. Setelah transfer berhasil, kuota token & limit akun langsung aktif otomatis.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { supabase } from '../lib/supabase'
+import { useNotify } from '../composables/useNotify'
+import { useAccountStore } from '../stores/accounts'
+
+const route = useRoute()
+const router = useRouter()
+const accountStore = useAccountStore()
+const { showToast } = useNotify()
+
+const loading = ref(true)
+const isProcessing = ref(false)
+const userEmail = ref('')
+const currentPlan = ref('free')
+const selectedMethod = ref('M2')
+
+const PLAN_CATALOG: Record<string, { label: string; amount: number; tokens: string; accounts: number }> = {
+  starter: { label: 'Starter', amount: 59000, tokens: '100.000 Tokens AI / bulan', accounts: 2 },
+  pro: { label: 'Pro', amount: 99000, tokens: '300.000 Tokens AI / bulan', accounts: 5 },
+  business: { label: 'Business', amount: 179000, tokens: '750.000 Tokens AI / bulan', accounts: 20 },
+  agency: { label: 'Agency (BYOK)', amount: 249000, tokens: 'Unlimited AI (Pakai API Key sendiri)', accounts: 50 },
+}
+
+const planKey = computed(() => {
+  const q = String(route.query.plan || 'pro').toLowerCase()
+  return PLAN_CATALOG[q] ? q : 'pro'
+})
+
+const selectedPlanInfo = computed(() => PLAN_CATALOG[planKey.value])
+
+const vaMethods = [
+  { code: 'M2', badge: 'MANDIRI', name: 'Mandiri VA', desc: 'Livin by Mandiri & ATM' },
+  { code: 'I1', badge: 'BNI', name: 'BNI VA', desc: 'wondr / BNI Mobile & ATM' },
+  { code: 'BR', badge: 'BRI', name: 'BRI VA', desc: 'BRImo & ATM BRI' },
+  { code: 'BT', badge: 'PERMATA', name: 'Permata VA', desc: 'Bisa transfer dari semua bank' },
+  { code: 'B1', badge: 'CIMB', name: 'CIMB Niaga VA', desc: 'OCTO Mobile & ATM' },
+]
+
+const retailMethods = [
+  { code: 'FT', badge: 'RETAIL', name: 'Alfamart / Pegadaian / Pos Indonesia', desc: 'Tunjukkan kode bayar ke kasir gerai terdekat' },
+]
+
+const comingSoonMethods = [
+  { code: 'SP', badge: 'QRIS', name: 'QRIS All Payment', desc: 'Scan via M-Banking & E-Wallet' },
+  { code: 'OV', badge: 'EWALLET', name: 'OVO / DANA / ShopeePay', desc: 'Pembayaran instan dompet digital' },
+]
+
+const allMethods = [...vaMethods, ...retailMethods, ...comingSoonMethods]
+
+const selectedMethodLabel = computed(() => {
+  const found = allMethods.find((m) => m.code === selectedMethod.value)
+  return found ? found.name : selectedMethod.value
+})
+
+const API_BASE = (import.meta.env.VITE_API_URL || 'https://api.ixiera.online').replace(/[/]$/, '')
+
+onMounted(async () => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.user) {
+      router.replace('/login')
+      return
+    }
+    userEmail.value = session.user.email || ''
+    await accountStore.fetchAccounts()
+    currentPlan.value = accountStore.effectivePlan || 'free'
+  } finally {
+    loading.value = false
+  }
+})
+
+async function submitCheckout() {
+  if (!selectedMethod.value) return
+  isProcessing.value = true
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) {
+      throw new Error('Silakan login ulang terlebih dahulu')
+    }
+
+    const res = await fetch(`${API_BASE}/api/v1/payment/create-invoice`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`
+      },
+      body: JSON.stringify({
+        plan_type: planKey.value,
+        payment_method: selectedMethod.value,
+      })
+    })
+
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.detail || 'Gagal membuat invoice')
+    if (!data.paymentUrl) throw new Error('URL pembayaran tidak tersedia')
+
+    window.location.href = data.paymentUrl
+  } catch (err: any) {
+    showToast('Gagal memulai pembayaran: ' + err.message, 'error')
+  } finally {
+    isProcessing.value = false
+  }
+}
+</script>

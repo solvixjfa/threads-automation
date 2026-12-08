@@ -180,13 +180,14 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '../lib/supabase'
 import { useNotify } from '../composables/useNotify'
 import { useAccountStore } from '../stores/accounts'
 
 const accountStore = useAccountStore()
 const route = useRoute()
+const router = useRouter()
 const { showToast } = useNotify()
 const loading = ref(true)
 const isProcessing = ref(false)
@@ -234,8 +235,8 @@ onMounted(async () => {
   }
 })
 
-function openPaymentModal(plan: string, label: string, amount: number) {
-  pendingCheckout.value = { plan, label, amount }
+function openPaymentModal(plan: string, _label: string, _amount: number) {
+  router.push({ path: '/checkout', query: { plan } })
 }
 
 async function confirmCheckout() {
