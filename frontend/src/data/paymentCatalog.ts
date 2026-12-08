@@ -19,6 +19,7 @@ export interface PaymentMethodSpec {
   shortName: string
   descId: string
   descEn: string
+  bankCode?: string
   category: 'va' | 'retail' | 'coming_soon'
   instructions?: InstructionTab[]
 }
@@ -57,6 +58,7 @@ export const PLAN_CATALOG: Record<string, PlanSpec> = {
 export const PAYMENT_METHODS: PaymentMethodSpec[] = [
   {
     code: 'M2',
+    bankCode: '008',
     name: 'Mandiri VA',
     shortName: 'MANDIRI',
     descId: "Livin' by Mandiri & ATM Mandiri",
@@ -115,6 +117,7 @@ export const PAYMENT_METHODS: PaymentMethodSpec[] = [
   },
   {
     code: 'I1',
+    bankCode: '009',
     name: 'BNI VA',
     shortName: 'BNI',
     descId: 'wondr / BNI Mobile & ATM BNI',
@@ -157,6 +160,7 @@ export const PAYMENT_METHODS: PaymentMethodSpec[] = [
   },
   {
     code: 'BR',
+    bankCode: '002',
     name: 'BRI VA',
     shortName: 'BRI',
     descId: 'BRImo & ATM BRI',
@@ -199,6 +203,7 @@ export const PAYMENT_METHODS: PaymentMethodSpec[] = [
   },
   {
     code: 'BT',
+    bankCode: '013',
     name: 'Permata VA',
     shortName: 'PERMATA',
     descId: 'Transfer dari semua bank (Realtime Online)',
@@ -225,6 +230,7 @@ export const PAYMENT_METHODS: PaymentMethodSpec[] = [
   },
   {
     code: 'B1',
+    bankCode: '022',
     name: 'CIMB Niaga VA',
     shortName: 'CIMB NIAGA',
     descId: 'OCTO Mobile & ATM CIMB',

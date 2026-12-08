@@ -87,6 +87,25 @@
             </span>
           </div>
 
+          <!-- Kode Bank (Khusus Virtual Account, ala Duitku) -->
+          <div v-if="methodSpec.bankCode" class="space-y-1.5">
+            <div class="text-xs theme-text-muted">
+              {{ isEn ? 'Bank Code' : 'Kode Bank' }} ({{ methodSpec.shortName }})
+            </div>
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl border theme-border theme-bg-sec">
+              <span class="font-mono text-lg sm:text-xl font-black tracking-wider select-all">
+                {{ methodSpec.bankCode }}
+              </span>
+              <button
+                type="button"
+                @click="copyText(methodSpec.bankCode, 'bank')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold border theme-border hover:opacity-80 shrink-0"
+              >
+                {{ copiedField === 'bank' ? (isEn ? 'Copied ✓' : 'Tersalin ✓') : (isEn ? 'Copy' : 'Salin') }}
+              </button>
+            </div>
+          </div>
+
           <!-- Nomor VA -->
           <div class="space-y-1.5">
             <div class="text-xs theme-text-muted">
@@ -94,7 +113,7 @@
             </div>
             <div class="flex items-center justify-between gap-3 p-3 rounded-xl border theme-border theme-bg-sec">
               <span class="font-mono text-lg sm:text-2xl font-black tracking-wider select-all">
-                {{ invoice.va_number || '-' }}
+                {{ formattedVaNumber }}
               </span>
               <button
                 v-if="invoice.va_number"
@@ -238,6 +257,12 @@ const planSpec = computed(() => {
 
 const methodSpec = computed(() => getMethodByCode(String(invoice.value?.payment_method || 'M2')))
 const instructionTabs = computed(() => methodSpec.value.instructions || [])
+
+const formattedVaNumber = computed(() => {
+  const raw = String(invoice.value?.va_number || '').trim()
+  if (!raw) return '-'
+  return raw.replace(/(.{4})/g, '$1 ').trim()
+})
 
 const formattedAmount = computed(() => {
   const amt = Number(invoice.value?.amount || 0)
