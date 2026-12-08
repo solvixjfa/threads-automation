@@ -94,7 +94,7 @@
     <div v-if="results.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div v-for="(item, idx) in results" :key="idx" class="card p-5 space-y-3 relative group overflow-hidden">
         <div class="flex justify-between items-center pb-2 divider">
-          <Badge variant="accent">Variation {{ idx + 1 }}</Badge>
+          <div class="flex items-center gap-1.5"><Badge variant="accent">Variation {{ idx + 1 }}</Badge><Badge v-if="countEstimatedParts(item.content) > 1">Stack {{ countEstimatedParts(item.content) }} Part</Badge></div>
           <button @click="copyText(item.content)" class="text-xs font-bold theme-text-muted hover:theme-text transition">{{ $t('content.repurpose.copy') }}</button>
         </div>
         <p class="text-sm whitespace-pre-wrap leading-relaxed">{{ item.content }}</p>
@@ -154,6 +154,49 @@ const isUsingOwnKey = computed(() => {
   return !!customGeminiKey.value
 })
 
+function sanitizeThreadsContent(raw: string): string {
+  if (!raw) return ''
+  return raw
+    .replace(/\r\n/g, '\n')
+    .replace(/```[a-zA-Z0-9_-]*\n?/g, '')
+    .replace(/```/g, '')
+    .replace(/\*{3}(.+?)\*{3}/gs, '$1')
+    .replace(/\*{2}(.+?)\*{2}/gs, '$1')
+    .replace(/\*{2,3}/g, '')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*[-=*_]{3,}\s*$/gm, '')
+    .replace(/^\s*\*\s+/gm, '• ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function countEstimatedParts(txt: string): number {
+  const clean = sanitizeThreadsContent(txt)
+  if (!clean) return 1
+  return Math.max(1, Math.ceil(clean.length / 480))
+}
+
+function getSharedAiPref(accId: string | null) {
+  if (!accId) return null
+  try {
+    const raw = localStorage.getItem(`ixiera_bulk_pref_v1_${accId}`)
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
+}
+
+function saveSharedAiPref(accId: string | null, provider: string, modelName: string) {
+  if (!accId) return
+  try {
+    const prev = getSharedAiPref(accId) || {}
+    localStorage.setItem(`ixiera_bulk_pref_v1_${accId}`, JSON.stringify({
+      ...prev,
+      provider,
+      model_name: modelName,
+    }))
+  } catch {}
+}
+
 function applyRecommendation(rec: any) {
   sourceText.value = rec.text
   sourceMediaUrl.value = rec.media?.url || ''
@@ -178,7 +221,11 @@ async function fetchModels() {
     const data = await res.json()
     if (data.models && data.models.length > 0) {
       availableModels.value = data.models.map((m: any) => ({ label: m.name, value: m.id }))
-      aiModel.value = data.models[0].id
+      const pref = getSharedAiPref(currentAccountId.value)
+      const preferredModel = pref?.provider === aiProvider.value ? pref?.model_name : ''
+      const exists = preferredModel && data.models.some((m: any) => m.id === preferredModel)
+      aiModel.value = exists ? preferredModel : data.models[0].id
+      saveSharedAiPref(currentAccountId.value, aiProvider.value, aiModel.value)
     } else {
       availableModels.value = []
       aiModel.value = ''
@@ -186,7 +233,8 @@ async function fetchModels() {
   } catch (err) { console.error(err) } finally { isLoadingModels.value = false }
 }
 
-function handleProviderChange() { fetchModels() }
+function handleProviderChange() { saveSharedAiPref(currentAccountId.value, aiProvider.value, ''); fetchModels() }
+watch(aiModel, (m) => { if (m && currentAccountId.value) saveSharedAiPref(currentAccountId.value, aiProvider.value, m) })
 
 async function generateRepurpose() {
   if (!sourceText.value || !aiModel.value) return
@@ -203,7 +251,7 @@ async function generateRepurpose() {
     clearTimeout(timeoutId)
     const data = await res.json()
     if (!res.ok) throw new Error(data.detail)
-    results.value = data.options || []
+    results.value = (data.options || []).map((o: any) => ({ ...o, content: sanitizeThreadsContent(o.content || '') }))
     await accountStore.fetchAccounts(true)
     if (accountStore.activeAccount) aiCredits.value = accountStore.activeAccount.credit_balance ?? aiCredits.value
     showToast('Successfully repurposed!', 'success')
@@ -257,7 +305,9 @@ async function initRepurposeAccount() {
     aiCredits.value = acc.credit_balance ?? 20
     customGeminiKey.value = acc.custom_gemini_key || ''
     customGroqKey.value = acc.custom_groq_key || ''
-    if (acc.ai_provider) aiProvider.value = acc.ai_provider
+    const pref = getSharedAiPref(acc.id)
+    if (pref?.provider) aiProvider.value = pref.provider
+    else if (acc.ai_provider) aiProvider.value = acc.ai_provider
     await Promise.all([fetchModels(), fetchRecommendations()])
   }
 }

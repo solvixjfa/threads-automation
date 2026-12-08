@@ -191,6 +191,12 @@
               </div>
             </div>
 
+            <!-- LIVE PREVIEW ESTIMASI JAM POSTING -->
+            <div class="p-3 rounded-lg border theme-border theme-bg-sec text-[11px] leading-relaxed">
+              <span class="font-semibold">Estimasi Ritme Jadwal:</span>
+              {{ autopilotScheduleSummary }}
+            </div>
+
             <!-- BYO TELEGRAM BOT CARD -->
             <div class="p-4 rounded-lg border theme-border space-y-3">
               <div class="flex items-center gap-2">
@@ -405,6 +411,18 @@ const formatOptions = [
   { value: 'single', label: 'Single Post', sub: '1 post ringkas (<450)' },
   { value: 'thread', label: 'Utasan Stack', sub: 'Panjang 2-4 part berantai' },
 ]
+
+const autopilotScheduleSummary = computed(() => {
+  const start = Math.max(0, Math.min(23, Number(configForm.active_start_hour) || 7))
+  const end = Math.max(start + 1, Math.min(23, Number(configForm.active_end_hour) || 22))
+  const count = Math.max(1, Math.min(25, Number(configForm.posts_per_day) || 10))
+  const minBuf = Math.max(1, Number(configForm.min_buffer_posts) || 5)
+  const totalMinutes = (end - start) * 60
+  const intervalMin = Math.max(15, Math.round(totalMinutes / count))
+  const startStr = String(start).padStart(2, '0') + ':00'
+  const endStr = String(end).padStart(2, '0') + ':00'
+  return `1 post setiap ±${intervalMin} menit antara ${startStr} – ${endStr} WIB (worker mengecek tiap 15 menit dan otomatis mengisi ${count} post baru saat stok < ${minBuf}).`
+})
 
 const configForm = reactive({
   is_active: false,

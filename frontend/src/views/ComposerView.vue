@@ -491,6 +491,43 @@ const isUsingOwnKey = computed(() => {
   return !!customGeminiKey.value
 })
 
+function sanitizeThreadsContent(raw: string): string {
+  if (!raw) return ''
+  return raw
+    .replace(/\r\n/g, '\n')
+    .replace(/```[a-zA-Z0-9_-]*\n?/g, '')
+    .replace(/```/g, '')
+    .replace(/\*{3}(.+?)\*{3}/gs, '$1')
+    .replace(/\*{2}(.+?)\*{2}/gs, '$1')
+    .replace(/\*{2,3}/g, '')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*[-=*_]{3,}\s*$/gm, '')
+    .replace(/^\s*\*\s+/gm, '• ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function getSharedAiPref(accId: string | null) {
+  if (!accId) return null
+  try {
+    const raw = localStorage.getItem(`ixiera_bulk_pref_v1_${accId}`)
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
+}
+
+function saveSharedAiPref(accId: string | null, provider: string, modelName: string) {
+  if (!accId) return
+  try {
+    const prev = getSharedAiPref(accId) || {}
+    localStorage.setItem(`ixiera_bulk_pref_v1_${accId}`, JSON.stringify({
+      ...prev,
+      provider,
+      model_name: modelName,
+    }))
+  } catch {}
+}
+
 function splitTextIntoParts(text: string, maxLen = 480): string[] {  
   if (text.length <= maxLen) return [text]
   const paragraphs = text.split(/\n+/)
@@ -584,7 +621,11 @@ async function fetchModels() {
     const data = await res.json()
     if (data.models && data.models.length > 0) {
       availableModels.value = data.models.map((m: any) => ({ label: m.name, value: m.id }))
-      aiModel.value = data.models[0].id
+      const pref = getSharedAiPref(currentAccountId.value)
+      const preferredModel = pref?.provider === aiProvider.value ? pref?.model_name : ''
+      const exists = preferredModel && data.models.some((m: any) => m.id === preferredModel)
+      aiModel.value = exists ? preferredModel : data.models[0].id
+      saveSharedAiPref(currentAccountId.value, aiProvider.value, aiModel.value)
     } else {
       availableModels.value = []
       aiModel.value = ''
@@ -592,7 +633,8 @@ async function fetchModels() {
   } catch (err) { console.error(err) } finally { isLoadingModels.value = false }
 }
 
-function handleProviderChange() { fetchModels() }
+function handleProviderChange() { saveSharedAiPref(currentAccountId.value, aiProvider.value, ''); fetchModels() }
+watch(aiModel, (m) => { if (m && currentAccountId.value) saveSharedAiPref(currentAccountId.value, aiProvider.value, m) })
 
 async function generateAiIdeas() {
   if (!aiTopic.value || !aiModel.value) return
@@ -631,7 +673,7 @@ async function generateAiIdeas() {
                                                                        
     const resData = await response.json()
     if (resData?.options) {                                              
-      aiResults.value = resData.options
+      aiResults.value = resData.options.map((o: any) => ({ ...o, title: sanitizeThreadsContent(o.title || ''), content: sanitizeThreadsContent(o.content || '') }))
       await accountStore.fetchAccounts(true)
       if (accountStore.activeAccount) aiCredits.value = accountStore.activeAccount.credit_balance ?? aiCredits.value
       showToast('Content Plan generated!', 'success')
@@ -643,7 +685,7 @@ async function generateAiIdeas() {
 }
 
 function applyAiDraft(content: string) {
-  postText.value = content
+  postText.value = sanitizeThreadsContent(content)
   showToast('AI Draft applied.', 'info')
 }
 
@@ -789,7 +831,9 @@ onMounted(async () => {
     aiCredits.value = acc.credit_balance ?? 20
     customGeminiKey.value = acc.custom_gemini_key || ''
     customGroqKey.value = acc.custom_groq_key || ''
-    if (acc.ai_provider) aiProvider.value = acc.ai_provider
+    const pref = getSharedAiPref(acc.id)
+    if (pref?.provider) aiProvider.value = pref.provider
+    else if (acc.ai_provider) aiProvider.value = acc.ai_provider
     await fetchModels()
   }
 
