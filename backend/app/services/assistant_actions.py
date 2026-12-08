@@ -56,14 +56,13 @@ async def build_account_context(account_id: str, query: str, use_rag: bool = Tru
         .select("id, text, scheduled_for, status")
         .eq("account_id", account_id)
         .eq("status", "scheduled")
-        .gte("scheduled_for", now_iso)
         .order("scheduled_for", desc=False)
-        .limit(10)
         .execute()
     )
     queued_items = q_res.data or []
+    upcoming_items = [x for x in queued_items if (x.get("scheduled_for") or "") >= now_iso] or queued_items
     queue_preview = []
-    for item in queued_items[:6]:
+    for item in upcoming_items[:6]:
         dt_str = ""
         if item.get("scheduled_for"):
             dt_str = (
