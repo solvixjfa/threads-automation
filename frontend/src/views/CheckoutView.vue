@@ -252,7 +252,50 @@
             </div>
           </div>
 
+          <!-- Tampilan Nomor VA Langsung di UI Ixiera -->
+          <div v-if="invoiceResult" class="p-4 rounded-xl border-2 border-black dark:border-white theme-bg-sec space-y-3">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">● Menunggu Pembayaran</span>
+              <span class="font-mono theme-text-muted">{{ invoiceResult.methodName }}</span>
+            </div>
+
+            <div class="space-y-1">
+              <div class="text-[11px] theme-text-muted">Nomor Virtual Account / Kode Bayar</div>
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border theme-border bg-white dark:bg-zinc-900">
+                <span class="font-mono text-base sm:text-lg font-black tracking-wider select-all">{{ invoiceResult.vaNumber }}</span>
+                <button
+                  type="button"
+                  @click="copyVaText(invoiceResult.vaNumber)"
+                  class="px-2.5 py-1 rounded-md text-xs font-bold bg-black text-white dark:bg-white dark:text-black shrink-0"
+                >
+                  {{ copiedVa ? 'Tersalin ✓' : 'Salin' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="text-[11px] theme-text-muted space-y-1 pt-1">
+              <div>• Transfer tepat sebesar <b>Rp {{ invoiceResult.amount.toLocaleString('id-ID') }}</b>.</div>
+              <div>• Detail tagihan juga sudah dikirim ke <b>{{ userEmail }}</b>.</div>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <RouterLink to="/pricing" class="btn btn-primary flex-1 py-2 text-xs font-bold text-center">
+                Saya Sudah Bayar
+              </RouterLink>
+              <a
+                v-if="invoiceResult.paymentUrl"
+                :href="invoiceResult.paymentUrl"
+                target="_blank"
+                rel="noopener"
+                class="px-3 py-2 rounded-lg border theme-border text-xs font-semibold hover:opacity-80"
+              >
+                Instruksi ↗
+              </a>
+            </div>
+          </div>
+
           <button
+            v-else
             type="button"
             @click="submitCheckout"
             :disabled="isProcessing || !selectedMethod"
@@ -287,6 +330,8 @@ const isProcessing = ref(false)
 const userEmail = ref('')
 const currentPlan = ref('free')
 const selectedMethod = ref('M2')
+const invoiceResult = ref<{ vaNumber: string; merchantOrderId: string; amount: number; paymentUrl: string; methodName: string } | null>(null)
+const copiedVa = ref(false)
 
 const PLAN_CATALOG: Record<string, { label: string; amount: number; tokens: string; accounts: number }> = {
   starter: { label: 'Starter', amount: 59000, tokens: '100.000 Tokens AI / bulan', accounts: 2 },
@@ -366,13 +411,35 @@ async function submitCheckout() {
 
     const data = await res.json()
     if (!res.ok) throw new Error(data.detail || 'Gagal membuat invoice')
-    if (!data.paymentUrl) throw new Error('URL pembayaran tidak tersedia')
+    if (!data.vaNumber && !data.paymentUrl) throw new Error('Data pembayaran tidak tersedia')
 
-    window.location.href = data.paymentUrl
+    if (data.vaNumber) {
+      invoiceResult.value = {
+        vaNumber: data.vaNumber,
+        merchantOrderId: data.merchantOrderId || '',
+        amount: Number(data.amount || selectedPlanInfo.value.amount),
+        paymentUrl: data.paymentUrl || '',
+        methodName: selectedMethodLabel.value,
+      }
+      showToast('Nomor Virtual Account berhasil dibuat!', 'success')
+    } else {
+      window.location.href = data.paymentUrl
+    }
   } catch (err: any) {
     showToast('Gagal memulai pembayaran: ' + err.message, 'error')
   } finally {
     isProcessing.value = false
+  }
+}
+
+async function copyVaText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    copiedVa.value = true
+    showToast('Nomor Virtual Account disalin!', 'success')
+    setTimeout(() => { copiedVa.value = false }, 2500)
+  } catch {
+    showToast('Gagal menyalin otomatis, silakan salin manual', 'error')
   }
 }
 </script>

@@ -32,9 +32,36 @@ CODE_TO_PLAN = {
 class CreateInvoiceRequest(BaseModel):
     plan_type: str
     payment_method: str = "M2"
+    lang: str = "id"
 
 def _md5(text: str) -> str:
     return hashlib.md5(text.encode("utf-8")).hexdigest()
+
+async def _send_resend_email(to_email: str, subject: str, html_body: str):
+    api_key = os.getenv("RESEND_API_KEY", "").strip()
+    if not api_key or not to_email:
+        return
+    raw_from = os.getenv("RESEND_FROM_EMAIL", "").strip()
+    from_addr = raw_from if "send.ixiera.online" in raw_from else "Ixiera <billing@send.ixiera.online>"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            res = await client.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "from": from_addr,
+                    "to": [to_email],
+                    "subject": subject,
+                    "html": html_body,
+                },
+            )
+            if res.status_code >= 400:
+                logger.warning(f"Resend payment email failed ({res.status_code}): {res.text}")
+    except Exception as e:
+        logger.warning(f"Resend payment email exception: {e}")
 
 @router.post("/create-invoice")
 async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[str] = Header(None)):
@@ -90,7 +117,7 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
         "callbackUrl": f"{backend_url}/api/v1/payment/callback",
         "returnUrl": f"{frontend_url}/pricing?payment=success",
         "signature": signature,
-        "expiryPeriod": 60,
+        "expiryPeriod": 1440,
     }
 
     async with httpx.AsyncClient(timeout=15.0) as client:
@@ -101,11 +128,65 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
         logger.error(f"Duitku Inquiry Error: {data}")
         raise HTTPException(status_code=400, detail=data.get("statusMessage", "Gagal membuat invoice Duitku"))
 
+    va_number = data.get("vaNumber") or ""
+    payment_url = data.get("paymentUrl") or f"{frontend_url}/pricing"
+
+    if user.email:
+        is_en = str(payload.lang or "id").lower().startswith("en")
+        plan_upper = payload.plan_type.upper()
+        va_row_en = (
+            f'<div style="margin-bottom:6px;"><b>Virtual Account / Payment Code:</b> '
+            f'<span style="font-family:monospace;font-size:15px;font-weight:900;background:#fff;padding:2px 6px;border:1px solid #d4d4d8;border-radius:4px;">{va_number}</span></div>'
+            if va_number else ""
+        )
+        va_row_id = (
+            f'<div style="margin-bottom:6px;"><b>Nomor Virtual Account / Kode Bayar:</b> '
+            f'<span style="font-family:monospace;font-size:15px;font-weight:900;background:#fff;padding:2px 6px;border:1px solid #d4d4d8;border-radius:4px;">{va_number}</span></div>'
+            if va_number else ""
+        )
+        if is_en:
+            subj = f"Payment Pending - Invoice {merchant_order_id}"
+            html_pending = f"""
+            <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:12px;color:#111;">
+              <div style="font-weight:900;font-size:18px;letter-spacing:-0.5px;margin-bottom:4px;">IXIERA</div>
+              <div style="font-size:12px;color:#71717a;margin-bottom:20px;">Subscription Invoice · Awaiting Payment</div>
+              <p style="font-size:14px;line-height:1.5;">Hi, your invoice for <b>Ixiera {plan_upper} (30 Days)</b> is ready.</p>
+              <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;">
+                <div style="margin-bottom:6px;"><b>Invoice No:</b> {merchant_order_id}</div>
+                {va_row_en}
+                <div style="margin-bottom:6px;"><b>Amount Due:</b> IDR {amount:,}</div>
+                <div><b>Valid For:</b> 24 Hours</div>
+              </div>
+              <a href="{payment_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">View Payment Instructions</a>
+              <p style="font-size:11px;color:#71717a;margin-top:20px;">Ignore this email if you have already completed the transfer.</p>
+            </div>
+            """
+        else:
+            subj = f"Menunggu Pembayaran - Invoice {merchant_order_id}"
+            html_pending = f"""
+            <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:12px;color:#111;">
+              <div style="font-weight:900;font-size:18px;letter-spacing:-0.5px;margin-bottom:4px;">IXIERA</div>
+              <div style="font-size:12px;color:#71717a;margin-bottom:20px;">Tagihan Langganan Menunggu Pembayaran</div>
+              <p style="font-size:14px;line-height:1.5;">Halo, tagihan untuk paket <b>Ixiera {plan_upper} (30 Hari)</b> telah dibuat.</p>
+              <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;">
+                <div style="margin-bottom:6px;"><b>No. Invoice:</b> {merchant_order_id}</div>
+                {va_row_id}
+                <div style="margin-bottom:6px;"><b>Total Tagihan:</b> Rp {amount:,}</div>
+                <div><b>Masa Berlaku:</b> 24 Jam</div>
+              </div>
+              <a href="{payment_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Lihat Instruksi Pembayaran</a>
+              <p style="font-size:11px;color:#71717a;margin-top:20px;">Abaikan email ini jika Anda sudah menyelesaikan pembayaran.</p>
+            </div>
+            """
+        await _send_resend_email(user.email, subj, html_pending)
+
     return {
         "success": True,
         "paymentUrl": data.get("paymentUrl"),
+        "vaNumber": data.get("vaNumber"),
         "reference": data.get("reference"),
         "merchantOrderId": merchant_order_id,
+        "amount": amount,
     }
 
 @router.post("/callback")
@@ -182,7 +263,6 @@ async def duitku_callback(
                 except ValueError:
                     continue
 
-            # Jika perpanjang/upgrade sebelum habis, tambahkan sisa saldo lama + kuota baru
             if latest_exp and latest_exp > now:
                 new_exp = latest_exp + timedelta(days=PAID_DAYS)
                 final_credits = (current_balance + added_credits) if added_credits > 0 else current_balance
@@ -214,6 +294,36 @@ async def duitku_callback(
                     "reason": "renewal_reset",
                     "note": f"Duitku paid {plan_type} ({merchantOrderId})",
                 }).execute()
+
+            try:
+                u_info = db.auth.admin.get_user_by_id(user_id)
+                u_email = getattr(getattr(u_info, "user", None), "email", None)
+                if u_email:
+                    amt_int = int(float(amount))
+                    pln_upper = plan_type.upper()
+                    html_paid = f"""
+                    <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #111;border-radius:12px;color:#111;">
+                      <div style="margin-bottom:16px;">
+                        <span style="font-weight:900;font-size:18px;">IXIERA</span>
+                        <span style="background:#111;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;margin-left:8px;">LUNAS / PAID</span>
+                      </div>
+                      <p style="font-size:14px;line-height:1.5;">Pembayaran Anda telah diterima. Paket <b>Ixiera {pln_upper}</b> sudah aktif otomatis selama <b>{PAID_DAYS} hari</b>.<br/><span style="color:#52525b;font-size:13px;">Your payment is confirmed and <b>Ixiera {pln_upper}</b> is now active for <b>{PAID_DAYS} days</b>.</span></p>
+                      <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;">
+                        <div style="margin-bottom:6px;"><b>No. Invoice:</b> {merchantOrderId}</div>
+                        <div style="margin-bottom:6px;"><b>Paket / Plan:</b> Ixiera {pln_upper} ({PAID_DAYS} Days)</div>
+                        <div style="margin-bottom:6px;"><b>Total Dibayar / Paid:</b> Rp {amt_int:,}</div>
+                        <div><b>Status:</b> Aktif Otomatis / Active</div>
+                      </div>
+                      <a href="https://app.ixiera.online/pricing" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Buka Dashboard / Open Dashboard</a>
+                    </div>
+                    """
+                    await _send_resend_email(
+                        u_email,
+                        f"Pembayaran Berhasil / Payment Receipt - {merchantOrderId}",
+                        html_paid,
+                    )
+            except Exception as mail_err:
+                logger.warning(f"Failed sending paid receipt email: {mail_err}")
 
             logger.info(f"Duitku payment success: user={user_id}, plan={plan_type}, credits={final_credits}, order={merchantOrderId}")
 
