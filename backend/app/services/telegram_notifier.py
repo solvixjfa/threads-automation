@@ -154,15 +154,40 @@ async def detect_telegram_chat_id(bot_token: str) -> dict:
         upd_data = upd_resp.json() if upd_resp.content else {}
         updates = upd_data.get("result") or []
 
+        found_chat = None
         for item in reversed(updates):
-            msg = item.get("message") or item.get("channel_post") or {}
+            msg = item.get("message") or item.get("channel_post") or item.get("my_chat_member") or {}
             chat = msg.get("chat") or {}
             if chat.get("id"):
-                return {
+                found_chat = {
                     "chat_id": str(chat["id"]),
                     "chat_title": chat.get("username") or chat.get("first_name") or chat.get("title") or "Connected",
                     "bot_username": bot_username,
                 }
+                break
+
+        # Restore webhook jika token ini sudah terikat ke akun di database agar bot tidak putus
+        try:
+            db = get_supabase()
+            ag_check = (
+                db.schema("threads")
+                .from_("ai_agents")
+                .select("account_id, telegram_webhook_secret, telegram_chat_id")
+                .eq("telegram_bot_token", token)
+                .limit(1)
+                .execute()
+            )
+            if ag_check.data:
+                row = ag_check.data[0]
+                acc_id = row.get("account_id")
+                sec = row.get("telegram_webhook_secret") or ""
+                if acc_id and (found_chat or row.get("telegram_chat_id")):
+                    await configure_telegram_webhook(token, acc_id, sec)
+        except Exception:
+            pass
+
+        if found_chat:
+            return found_chat
 
         raise ValueError(
             f"Belum ada chat masuk ke @{bot_username}. Buka Telegram, kirim /start ke @{bot_username}, lalu klik Deteksi lagi."

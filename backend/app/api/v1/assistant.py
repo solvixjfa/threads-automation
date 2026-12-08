@@ -278,15 +278,16 @@ async def get_notifications(account_id: str):
     ag_res = (
         db.schema("threads")
         .from_("ai_agents")
-        .select("telegram_enabled, telegram_chat_id, telegram_bot_token")
+        .select("telegram_chat_id, telegram_bot_token")
         .eq("account_id", account_id)
         .limit(1)
         .execute()
     )
     ag = ag_res.data[0] if ag_res.data else {}
+    is_conn = bool((ag.get("telegram_chat_id") or "").strip() and (ag.get("telegram_bot_token") or "").strip())
     return {
-        "connected": bool((ag.get("telegram_chat_id") or "").strip() or ag.get("telegram_enabled")),
-        "telegram_enabled": bool(ag.get("telegram_enabled")),
+        "connected": is_conn,
+        "telegram_enabled": is_conn,
         "chat_id": ag.get("telegram_chat_id") or "",
         "rules": rules,
         "logs": logs_res.data or [],

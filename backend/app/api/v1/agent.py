@@ -225,6 +225,7 @@ async def save_agent_config(payload: AgentConfigPayload):
 
 
 @router.post("/telegram/detect")
+@router.post("/telegram/detect-chat-id")
 async def telegram_detect(payload: DetectTelegramPayload):
     try:
         info = await detect_telegram_chat_id(payload.bot_token)
@@ -839,3 +840,30 @@ async def bulk_generate_endpoint(payload: BulkGeneratePayload, background_tasks:
         "job_id": job_id,
         "message": f"Memproses {payload.count} post secara bertahap. Pantau progress atau notif Telegram.",
     }
+
+
+@router.get("/models")
+async def list_agent_models_alias(provider: str = "gemini"):
+    p = (provider or "gemini").lower().strip()
+    defaults = {
+        "gemini": ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro"],
+        "openai": ["gpt-4o-mini", "gpt-4o"],
+        "groq": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+        "anthropic": ["claude-3-5-haiku-latest", "claude-3-7-sonnet-latest"],
+    }
+    return {"provider": p, "models": defaults.get(p, defaults["gemini"])}
+
+
+@router.get("/logs/{account_id}")
+async def list_agent_logs_alias(account_id: str, limit: int = 20):
+    db = get_supabase()
+    res = (
+        db.schema("threads")
+        .from_("agent_logs")
+        .select("*")
+        .eq("account_id", account_id)
+        .order("created_at", desc=True)
+        .limit(max(1, min(100, limit)))
+        .execute()
+    )
+    return {"logs": res.data or []}

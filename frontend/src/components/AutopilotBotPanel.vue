@@ -502,7 +502,7 @@ async function detectChatId() {
   isDetectingTg.value = true
   banner.text = ''
   try {
-    const res = await fetch(`${API_BASE}/telegram/detect-chat-id`, {
+    const res = await fetch(`${API_BASE}/telegram/detect`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bot_token: configForm.telegram_bot_token }),
