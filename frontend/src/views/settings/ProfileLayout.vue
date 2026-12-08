@@ -55,7 +55,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter, RouterView, RouterLink } from 'vue-router'
-import { User, Plug, Sparkles, History, MessageSquare, LayoutTemplate, BookOpen, Bot, LogOut, ChevronRight, ChevronLeft } from 'lucide-vue-next'
+import { Compass, User, Plug, Sparkles, History, MessageSquare, LayoutTemplate, BookOpen, CreditCard, LogOut, ChevronRight, ChevronLeft } from 'lucide-vue-next'
 import { supabase } from '../../lib/supabase'
 
 const route = useRoute()
@@ -64,7 +64,7 @@ const router = useRouter()
 const isRoot = computed(() => route.path === '/profile' || route.path === '/profile/')
 
 const menuItems = [
-  { path: '/tutorial', icon: BookOpen, labelKey: 'menu.tutorial', descKey: 'profile.desc_tutorial' },
+  { path: '/tutorial', icon: Compass, labelKey: 'menu.tutorial', descKey: 'profile.desc_tutorial' },
   { path: '/profile/account', icon: User, labelKey: 'settings.tabs.account', descKey: 'profile.desc_account' },
   { path: '/profile/integrations', icon: Plug, labelKey: 'settings.tabs.integrations', descKey: 'profile.desc_integrations' },
   { path: '/profile/automation', icon: Sparkles, labelKey: 'settings.tabs.automation', descKey: 'profile.desc_automation' },
@@ -72,7 +72,7 @@ const menuItems = [
   { path: '/profile/auto-reply', icon: MessageSquare, labelKey: 'settings.tabs.auto_reply', descKey: 'profile.desc_auto_reply' },
   { path: '/profile/templates', icon: LayoutTemplate, labelKey: 'settings.tabs.templates', descKey: 'profile.desc_templates' },
   { path: '/profile/knowledge', icon: BookOpen, labelKey: 'settings.tabs.knowledge', descKey: 'profile.desc_knowledge' },
-  { path: '/profile/ai', icon: Bot, labelKey: 'settings.tabs.ai', descKey: 'profile.desc_ai' },
+  { path: '/profile/ai', icon: CreditCard, labelKey: 'settings.tabs.ai', descKey: 'profile.desc_ai' },
 ]
 
 function goBack() {

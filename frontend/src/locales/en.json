@@ -361,7 +361,7 @@
       "auto_reply": "Auto Reply",
       "templates": "Templates",
       "knowledge": "Knowledge Base",
-      "ai": "AI Settings",
+      "ai": "Billing & Invoices",
       "automation": "Automation & Bulk",
       "logs": "Activity History"
     },
@@ -545,7 +545,7 @@
     "desc_auto_reply": "Automatic comment reply rules",
     "desc_templates": "Text and reply templates",
     "desc_knowledge": "AI reference documents for your account",
-    "desc_ai": "Configured AI provider and model",
+    "desc_ai": "Active subscription, invoice history, and API keys",
     "desc_tutorial": "Feature guides and workflows",
     "desc_integrations": "Connect Telegram bot and configure notifications",
     "desc_automation": "Bulk generation (5-100 posts), daily autopilot, and bot",

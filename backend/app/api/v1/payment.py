@@ -13,6 +13,8 @@ import logging
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
 
+WIB = timezone(timedelta(hours=7))
+
 PLANS = {
     "starter": {"amount": 59000, "name": "Ixiera Starter (1 Bulan)", "code": "st"},
     "pro": {"amount": 99000, "name": "Ixiera Pro (1 Bulan)", "code": "pr"},
@@ -27,6 +29,115 @@ CODE_TO_PLAN = {
     "ag": "agency",
     "pc": "paid_credit",
     "pb": "paid_byok",
+}
+
+METHOD_GUIDES = {
+    "M2": {
+        "label": "Mandiri Virtual Account",
+        "id": [
+            ("Livin' by Mandiri", [
+                "Pilih menu <b>Bayar</b> > <b>Multipayment</b> (atau e-Commerce).",
+                "Cari penyedia jasa <b>Duitku</b> atau masukkan 5 digit awal kode VA.",
+                "Masukkan Nomor Virtual Account dan pastikan nominal sesuai, lalu konfirmasi dengan PIN.",
+            ]),
+            ("ATM Mandiri", [
+                "Pilih <b>Bayar/Beli</b> > <b>Lainnya</b> > <b>Multi Payment</b>.",
+                "Masukkan 5 digit kode perusahaan (awal nomor VA), lalu tekan <b>BENAR</b>.",
+                "Masukkan seluruh Nomor Virtual Account, cek nominal, ketik <b>1</b> lalu tekan <b>YA</b>.",
+            ]),
+        ],
+        "en": [
+            ("Livin' by Mandiri", [
+                "Select <b>Pay</b> > <b>Multipayment</b> (or e-Commerce).",
+                "Search service provider <b>Duitku</b> or enter the first 5 digits of the VA.",
+                "Enter the Virtual Account number, verify the amount, and confirm with your PIN.",
+            ]),
+            ("Mandiri ATM", [
+                "Select <b>Pay/Buy</b> > <b>Others</b> > <b>Multi Payment</b>.",
+                "Enter the 5-digit company code (VA prefix), then press <b>CORRECT</b>.",
+                "Enter the full Virtual Account number, verify the amount, press <b>1</b> then <b>YES</b>.",
+            ]),
+        ],
+    },
+    "I1": {
+        "label": "BNI Virtual Account",
+        "id": [
+            ("wondr / BNI Mobile Banking", [
+                "Pilih menu <b>Transfer</b> > <b>Virtual Account Billing</b>.",
+                "Masukkan Nomor Virtual Account pada tab Input Baru.",
+                "Pastikan nama penerima <b>Ixiera</b> dan nominal sesuai, lalu masukkan password transaksi.",
+            ]),
+        ],
+        "en": [
+            ("wondr / BNI Mobile Banking", [
+                "Select <b>Transfer</b> > <b>Virtual Account Billing</b>.",
+                "Enter the Virtual Account number under New Input.",
+                "Verify recipient <b>Ixiera</b> and amount, then enter your transaction password.",
+            ]),
+        ],
+    },
+    "BR": {
+        "label": "BRI Virtual Account (BRIVA)",
+        "id": [
+            ("BRImo", [
+                "Login ke aplikasi <b>BRImo</b>, pilih menu <b>Pembayaran</b> > <b>BRIVA</b>.",
+                "Masukkan Nomor BRIVA dan klik <b>Lanjutkan</b>.",
+                "Periksa nominal tagihan, klik <b>Bayar</b>, dan masukkan PIN BRImo.",
+            ]),
+        ],
+        "en": [
+            ("BRImo", [
+                "Log in to <b>BRImo</b>, select <b>Payment</b> > <b>BRIVA</b>.",
+                "Enter the BRIVA number and tap <b>Continue</b>.",
+                "Verify the amount, tap <b>Pay</b>, and enter your BRImo PIN.",
+            ]),
+        ],
+    },
+    "BT": {
+        "label": "Permata Virtual Account",
+        "id": [
+            ("PermataMobile X / Transfer Antar Bank", [
+                "Pilih <b>Transfer Antar Bank (Realtime Online)</b> ke <b>Bank Permata (013)</b>.",
+                "Masukkan Nomor Virtual Account sebagai rekening tujuan dan transfer sesuai nominal persis.",
+            ]),
+        ],
+        "en": [
+            ("PermataMobile X / Interbank Transfer", [
+                "Select <b>Interbank Transfer (Realtime Online)</b> to <b>Bank Permata (013)</b>.",
+                "Enter the Virtual Account number as destination account and transfer the exact amount.",
+            ]),
+        ],
+    },
+    "B1": {
+        "label": "CIMB Niaga Virtual Account",
+        "id": [
+            ("OCTO Mobile", [
+                "Pilih menu <b>Transfer</b> > <b>Transfer ke CIMB Niaga Lain</b>.",
+                "Masukkan Nomor Virtual Account dan nominal tagihan, lalu konfirmasi dengan PIN.",
+            ]),
+        ],
+        "en": [
+            ("OCTO Mobile", [
+                "Select <b>Transfer</b> > <b>Transfer to Other CIMB Niaga</b>.",
+                "Enter the Virtual Account number and exact amount, then confirm with your PIN.",
+            ]),
+        ],
+    },
+    "FT": {
+        "label": "Alfamart / Pegadaian / Pos Indonesia",
+        "id": [
+            ("Kasir Gerai Retail", [
+                "Kunjungi gerai <b>Alfamart / Pegadaian / Pos Indonesia</b> terdekat.",
+                "Sampaikan pembayaran merchant <b>Duitku / Finpay</b> dan tunjukkan Kode Pembayaran ke kasir.",
+            ]),
+        ],
+        "en": [
+            ("Retail Cashier", [
+                "Visit the nearest <b>Alfamart / Pegadaian / Pos Indonesia</b> store.",
+                "Request a <b>Duitku / Finpay</b> merchant payment and show the Payment Code to the cashier.",
+            ]),
+        ],
+    },
 }
 
 class CreateInvoiceRequest(BaseModel):
@@ -76,6 +187,21 @@ async def _send_resend_email(to_email: str, subject: str, html_body: str):
                 logger.warning(f"Resend payment email failed ({res.status_code}): {res.text}")
     except Exception as e:
         logger.warning(f"Resend payment email exception: {e}")
+
+def _build_guide_html(method_code: str, lang_key: str) -> str:
+    guide = METHOD_GUIDES.get(method_code)
+    if not guide:
+        return ""
+    blocks = []
+    for title, steps in guide.get(lang_key, []):
+        li_html = "".join(f"<li style='margin-bottom:4px;'>{s}</li>" for s in steps)
+        blocks.append(
+            f"<div style='margin-top:12px;'>"
+            f"<div style='font-size:12px;font-weight:700;color:#111;margin-bottom:4px;'>{title}</div>"
+            f"<ol style='margin:0;padding-left:18px;font-size:12px;color:#3f3f46;line-height:1.5;'>{li_html}</ol>"
+            f"</div>"
+        )
+    return "".join(blocks)
 
 @router.post("/create-invoice")
 async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[str] = Header(None)):
@@ -137,7 +263,9 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
     va_number = data.get("vaNumber") or ""
     payment_url = data.get("paymentUrl") or ""
     invoice_page_url = f"{frontend_url}/invoice/{merchant_order_id}"
-    expires_at = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+    now_utc = datetime.now(timezone.utc)
+    exp_utc = now_utc + timedelta(hours=24)
+    expires_at = exp_utc.isoformat()
 
     try:
         db.schema("threads").from_("payment_invoices").insert({
@@ -155,50 +283,59 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
         logger.error(f"Failed saving payment_invoices: {db_err}")
 
     if user.email:
-        is_en = str(payload.lang or "id").lower().startswith("en")
-        plan_upper = payload.plan_type.upper()
-        va_row_en = (
-            f'<div style="margin-bottom:6px;"><b>Virtual Account / Payment Code:</b> '
-            f'<span style="font-family:monospace;font-size:15px;font-weight:900;background:#fff;padding:2px 6px;border:1px solid #d4d4d8;border-radius:4px;">{va_number}</span></div>'
-            if va_number else ""
-        )
-        va_row_id = (
-            f'<div style="margin-bottom:6px;"><b>Nomor Virtual Account / Kode Bayar:</b> '
-            f'<span style="font-family:monospace;font-size:15px;font-weight:900;background:#fff;padding:2px 6px;border:1px solid #d4d4d8;border-radius:4px;">{va_number}</span></div>'
-            if va_number else ""
-        )
-        if is_en:
-            subj = f"Payment Pending - Invoice {merchant_order_id}"
-            html_pending = f"""
-            <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:12px;color:#111;">
-              <div style="font-weight:900;font-size:18px;letter-spacing:-0.5px;margin-bottom:4px;">IXIERA</div>
-              <div style="font-size:12px;color:#71717a;margin-bottom:20px;">Subscription Invoice · Awaiting Payment</div>
-              <p style="font-size:14px;line-height:1.5;">Hi {customer_name}, your invoice for <b>Ixiera {plan_upper} (30 Days)</b> is ready.</p>
-              <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;">
-                <div style="margin-bottom:6px;"><b>Invoice No:</b> {merchant_order_id}</div>
-                {va_row_en}
-                <div style="margin-bottom:6px;"><b>Amount Due:</b> IDR {amount:,}</div>
-                <div><b>Valid For:</b> 24 Hours</div>
-              </div>
-              <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Open Payment Page</a>
+        method_label = METHOD_GUIDES.get(payload.payment_method, {}).get("label", payload.payment_method)
+        created_wib = now_utc.astimezone(WIB).strftime("%d %b %Y, %H:%M WIB")
+        deadline_wib = exp_utc.astimezone(WIB).strftime("%d %b %Y, %H:%M WIB")
+        guide_id_html = _build_guide_html(payload.payment_method, "id")
+        guide_en_html = _build_guide_html(payload.payment_method, "en")
+
+        subj = f"Informasi Pembayaran {method_label} - {merchant_order_id}"
+        html_pending = f"""
+        <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:14px;color:#111;background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e4e4e7;padding-bottom:14px;margin-bottom:16px;">
+            <div>
+              <div style="font-weight:900;font-size:18px;letter-spacing:-0.5px;">IXIERA</div>
+              <div style="font-size:11px;color:#71717a;">[ENGLISH VERSION ON THE BOTTOM OF THE EMAIL]</div>
             </div>
-            """
-        else:
-            subj = f"Menunggu Pembayaran - Invoice {merchant_order_id}"
-            html_pending = f"""
-            <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:12px;color:#111;">
-              <div style="font-weight:900;font-size:18px;letter-spacing:-0.5px;margin-bottom:4px;">IXIERA</div>
-              <div style="font-size:12px;color:#71717a;margin-bottom:20px;">Tagihan Langganan Menunggu Pembayaran</div>
-              <p style="font-size:14px;line-height:1.5;">Halo {customer_name}, tagihan untuk paket <b>Ixiera {plan_upper} (30 Hari)</b> telah dibuat.</p>
-              <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;">
-                <div style="margin-bottom:6px;"><b>No. Invoice:</b> {merchant_order_id}</div>
-                {va_row_id}
-                <div style="margin-bottom:6px;"><b>Total Tagihan:</b> Rp {amount:,}</div>
-                <div><b>Masa Berlaku:</b> 24 Jam</div>
-              </div>
-              <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Buka Halaman Pembayaran</a>
-            </div>
-            """
+            <span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:800;padding:4px 8px;border-radius:999px;">MENUNGGU PEMBAYARAN</span>
+          </div>
+
+          <p style="font-size:13px;line-height:1.5;margin:0 0 12px;">Halo <b>{customer_name}</b>,<br/>Berikut rincian tagihan langganan Ixiera yang perlu Anda selesaikan:</p>
+
+          <table style="width:100%;border-collapse:collapse;background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;font-size:12px;margin-bottom:16px;">
+            <tr><td style="padding:8px 12px;color:#52525b;">Tujuan Pembayaran</td><td style="padding:8px 12px;font-weight:700;">{selected["name"]}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Metode Pembayaran</td><td style="padding:8px 12px;font-weight:700;">{method_label}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Tanggal Pembuatan</td><td style="padding:8px 12px;">{created_wib}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Batas Akhir Bayar</td><td style="padding:8px 12px;font-weight:700;color:#b45309;">{deadline_wib}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Kode Virtual Account</td><td style="padding:8px 12px;"><span style="font-family:monospace;font-size:15px;font-weight:900;background:#fff;padding:3px 8px;border:1px solid #111;border-radius:5px;">{va_number or "-"}</span></td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Jumlah Pembayaran</td><td style="padding:8px 12px;font-weight:900;font-size:14px;">Rp {amount:,}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Order ID</td><td style="padding:8px 12px;font-family:monospace;font-size:11px;">{merchant_order_id}</td></tr>
+          </table>
+
+          <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-size:13px;font-weight:700;">Buka Halaman Pembayaran & Cek Status</a>
+
+          {guide_id_html}
+
+          <hr style="border:none;border-top:1px dashed #d4d4d8;margin:24px 0;"/>
+
+          <p style="font-size:13px;line-height:1.5;margin:0 0 12px;">Hi <b>{customer_name}</b>,<br/>Here are the details for your Ixiera subscription invoice:</p>
+
+          <table style="width:100%;border-collapse:collapse;background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;font-size:12px;margin-bottom:16px;">
+            <tr><td style="padding:8px 12px;color:#52525b;">Payment To</td><td style="padding:8px 12px;font-weight:700;">{selected["name"]}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Payment Method</td><td style="padding:8px 12px;font-weight:700;">{method_label}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Pay Before</td><td style="padding:8px 12px;font-weight:700;color:#b45309;">{deadline_wib}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Virtual Account Code</td><td style="padding:8px 12px;"><span style="font-family:monospace;font-size:15px;font-weight:900;background:#fff;padding:3px 8px;border:1px solid #111;border-radius:5px;">{va_number or "-"}</span></td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Total Payment</td><td style="padding:8px 12px;font-weight:900;font-size:14px;">IDR {amount:,}</td></tr>
+            <tr><td style="padding:8px 12px;color:#52525b;">Order ID</td><td style="padding:8px 12px;font-family:monospace;font-size:11px;">{merchant_order_id}</td></tr>
+          </table>
+
+          {guide_en_html}
+
+          <p style="font-size:11px;color:#71717a;margin-top:20px;border-top:1px solid #e4e4e7;padding-top:12px;">
+            Ixiera Billing · <a href="https://app.ixiera.online" style="color:#111;">app.ixiera.online</a> · Need help? Contact support@ixiera.online
+          </p>
+        </div>
+        """
         await _send_resend_email(user.email, subj, html_pending)
 
     return {
@@ -359,19 +496,20 @@ async def duitku_callback(
                 if u_email:
                     amt_int = int(float(amount))
                     pln_upper = plan_type.upper()
+                    exp_wib = new_exp.astimezone(WIB).strftime("%d %b %Y, %H:%M WIB")
                     html_paid = f"""
-                    <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #111;border-radius:12px;color:#111;">
-                      <div style="margin-bottom:16px;">
+                    <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #111;border-radius:14px;color:#111;background:#fff;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e4e4e7;padding-bottom:14px;margin-bottom:16px;">
                         <span style="font-weight:900;font-size:18px;">IXIERA</span>
-                        <span style="background:#111;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;margin-left:8px;">LUNAS / PAID</span>
+                        <span style="background:#111;color:#fff;font-size:10px;font-weight:800;padding:4px 10px;border-radius:999px;">LUNAS / PAID</span>
                       </div>
-                      <p style="font-size:14px;line-height:1.5;">Pembayaran Anda telah diterima. Paket <b>Ixiera {pln_upper}</b> sudah aktif otomatis selama <b>{PAID_DAYS} hari</b>.<br/><span style="color:#52525b;font-size:13px;">Your payment is confirmed and <b>Ixiera {pln_upper}</b> is now active for <b>{PAID_DAYS} days</b>.</span></p>
-                      <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;">
-                        <div style="margin-bottom:6px;"><b>No. Invoice:</b> {merchantOrderId}</div>
-                        <div style="margin-bottom:6px;"><b>Paket / Plan:</b> Ixiera {pln_upper} ({PAID_DAYS} Days)</div>
-                        <div style="margin-bottom:6px;"><b>Total Dibayar / Paid:</b> Rp {amt_int:,}</div>
-                        <div><b>Status:</b> Aktif Otomatis / Active</div>
-                      </div>
+                      <p style="font-size:13px;line-height:1.5;">Pembayaran Anda telah diterima. Paket <b>Ixiera {pln_upper}</b> sudah aktif otomatis selama <b>{PAID_DAYS} hari</b>.<br/><span style="color:#52525b;font-size:12px;">Your payment is confirmed and <b>Ixiera {pln_upper}</b> is now active for <b>{PAID_DAYS} days</b>.</span></p>
+                      <table style="width:100%;border-collapse:collapse;background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;font-size:12px;margin:16px 0;">
+                        <tr><td style="padding:8px 12px;color:#52525b;">No. Invoice</td><td style="padding:8px 12px;font-family:monospace;font-size:11px;">{merchantOrderId}</td></tr>
+                        <tr><td style="padding:8px 12px;color:#52525b;">Paket / Plan</td><td style="padding:8px 12px;font-weight:700;">Ixiera {pln_upper} ({PAID_DAYS} Days)</td></tr>
+                        <tr><td style="padding:8px 12px;color:#52525b;">Aktif Hingga / Valid Until</td><td style="padding:8px 12px;font-weight:700;">{exp_wib}</td></tr>
+                        <tr><td style="padding:8px 12px;color:#52525b;">Total Dibayar / Paid</td><td style="padding:8px 12px;font-weight:900;font-size:14px;">Rp {amt_int:,}</td></tr>
+                      </table>
                       <a href="https://app.ixiera.online/invoice/{merchantOrderId}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:700;">Lihat Invoice / View Invoice</a>
                     </div>
                     """
