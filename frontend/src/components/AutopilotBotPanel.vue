@@ -407,27 +407,29 @@ const configModels = ref<string[]>([])
 const AP_CFG_CACHE_PREFIX = 'ixiera_ap_cfg_v1_'
 const MODELS_CACHE_PREFIX = 'ixiera_models_cache_v1_'
 
-function applyConfigPayload(cfg: any) {
+function applyConfigPayload(cfg: any, preserveLocalNonEmpty = false) {
   if (!cfg) return
-  const prov = cfg.provider || cfg.ai_provider || 'gemini'
-  const savedModel = cfg.model_name || ''
+  const prov = cfg.provider || cfg.ai_provider || configForm.provider || 'gemini'
+  const savedModel = cfg.model_name || (preserveLocalNonEmpty ? configForm.model_name : '')
+  const nextToken = cfg.telegram_bot_token || (preserveLocalNonEmpty ? configForm.telegram_bot_token : '')
+  const nextChatId = cfg.telegram_chat_id || (preserveLocalNonEmpty ? configForm.telegram_chat_id : '')
   Object.assign(configForm, {
-    is_active: Boolean(cfg.is_active),
-    niche_prompt: cfg.niche_prompt || '',
-    tone: cfg.tone || 'Edukasi & Insight Kasual',
+    is_active: cfg.is_active !== undefined ? Boolean(cfg.is_active) : configForm.is_active,
+    niche_prompt: cfg.niche_prompt ?? configForm.niche_prompt ?? '',
+    tone: cfg.tone || configForm.tone || 'Edukasi & Insight Kasual',
     provider: prov,
     model_name: savedModel,
-    posts_per_day: Number(cfg.posts_per_day || 10),
-    active_start_hour: Number(cfg.active_start_hour ?? 7),
-    active_end_hour: Number(cfg.active_end_hour ?? 22),
-    min_buffer_posts: Number(cfg.min_buffer_posts ?? 5),
-    telegram_bot_token: cfg.telegram_bot_token || '',
-    telegram_chat_id: cfg.telegram_chat_id || '',
-    telegram_notify_on_generate: cfg.telegram_notify_on_generate !== undefined ? Boolean(cfg.telegram_notify_on_generate) : true,
-    bot_custom_prompt: cfg.bot_custom_prompt || '',
-    bot_token_mode: cfg.bot_token_mode || 'hemat',
-    bot_max_output_tokens: Number(cfg.bot_max_output_tokens || 350),
-    bot_use_rag: Boolean(cfg.bot_use_rag),
+    posts_per_day: Number(cfg.posts_per_day || configForm.posts_per_day || 10),
+    active_start_hour: Number(cfg.active_start_hour ?? configForm.active_start_hour ?? 7),
+    active_end_hour: Number(cfg.active_end_hour ?? configForm.active_end_hour ?? 22),
+    min_buffer_posts: Number(cfg.min_buffer_posts ?? configForm.min_buffer_posts ?? 5),
+    telegram_bot_token: nextToken,
+    telegram_chat_id: nextChatId,
+    telegram_notify_on_generate: cfg.telegram_notify_on_generate !== undefined ? Boolean(cfg.telegram_notify_on_generate) : configForm.telegram_notify_on_generate,
+    bot_custom_prompt: cfg.bot_custom_prompt ?? configForm.bot_custom_prompt ?? '',
+    bot_token_mode: cfg.bot_token_mode || configForm.bot_token_mode || 'hemat',
+    bot_max_output_tokens: Number(cfg.bot_max_output_tokens || configForm.bot_max_output_tokens || 350),
+    bot_use_rag: cfg.bot_use_rag !== undefined ? Boolean(cfg.bot_use_rag) : configForm.bot_use_rag,
   })
   if (savedModel && !configModels.value.includes(savedModel)) {
     configModels.value = [savedModel, ...configModels.value]
@@ -548,10 +550,16 @@ async function saveConfig() {
     })
     const data = await res.json()
     if (res.ok) {
-      const savedCfg = data.config || { ...configForm, ai_provider: configForm.provider }
-      applyConfigPayload(savedCfg)
+      const mergedCfg = { ...configForm, ...(data.config || {}), ai_provider: configForm.provider }
+      if (!mergedCfg.telegram_bot_token && configForm.telegram_bot_token) {
+        mergedCfg.telegram_bot_token = configForm.telegram_bot_token
+      }
+      if (!mergedCfg.telegram_chat_id && configForm.telegram_chat_id) {
+        mergedCfg.telegram_chat_id = configForm.telegram_chat_id
+      }
+      applyConfigPayload(mergedCfg, true)
       try {
-        localStorage.setItem(`${AP_CFG_CACHE_PREFIX}${accId}`, JSON.stringify(savedCfg))
+        localStorage.setItem(`${AP_CFG_CACHE_PREFIX}${accId}`, JSON.stringify({ ...configForm, ai_provider: configForm.provider }))
       } catch {}
       const msg = data.message || 'Pengaturan Autopilot & Bot tersimpan.'
       banner.type = 'info'
