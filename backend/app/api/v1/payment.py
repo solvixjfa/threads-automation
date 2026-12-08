@@ -31,7 +31,7 @@ CODE_TO_PLAN = {
 
 class CreateInvoiceRequest(BaseModel):
     plan_type: str
-    payment_method: str = "SP"
+    payment_method: str = "M2"
 
 def _md5(text: str) -> str:
     return hashlib.md5(text.encode("utf-8")).hexdigest()

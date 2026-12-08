@@ -30,8 +30,8 @@
               <li class="flex items-center gap-2">✓ Tanpa perlu API Key sendiri</li>
             </ul>
           </div>
-          <button @click="checkoutPlan('starter')" :disabled="isProcessing" class="btn btn-primary w-full mt-6">
-            {{ isProcessing && selectedPlan === 'starter' ? 'Memproses...' : 'Pilih Starter' }}
+          <button @click="openPaymentModal('starter', 'Starter', 59000)" :disabled="isProcessing" class="btn btn-primary w-full mt-6">
+            Pilih Starter
           </button>
         </div>
 
@@ -48,8 +48,8 @@
               <li class="flex items-center gap-2">✓ Tanpa perlu API Key sendiri</li>
             </ul>
           </div>
-          <button @click="checkoutPlan('pro')" :disabled="isProcessing" class="btn btn-primary w-full mt-6">
-            {{ isProcessing && selectedPlan === 'pro' ? 'Memproses...' : 'Pilih Pro' }}
+          <button @click="openPaymentModal('pro', 'Pro', 99000)" :disabled="isProcessing" class="btn btn-primary w-full mt-6">
+            Pilih Pro
           </button>
         </div>
 
@@ -65,8 +65,8 @@
               <li class="flex items-center gap-2">✓ Tanpa perlu API Key sendiri</li>
             </ul>
           </div>
-          <button @click="checkoutPlan('business')" :disabled="isProcessing" class="btn btn-primary w-full mt-6">
-            {{ isProcessing && selectedPlan === 'business' ? 'Memproses...' : 'Pilih Business' }}
+          <button @click="openPaymentModal('business', 'Business', 179000)" :disabled="isProcessing" class="btn btn-primary w-full mt-6">
+            Pilih Business
           </button>
         </div>
 
@@ -83,8 +83,8 @@
               <li class="flex items-center gap-2">✓ Biaya token ditanggung sendiri</li>
             </ul>
           </div>
-          <button @click="checkoutPlan('agency')" :disabled="isProcessing" class="btn btn-primary w-full mt-6">
-            {{ isProcessing && selectedPlan === 'agency' ? 'Memproses...' : 'Pilih Agency' }}
+          <button @click="openPaymentModal('agency', 'Agency (BYOK)', 249000)" :disabled="isProcessing" class="btn btn-primary w-full mt-6">
+            Pilih Agency
           </button>
         </div>
       </div>
@@ -95,6 +95,86 @@
     <div class="text-center pt-6">
       <RouterLink to="/profile/ai" class="text-sm font-bold underline hover:theme-text-muted">Kembali ke Pengaturan</RouterLink>
     </div>
+
+    <!-- MODAL PILIH METODE PEMBAYARAN -->
+    <Teleport to="body">
+      <div
+        v-if="pendingCheckout"
+        class="fixed inset-0 z-[100] backdrop-blur-sm flex items-center justify-center p-4"
+        style="background: rgba(0,0,0,0.65);"
+        @click.self="!isProcessing && (pendingCheckout = null)"
+      >
+        <div class="card max-w-md w-full p-5 space-y-4 border-2 theme-border shadow-2xl" style="background: var(--bg);">
+          <div class="flex items-start justify-between gap-3 pb-3 divider">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">Checkout Paket</p>
+              <h3 class="text-lg font-bold">{{ pendingCheckout.label }} · Rp {{ pendingCheckout.amount.toLocaleString('id-ID') }}</h3>
+            </div>
+            <button
+              type="button"
+              :disabled="isProcessing"
+              @click="pendingCheckout = null"
+              class="text-xs font-bold px-2 py-1 rounded border theme-border theme-text-muted hover:theme-text"
+            >
+              Tutup
+            </button>
+          </div>
+
+          <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+            <p class="text-xs font-semibold theme-text-muted">Pilih Metode Pembayaran</p>
+
+            <button
+              v-for="m in paymentMethods"
+              :key="m.code"
+              type="button"
+              :disabled="m.comingSoon || isProcessing"
+              @click="!m.comingSoon && (selectedMethod = m.code)"
+              class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-3 transition-all"
+              :class="[
+                m.comingSoon
+                  ? 'theme-border opacity-55 cursor-not-allowed theme-bg-sec'
+                  : selectedMethod === m.code
+                    ? 'border-black dark:border-white bg-black/5 dark:bg-white/10'
+                    : 'theme-border theme-bg-sec hover:opacity-90'
+              ]"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold">{{ m.name }}</span>
+                  <span
+                    v-if="m.comingSoon"
+                    class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border theme-border"
+                  >
+                    Coming Soon
+                  </span>
+                </div>
+                <p class="text-[11px] theme-text-muted mt-0.5">{{ m.desc }}</p>
+              </div>
+
+              <span
+                v-if="!m.comingSoon"
+                class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
+                :class="selectedMethod === m.code ? 'border-black dark:border-white' : 'theme-border'"
+              >
+                <span
+                  v-if="selectedMethod === m.code"
+                  class="w-2 h-2 rounded-full bg-black dark:bg-white"
+                ></span>
+              </span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            @click="confirmCheckout"
+            :disabled="isProcessing || !selectedMethod"
+            class="btn btn-primary w-full"
+          >
+            {{ isProcessing ? 'Membuat Invoice...' : 'Lanjut ke Pembayaran' }}
+          </button>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -110,9 +190,22 @@ const route = useRoute()
 const { showToast } = useNotify()
 const loading = ref(true)
 const isProcessing = ref(false)
-const selectedPlan = ref<string | null>(null)
 const currentPlan = ref<string>('free')
 const paymentSuccess = ref(false)
+
+const pendingCheckout = ref<{ plan: string; label: string; amount: number } | null>(null)
+const selectedMethod = ref<string>('M2')
+
+const paymentMethods = [
+  { code: 'M2', name: 'Mandiri Virtual Account', desc: 'Verifikasi otomatis instan 24 jam', comingSoon: false },
+  { code: 'I1', name: 'BNI Virtual Account', desc: 'Verifikasi otomatis instan 24 jam', comingSoon: false },
+  { code: 'BR', name: 'BRI Virtual Account', desc: 'Verifikasi otomatis instan 24 jam', comingSoon: false },
+  { code: 'BT', name: 'Permata Virtual Account', desc: 'Bisa transfer dari semua bank / mobile banking', comingSoon: false },
+  { code: 'B1', name: 'CIMB Niaga Virtual Account', desc: 'Verifikasi otomatis instan 24 jam', comingSoon: false },
+  { code: 'FT', name: 'Alfamart / Pegadaian / Pos', desc: 'Bayar tunai di kasir gerai terdekat', comingSoon: false },
+  { code: 'SP', name: 'QRIS (Semua E-Wallet & M-Banking)', desc: 'Sedang dalam aktivasi penyedia pembayaran', comingSoon: true },
+  { code: 'OV', name: 'E-Wallet (OVO / DANA / ShopeePay)', desc: 'Sedang dalam aktivasi penyedia pembayaran', comingSoon: true },
+]
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'https://api.ixiera.online').replace(/\/$/, '')
 
@@ -141,9 +234,13 @@ onMounted(async () => {
   }
 })
 
-async function checkoutPlan(planType: string) {
+function openPaymentModal(plan: string, label: string, amount: number) {
+  pendingCheckout.value = { plan, label, amount }
+}
+
+async function confirmCheckout() {
+  if (!pendingCheckout.value || !selectedMethod.value) return
   isProcessing.value = true
-  selectedPlan.value = planType
   try {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session?.access_token) {
@@ -156,7 +253,10 @@ async function checkoutPlan(planType: string) {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session.access_token}`
       },
-      body: JSON.stringify({ plan_type: planType })
+      body: JSON.stringify({
+        plan_type: pendingCheckout.value.plan,
+        payment_method: selectedMethod.value,
+      })
     })
 
     const data = await res.json()
@@ -168,7 +268,6 @@ async function checkoutPlan(planType: string) {
     showToast('Gagal memulai pembayaran: ' + err.message, 'error')
   } finally {
     isProcessing.value = false
-    selectedPlan.value = null
   }
 }
 </script>
