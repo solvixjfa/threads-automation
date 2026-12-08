@@ -59,44 +59,106 @@ export const PAYMENT_METHODS: PaymentMethodSpec[] = [
     code: 'M2',
     name: 'Mandiri VA',
     shortName: 'MANDIRI',
-    descId: "Livin' by Mandiri & ATM Mandiri",
-    descEn: "Livin' by Mandiri & Mandiri ATM",
+    descId: "Livin' by Mandiri, ATM Mandiri & Transfer Antar Bank",
+    descEn: "Livin' by Mandiri, Mandiri ATM & Interbank Transfer",
     category: 'va',
     instructions: [
       {
         key: 'mobile',
         label: "Livin' by Mandiri",
-        stepsId: (va, amt) => [
-          "Buka aplikasi Livin' by Mandiri dan login ke akun Anda.",
-          'Pilih menu "Bayar" (Multipayment).',
-          'Cari penyedia jasa "Duitku" atau masukkan 5 digit awal kode perusahaan dari nomor VA.',
-          `Masukkan Nomor Virtual Account ${va}, lalu tekan "Lanjutkan".`,
-          `Pastikan nama penerima Ixiera dan nominal ${amt} sesuai, lalu konfirmasi dengan PIN.`,
-        ],
-        stepsEn: (va, amt) => [
-          "Open Livin' by Mandiri app and log in.",
-          'Select "Pay" (Multipayment).',
-          'Search service provider "Duitku" or enter the first 5 digits of the VA number.',
-          `Enter Virtual Account Number ${va}, then tap "Continue".`,
-          `Verify recipient Ixiera and amount ${amt}, then confirm with your PIN.`,
-        ],
+        stepsId: (va, amt) => {
+          const prefix = (va || '89028').slice(0, 5)
+          return [
+            'Pilih menu "Bayar" lalu pilih "e-Commerce" atau "Multipayment".',
+            `Cari penyedia jasa "Duitku (${prefix})".`,
+            `Masukkan Nomor Virtual Account ${va}.`,
+            `Masukkan nominal pembayaran ${amt} lalu klik "Lanjutkan".`,
+            'Pilih "Konfirmasi" untuk membayarkan tagihan dan cek status transaksi.',
+          ]
+        },
+        stepsEn: (va, amt) => {
+          const prefix = (va || '89028').slice(0, 5)
+          return [
+            'Choose "Pay" menu, then select "e-Commerce" or "Multipayment".',
+            `Find service provider "Duitku (${prefix})".`,
+            `Insert Virtual Account (MVA) number ${va}.`,
+            `Insert Transfer Amount ${amt} and click "Continue".`,
+            'Choose "Confirmation" to proceed with payment and check transaction status.',
+          ]
+        },
       },
       {
         key: 'atm',
         label: 'ATM Mandiri',
+        stepsId: (va, amt) => {
+          const prefix = (va || '89028').slice(0, 5)
+          return [
+            'Pilih menu "Pembayaran/Pembelian" lalu pilih "Multi Payment".',
+            `Masukkan 5 digit kode perusahaan "${prefix}" (5 digit pertama dari Virtual Account).`,
+            `Masukkan seluruh kode Virtual Account ${va}.`,
+            `Masukkan jumlah nominal ${amt}.`,
+            'Cek rincian tagihan terlebih dahulu, jika sudah benar masukkan angka 1 lalu pilih "Ya".',
+          ]
+        },
+        stepsEn: (va, amt) => {
+          const prefix = (va || '89028').slice(0, 5)
+          return [
+            'Choose "Payment/Purchase" then select "Multi Payment".',
+            `Insert 5-digit company code "${prefix}" (first 5 digits of the Virtual Account).`,
+            `Insert full Virtual Account code ${va}.`,
+            `Insert nominal amount ${amt}.`,
+            'Verify the details first; if correct, enter number 1 then select "Yes".',
+          ]
+        },
+      },
+      {
+        key: 'ibank',
+        label: 'Internet Banking Mandiri',
         stepsId: (va, amt) => [
-          'Masukkan kartu ATM Mandiri dan ketik PIN Anda.',
-          'Pilih menu "Bayar/Beli" > "Lainnya" > "Lainnya" > "Multi Payment".',
-          'Masukkan 5 digit kode perusahaan (awal nomor VA), lalu tekan "BENAR".',
-          `Masukkan Nomor Virtual Account ${va}, lalu tekan "BENAR".`,
-          `Periksa detail tagihan (${amt}), pilih nomor 1, lalu tekan "YA" untuk menyelesaikan.`,
+          'Login ke akun ibank Mandiri Anda dan klik menu "Multi Payment".',
+          'Pilih Penyedia Jasa lalu pilih "Duitku".',
+          `Masukkan nomor Virtual Account ${va} dan nominal pembayaran ${amt} sesuai yang ditagihkan.`,
+          'Pilih "Lanjutkan" jika nama dan perusahaan yang muncul sudah sesuai.',
+          'Masukkan PIN Mandiri Anda untuk konfirmasi hingga transaksi selesai.',
         ],
         stepsEn: (va, amt) => [
-          'Insert your Mandiri ATM card and enter your PIN.',
-          'Select "Pay/Buy" > "Others" > "Others" > "Multi Payment".',
-          'Enter the 5-digit company code (prefix of VA number), then press "CORRECT".',
-          `Enter Virtual Account Number ${va}, then press "CORRECT".`,
-          `Verify billing details (${amt}), choose option 1, and press "YES" to complete.`,
+          'Log in to your ibank Mandiri account and click "Multi Payment".',
+          'Choose Service Provider and select "Duitku".',
+          `Insert Virtual Account number ${va} and payment amount ${amt} according to the bill.`,
+          'Choose "Continue" if the name and company displayed match.',
+          'Insert your Mandiri PIN for confirmation until the transaction is complete.',
+        ],
+      },
+      {
+        key: 'bca',
+        label: 'Mobile Banking BCA',
+        stepsId: (va, amt) => [
+          'Pilih menu "m-Transfer" > "Daftar Transfer - Antar Bank".',
+          `Masukkan nomor Virtual Account ${va} pada kolom No. Rekening Tujuan, pilih Bank tujuan "Mandiri – 008", lalu tekan "Kirim".`,
+          'Pilih menu "Transfer - Antar Bank" dan pilih Bank Tujuan "Mandiri - 008".',
+          `Pilih nomor Virtual Account ${va} yang sudah didaftarkan dan masukkan jumlah pembayaran ${amt} sesuai tagihan.`,
+        ],
+        stepsEn: (va, amt) => [
+          'Choose "m-Transfer" > "Transfer List - Interbank".',
+          `Enter Virtual Account number ${va} as Destination Account, select Destination Bank "Mandiri – 008", then click "Send".`,
+          'Choose "Transfer - Interbank" and select Destination Bank "Mandiri - 008".',
+          `Select the registered Virtual Account number ${va} and enter payment amount ${amt}.`,
+        ],
+      },
+      {
+        key: 'prima',
+        label: 'ATM Bersama / Prima',
+        stepsId: (va, amt) => [
+          'Masukkan kartu ke mesin ATM Bersama / ATM Prima lalu pilih "Transaksi Lainnya".',
+          'Pilih menu "Transfer" > "Transfer ke Bank Lain".',
+          `Masukkan kode Bank Mandiri "008" diikuti nomor Virtual Account ${va}.`,
+          `Masukkan nominal transfer ${amt} sesuai tagihan, cek rincian di layar, lalu tekan "Ya".`,
+        ],
+        stepsEn: (va, amt) => [
+          'Insert card into ATM Bersama / ATM Prima and choose "Other Transactions".',
+          'Choose "Transfer" > "Transfer to Other Bank".',
+          `Insert Bank Mandiri code "008" followed by Virtual Account number ${va}.`,
+          `Insert transfer amount ${amt}, confirm details on screen, and press "Yes".`,
         ],
       },
     ],
