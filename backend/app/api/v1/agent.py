@@ -924,3 +924,30 @@ async def list_agent_logs_alias(account_id: str, page: int = 1, limit: int = 5):
             "remaining_tokens": remaining_tokens,
         },
     }
+
+
+@router.delete("/logs/{account_id}/{log_id}")
+async def delete_single_agent_log(account_id: str, log_id: str):
+    db = get_supabase()
+    (
+        db.schema("threads")
+        .from_("agent_logs")
+        .delete()
+        .eq("account_id", account_id)
+        .eq("id", log_id)
+        .execute()
+    )
+    return {"status": "deleted", "id": log_id}
+
+
+@router.delete("/logs/{account_id}")
+async def delete_all_agent_logs(account_id: str):
+    db = get_supabase()
+    (
+        db.schema("threads")
+        .from_("agent_logs")
+        .delete()
+        .eq("account_id", account_id)
+        .execute()
+    )
+    return {"status": "cleared"}
