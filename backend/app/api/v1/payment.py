@@ -198,67 +198,33 @@ def _build_guide_html(method_code: str, lang_key: str, va_number: str = "", amou
         sections = (
             [
                 ("Cara Pembayaran melalui Livin’ by Mandiri", [
-                    "Pilih menu <b>Bayar</b> > <b>e-Commerce</b> (atau <b>Multipayment</b>).",
+                    "Pilih menu <b>Bayar</b> > <b>Multipayment</b> (atau e-Commerce).",
                     f"Cari penyedia jasa <b>Duitku ({prefix})</b>.",
-                    f"Masukkan nomor Virtual Account (MVA): <b>{va}</b>.",
+                    f"Masukkan Nomor Virtual Account: <b>{va}</b>.",
                     f"Masukkan nominal pembayaran <b>{amt_id}</b> lalu klik <b>Lanjutkan</b>.",
-                    "Pilih <b>Konfirmasi</b> untuk membayarkan tagihan dan cek status transaksi.",
-                ]),
-                ("Cara Pembayaran melalui Internet Banking Mandiri", [
-                    "Login ke akun ibank Mandiri Anda dan klik menu <b>Multi Payment</b>.",
-                    "Pilih Penyedia Jasa lalu pilih <b>Duitku</b>.",
-                    f"Masukkan nomor Virtual Account <b>{va}</b> dan nominal pembayaran <b>{amt_id}</b> sesuai tagihan.",
-                    "Pilih <b>Lanjutkan</b> jika nama dan perusahaan yang muncul sudah sesuai, lalu masukkan PIN Mandiri.",
+                    "Pilih <b>Konfirmasi</b> dan masukkan PIN Mandiri untuk menyelesaikan transaksi.",
                 ]),
                 ("Cara Pembayaran melalui ATM Mandiri", [
-                    "Pilih <b>Pembayaran/Pembelian</b> > <b>Multi Payment</b>.",
+                    "Pilih <b>Bayar/Beli</b> > <b>Lainnya</b> > <b>Lainnya</b> > <b>Multi Payment</b>.",
                     f"Masukkan kode perusahaan <b>{prefix}</b> (5 digit pertama dari Virtual Account).",
-                    f"Masukkan seluruh kode Virtual Account <b>{va}</b> dan nominal <b>{amt_id}</b>.",
-                    "Cek rincian tagihan, jika sudah benar masukkan angka <b>1</b> lalu pilih <b>Ya</b>.",
-                ]),
-                ("Cara Pembayaran melalui Mobile Banking BCA", [
-                    "Pilih menu <b>m-Transfer</b> > <b>Daftar Transfer - Antar Bank</b>.",
-                    f"Masukkan nomor Virtual Account <b>{va}</b> pada kolom No. Rekening Tujuan dan pilih Bank tujuan <b>Mandiri – 008</b>, lalu tekan Kirim.",
-                    "Pilih menu <b>Transfer - Antar Bank</b> > Bank Tujuan <b>Mandiri - 008</b>.",
-                    f"Pilih nomor Virtual Account <b>{va}</b> yang sudah didaftarkan dan masukkan jumlah pembayaran <b>{amt_id}</b>.",
-                ]),
-                ("Cara Pembayaran melalui ATM Bersama / ATM Prima", [
-                    "Masukkan kartu ke mesin ATM Bersama / Prima, pilih <b>Transaksi Lainnya</b> > <b>Transfer</b> > <b>Transfer ke Bank Lain</b>.",
-                    f"Masukkan kode Bank Mandiri <b>008</b> dan nomor Virtual Account <b>{va}</b>.",
-                    f"Masukkan nominal transfer <b>{amt_id}</b> sesuai tagihan, cek rincian di layar, lalu tekan <b>Ya</b>.",
+                    f"Masukkan seluruh Nomor Virtual Account <b>{va}</b> dan nominal <b>{amt_id}</b>.",
+                    "Cek rincian tagihan, jika sudah benar tekan angka <b>1</b> lalu pilih <b>Ya</b>.",
                 ]),
             ]
             if lang_key == "id"
             else [
-                ("Transfer method via Livin’ by Mandiri", [
-                    "Choose <b>Pay</b> menu > <b>e-Commerce</b> (or <b>Multipayment</b>).",
+                ("Transfer via Livin’ by Mandiri", [
+                    "Choose <b>Pay</b> > <b>Multipayment</b> (or e-Commerce).",
                     f"Find service provider <b>Duitku ({prefix})</b>.",
-                    f"Insert Virtual Account (MVA) number: <b>{va}</b>.",
-                    f"Insert Transfer Amount <b>{amt_en}</b> and click <b>Continue</b>.",
-                    "Choose <b>Confirmation</b> to proceed with payment and check transaction status.",
+                    f"Enter Virtual Account number: <b>{va}</b>.",
+                    f"Enter payment amount <b>{amt_en}</b> and click <b>Continue</b>.",
+                    "Choose <b>Confirm</b> and enter your Mandiri PIN to complete payment.",
                 ]),
-                ("Transfer method via Internet Banking Mandiri", [
-                    "Log in to your ibank Mandiri account and click <b>Multi Payment</b>.",
-                    "Choose Service Provider and select <b>Duitku</b>.",
-                    f"Insert Virtual Account number <b>{va}</b> and payment amount <b>{amt_en}</b> according to the bill.",
-                    "Choose <b>Continue</b> if the name and company displayed match, then insert your Mandiri PIN.",
-                ]),
-                ("Transfer method via ATM Mandiri", [
-                    "Choose <b>Payment/Purchase</b> > <b>Multi Payment</b>.",
-                    f"Insert company code <b>{prefix}</b> (first 5 digits of the Virtual Account).",
-                    f"Insert full Virtual Account code <b>{va}</b> and nominal amount <b>{amt_en}</b>.",
-                    "Check the details first; if correct, insert number <b>1</b> then select <b>Yes</b>.",
-                ]),
-                ("Transfer method via Mobile Banking BCA", [
-                    "Choose <b>m-Transfer</b> > <b>Transfer List - Interbank</b>.",
-                    f"Enter Virtual Account number <b>{va}</b> as Destination Account and select Destination Bank <b>Mandiri – 008</b>, then click Send.",
-                    "Choose <b>Transfer - Interbank</b> > Destination Bank <b>Mandiri - 008</b>.",
-                    f"Choose the registered Virtual Account number <b>{va}</b> and enter payment amount <b>{amt_en}</b>.",
-                ]),
-                ("Transfer method via ATM Bersama / ATM Prima", [
-                    "Insert card into ATM Bersama / Prima, choose <b>Other Transactions</b> > <b>Transfer</b> > <b>Transfer to Other Bank</b>.",
-                    f"Insert Bank Mandiri code <b>008</b> and Virtual Account number <b>{va}</b>.",
-                    f"Insert transfer amount <b>{amt_en}</b>, confirm details on screen, and press <b>Yes</b>.",
+                ("Transfer via Mandiri ATM", [
+                    "Choose <b>Pay/Buy</b> > <b>Others</b> > <b>Others</b> > <b>Multi Payment</b>.",
+                    f"Enter company code <b>{prefix}</b> (first 5 digits of the Virtual Account).",
+                    f"Enter full Virtual Account number <b>{va}</b> and amount <b>{amt_en}</b>.",
+                    "Verify the details; if correct, press <b>1</b> then select <b>Yes</b>.",
                 ]),
             ]
         )
