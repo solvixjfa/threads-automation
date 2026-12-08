@@ -1,17 +1,19 @@
 # Technical Decisions Log
 
-Dokumen ini mencatat alasan di balik pemilihan teknologi dan arsitektur pada project Ixiera.
+Catatan keputusan arsitektur dan pemilihan teknologi utama pada pengembangan Ixiera.
 
-## 1. Mengapa memisahkan Backend (FastAPI) dan Supabase Edge Functions?
-- **Edge Functions (Deno/TS)**: Digunakan untuk tugas-tugas ringan yang butuh eksekusi cepat dan respons instan (seperti menerima Webhook dari Threads API, OAuth, dsb).
-- **FastAPI (Python)**: Digunakan untuk proses berat seperti *polling* antrean, klasifikasi teks, dan pemrosesan AI. Python memiliki ekosistem AI dan *library* yang jauh lebih kaya dibandingkan Deno.
+## 1. Pemisahan FastAPI (Render) dan Supabase Edge Functions (Deno)
+- **Edge Functions (Deno/TS)**: Dipilih untuk endpoint yang membutuhkan respons instan dan kedekatan langsung dengan database/auth seperti OAuth callback Meta, webhook real-time, dan cron sinkronisasi ringan.
+- **FastAPI (Python di Render)**: Dipilih untuk tugas AI, pemrosesan embedding RAG, *topic clustering* (`scikit-learn`), worker polling jangka panjang, dan orkestrasi billing Duitku + email Resend tanpa batas timeout serverless yang ketat.
 
-## 2. Mengapa menggunakan RAG (Retrieval-Augmented Generation)?
-- AI (Gemini) secara bawaan tidak mengetahui data internal brand. RAG dengan pgvector di Supabase memungkinkan AI menjawab pertanyaan pelanggan berdasarkan dokumen/fakta yang di-upload oleh user, mengurangi halusinasi AI.
+## 2. Migrasi Hosting ke Cloudflare Pages & Render
+- Frontend (`/frontend`) dan Landing (`/landing`) di-host di **Cloudflare Pages** untuk distribusi CDN global berlatensi rendah dan integrasi langsung dengan DNS Cloudflare (`ixiera.online`, `app.ixiera.online`, `admin.ixiera.online`).
+- Backend API (`/backend`) di-host di **Render** (`api.ixiera.online`) dengan dukungan container Docker dan worker background yang stabil.
 
-## 3. Mengapa Vue 3 + Vite + Vercel?
-- Vite memberikan *build time* yang sangat cepat.
-- Vercel menawarkan *deployment* gratis (hobby tier) yang sangat mudah untuk SPA (Single Page Application) tanpa perlu konfigurasi server yang rumit.
+## 3. Arsitektur Billing & Checkout Multi-Halaman (Hostinger-Style)
+- Alur pemilihan paket dipisahkan menjadi `/pricing` → `/checkout` → `/invoice/:orderId` dan tercatat di `threads.payment_invoices`.
+- Sistem menggunakan siklus 30 hari non-auto-renewing melalui Duitku Payment Gateway v2 (Virtual Account & Retail) dengan halaman invoice mandiri (dilengkapi kode bank, VA terformat 4 digit, panduan bayar dinamis, auto-polling status, serta tautan fallback ke `passport.duitku.com`) dan email tagihan bilingual dari `billing@send.ixiera.online`.
 
-## 4. Mengapa Railway untuk Backend?
-- Railway mendukung *deployment* berbasis Docker (mudah untuk menjalankan Python worker jangka panjang), dan tidak membatasi waktu eksekusi (timeout) selama proses AI berjalan, dibandingkan serverless function biasa.
+## 4. Pewarisan Paket Multi-Akun & Dukungan BYOK Mandiri
+- Seluruh akun Threads di bawah satu `user_id` mewarisi tier paket dan masa aktif yang sama melalui trigger database `inherit_user_plan_on_insert()`.
+- Pengguna dengan API Key Gemini/Groq sendiri (BYOK) dapat tetap menjalankan fitur AI tanpa pemotongan saldo kredit server.

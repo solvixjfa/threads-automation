@@ -248,14 +248,17 @@ onMounted(async () => {
   const { data } = await supabase.auth.getSession()
   session.value = data.session
   if (data.session) {
-    await accountStore.fetchAccounts(true)
+    await accountStore.fetchAccounts()
   }
   loading.value = false
 
-  supabase.auth.onAuthStateChange(async (_event, _session) => {
+  supabase.auth.onAuthStateChange(async (event, _session) => {
+    if (event === 'INITIAL_SESSION') return
     session.value = _session
     if (_session) {
-      await accountStore.fetchAccounts(true)
+      if (event === 'SIGNED_IN' || !accountStore.initialized) {
+        await accountStore.fetchAccounts(true)
+      }
     } else {
       accountStore.reset()
     }

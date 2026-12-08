@@ -1,87 +1,76 @@
 #!/usr/bin/env bash
-echo "########################################################"
-echo "# AUDIT REPORT — $(date)"
-echo "########################################################"
+set -e
 
-echo ""
-echo "===== 1. ENVIRONMENT ====="
-echo "PWD: $(pwd)"
-echo "OS : $(uname -a)"
+python3 - << 'PY'
+import os, re, glob
 
-echo ""
-echo "===== 2. STRUKTUR FOLDER (depth 3) ====="
-find . -maxdepth 3 -type d \
-  -not -path '*/node_modules*' \
-  -not -path '*/.git*' \
-  -not -path '*/venv*' \
-  -not -path '*/.venv*' \
-  -not -path '*/__pycache__*' \
-  -not -path '*/.cache*' | sort
+env_vars = set()
+for py_file in glob.glob("backend/**/*.py", recursive=True):
+    with open(py_file, "r", errors="ignore") as f:
+        txt = f.read()
+    for m in re.findall(r'os\.(?:getenv|environ\.get)\(\s*["\']([A-Z0-9_]+)["\']', txt):
+        env_vars.add(m)
 
-echo ""
-echo "===== 3. DAFTAR FILE + UKURAN ====="
-find . -maxdepth 4 -type f \
-  -not -path '*/node_modules/*' \
-  -not -path '*/.git/*' \
-  -not -path '*/venv/*' \
-  -not -path '*/.venv/*' \
-  -not -path '*/__pycache__/*' \
-  -not -path '*/.cache/*' \
-  2>/dev/null | sort | while read f; do
-  sz=$(wc -c < "$f" 2>/dev/null)
-  printf "%8s B  %s\n" "$sz" "$f"
-done
+tables = set()
+for sql_file in glob.glob("supabase/migrations/*.sql"):
+    with open(sql_file, "r", errors="ignore") as f:
+        txt = f.read()
+    for m in re.findall(r'CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?threads\.([a-z0-9_]+)', txt, re.IGNORECASE):
+        tables.add(f"threads.{m.lower()}")
 
-echo ""
-echo "===== 4. LINE COUNT per FILE ====="
-find . -type f \( \
-    -name "*.py" -o -name "*.js" -o -name "*.ts" -o \
-    -name "*.jsx" -o -name "*.tsx" -o -name "*.mjs" -o \
-    -name "*.sh" -o -name "*.json" -o -name "*.md" -o \
-    -name "*.yml" -o -name "*.yaml" -o -name "*.txt" -o \
-    -name "*.toml" -o -name "*.ini" -o -name "*.env*" \
-  \) \
-  -not -path '*/node_modules/*' \
-  -not -path '*/.git/*' \
-  -not -path '*/venv/*' \
-  -not -path '*/.venv/*' \
-  -not -path '*/__pycache__/*' \
-  -exec wc -l {} \; 2>/dev/null | sort -n
+for py_file in glob.glob("backend/**/*.py", recursive=True):
+    with open(py_file, "r", errors="ignore") as f:
+        txt = f.read()
+    for m in re.findall(r'\.(?:table|from_)\(\s*["\']([a-z0-9_]+)["\']\s*\)', txt):
+        tables.add(f"threads.{m}")
 
-echo ""
-echo "===== 5. ROOT LISTING (termasuk hidden) ====="
-ls -la
+rpcs = set()
+for py_file in glob.glob("backend/**/*.py", recursive=True):
+    with open(py_file, "r", errors="ignore") as f:
+        txt = f.read()
+    for m in re.findall(r'\.rpc\(\s*["\']([a-z0-9_]+)["\']', txt):
+        rpcs.add(f"threads.{m}()")
 
-echo ""
-echo "===== 6. PACKAGE / DEPENDENCY FILES ====="
-for f in package.json requirements.txt pyproject.toml Pipfile setup.py setup.cfg composer.json Gemfile go.mod Cargo.toml; do
-  [ -f "$f" ] && { echo "--- $f ---"; cat "$f"; echo; }
-done
+prefixes = {}
+if os.path.exists("backend/main.py"):
+    with open("backend/main.py", "r", errors="ignore") as f:
+        main_txt = f.read()
+    for mod, pref in re.findall(r'include_router\(\s*([a-z0-9_]+)\.router\s*,\s*prefix\s*=\s*["\']([^"\']+)["\']', main_txt):
+        prefixes[f"{mod}.py"] = pref
 
-echo ""
-echo "===== 7. README / DOCS ====="
-for f in README.md README.txt readme.md README; do
-  [ -f "$f" ] && { echo "--- $f (100 baris pertama) ---"; head -100 "$f"; echo; break; }
-done
-echo "--- docs/ ---"
-ls -la docs/ 2>/dev/null || echo "(tidak ada folder docs)"
+routes = []
+for py_file in sorted(glob.glob("backend/app/api/v1/*.py")):
+    fname = os.path.basename(py_file)
+    pref = prefixes.get(fname, "/api/v1")
+    with open(py_file, "r", errors="ignore") as f:
+        txt = f.read()
+    for method, path in re.findall(r'@router\.(get|post|put|patch|delete)\(\s*["\']([^"\']*)["\']', txt):
+        full_path = f"{pref}{path}".replace("//", "/")
+        routes.append(f"- `{method.upper():6s}` `{full_path}` — `{fname}`")
 
-echo ""
-echo "===== 8. GIT INFO ====="
-if [ -d .git ]; then
-  echo "--- branch ---"; git branch -a 2>/dev/null
-  echo "--- recent commits ---"; git log --oneline -15 2>/dev/null
-  echo "--- status ---"; git status -s 2>/dev/null
-else
-  echo "(bukan git repo)"
-fi
+auto_lines = [
+    "# ARCHITECTURE_AUTO.md — Auto-Generated Codebase Fact Sheet",
+    "",
+    "> Dihasilkan otomatis dari kode sumber aktual (`backend/`, `frontend/`, `landing/`, `supabase/`). Jangan diedit manual; jalankan `./audit.sh` untuk memperbarui.",
+    "",
+    "## 1. Backend Environment Variables",
+]
+for e in sorted(env_vars):
+    auto_lines.append(f"- `{e}`")
 
-echo ""
-echo "===== 9. TOTAL ====="
-echo -n "Total file (exclude vendor): "
-find . -type f -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/venv/*' -not -path '*/.venv/*' -not -path '*/__pycache__/*' 2>/dev/null | wc -l
-echo -n "Total baris kode (source): "
-find . -type f \( -name "*.py" -o -name "*.js" -o -name "*.ts" -o -name "*.jsx" -o -name "*.tsx" \) -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/venv/*' -not -path '*/.venv/*' -not -path '*/__pycache__/*' -exec cat {} \; 2>/dev/null | wc -l
+auto_lines.extend(["", "## 2. Database Tables (`schema: threads`)"])
+for t in sorted(tables):
+    auto_lines.append(f"- `{t}`")
 
-echo ""
-echo "===== SELESAI ====="
+auto_lines.extend(["", "## 3. Database RPC Functions (`schema: threads`)"])
+for r in sorted(rpcs):
+    auto_lines.append(f"- `{r}`")
+
+auto_lines.extend(["", "## 4. Full Backend API Endpoints"])
+auto_lines.extend(routes)
+
+with open("ARCHITECTURE_AUTO.md", "w") as f:
+    f.write("\n".join(auto_lines) + "\n")
+
+print("ARCHITECTURE_AUTO.md refreshed successfully.")
+PY

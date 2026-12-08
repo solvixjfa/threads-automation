@@ -444,146 +444,164 @@ async function fetchDailyInsights(accountId: string) {
   if (data) dailyInsights.value = [...data].reverse()
 }
 
+let isDashboardLoading = false
 async function loadAllDashboardData() {
+  if (isDashboardLoading) return
+  isDashboardLoading = true
   loading.value = true
   toastMessage.value = ''
-  allPosts.value = []
-  dailyInsights.value = []
-  failedPosts.value = []
-  trialInfo.value = null
-  nextBestTime.value = null
-  pendingRepliesCount.value = 0
-  followers.value = { current: 0, delta_7d: 0, delta_30d: 0 }
-  sentimentMix.value = { labels: [], values: [] }
-  topicMix.value = { labels: [], values: [] }
-  overview.value = { total_posts: 0, total_views: 0, total_likes: 0, total_replies: 0, total_reposts: 0, avg_engagement_rate: 0 }
   try {
     const account = await accountStore.ensureActiveAccount()
-    if (account) {
-      currentAccountId.value = account.id
-      lastSyncedAt.value = account.last_refresh_at || account.last_synced_at || null
-      
-      // Cache-first: hanya sync otomatis jika akun benar-benar baru dan belum pernah refresh sama sekali
-      if (!account.last_refresh_at) {
-        await accountStore.syncAccountData(account.id, 1800)
-        const updated = accountStore.activeAccount
-        if (updated) {
-          lastSyncedAt.value = updated.last_refresh_at || null
-        }
-      }
-
-      await Promise.all([fetchQueueMetricsAndFailed(account.id), fetchDailyInsights(account.id)])
-
-      // Trial info
-      try {
-        const { data: accInfo } = await supabase.schema('threads').from('threads_accounts')
-          .select('plan, plan_expires_at, credit_balance')
-          .eq('id', account.id).maybeSingle()
-        if (accInfo && accInfo.plan === 'trial' && accInfo.plan_expires_at) {
-          const daysLeft = Math.ceil((new Date(accInfo.plan_expires_at).getTime() - Date.now()) / 86400000)
-          if (daysLeft >= 0 && daysLeft <= 7) {
-            trialInfo.value = { daysLeft, credits: accInfo.credit_balance || 0 }
-          }
-        }
-      } catch (e) { console.warn('[dashboard] trial info', e) }
-
-      // Sentiment Mix
-      try {
-        const sRes = await fetch(`https://api.ixiera.online/api/v1/analytics/sentiment-performance/${account.id}`)
-        const sData = await sRes.json()
-        if (sData.success && sData.data) {
-          const valid = sData.data.filter((d: any) => d.count > 0)
-          if (valid.length > 0) {
-            const sentMap: any = { positive: t('analytics.sent_positive'), neutral: t('analytics.sent_neutral'), negative: t('analytics.sent_negative') }
-            sentimentMix.value = {
-              labels: valid.map((d: any) => sentMap[d.sentiment] || d.sentiment),
-              values: valid.map((d: any) => d.count)
-            }
-          }
-        }
-      } catch (e) { console.warn('[dashboard] sentiment mix', e) }
-
-      // Topic Mix
-      try {
-        const tRes = await fetch(`https://api.ixiera.online/api/v1/analytics/topic-clusters/${account.id}`)
-        const tData = await tRes.json()
-        if (tData.success && tData.data) {
-          const sorted = [...tData.data].sort((a: any, b: any) => b.count - a.count)
-          const top4 = sorted.slice(0, 4)
-          const othersCount = sorted.slice(4).reduce((sum: number, d: any) => sum + d.count, 0)
-          
-          const labels = top4.map((d: any) => d.topic || 'Unknown')
-          const values = top4.map((d: any) => d.count)
-          
-          if (othersCount > 0) {
-            labels.push(t('dashboard.others') || 'Lainnya')
-            values.push(othersCount)
-          }
-          
-          if (labels.length > 0) {
-            topicMix.value = { labels, values }
-          }
-        }
-      } catch (e) { console.warn('[dashboard] topic mix', e) }
-
-      // Followers stats
-      try {
-        const fRes = await fetch(`https://api.ixiera.online/api/v1/analytics/followers/${account.id}`)
-        const fData = await fRes.json()
-        if (fData.success) followers.value = fData
-      } catch (e) { console.warn('[dashboard] followers', e) }
-
-      // Pending replies count
-      try {
-        const { count } = await supabase.schema('threads').from('auto_reply_logs')
-          .select('id', { count: 'exact', head: true })
-          .eq('account_id', account.id)
-          .eq('status', 'pending_review')
-        pendingRepliesCount.value = count || 0
-      } catch (e) { console.warn('[dashboard] pending count', e) }
-
-      // Next best time today
-      try {
-        const btRes = await fetch(`https://api.ixiera.online/api/v1/analytics/best-time/${account.id}`)
-        const btData = await btRes.json()
-        if (btData.success && Array.isArray(btData.best_block_per_day)) {
-          const todayIdx = new Date().getDay()
-          const todayBlock = btData.best_block_per_day[todayIdx]
-          if (todayBlock && todayBlock.has_data && todayBlock.sample_size >= 1) {
-            nextBestTime.value = todayBlock
-          }
-        }
-      } catch (e) { console.warn('[dashboard] best time', e) }
-    }
-    if (account) {
-      const ovRes = await fetch(`https://api.ixiera.online/api/v1/analytics/overview/${account.id}`)
-      const analyticsData = await ovRes.json()
-      if (analyticsData?.success) {
-        if (analyticsData.overview) overview.value = analyticsData.overview
-        if (analyticsData.all_posts) allPosts.value = analyticsData.all_posts
-        if (Array.isArray(analyticsData.daily_trends) && analyticsData.daily_trends.length > 0) {
-          dailyInsights.value = analyticsData.daily_trends
-          applyRangeTotals()
-        }
-      }
+    if (!account) {
+      allPosts.value = []
+      dailyInsights.value = []
+      failedPosts.value = []
+      trialInfo.value = null
+      nextBestTime.value = null
+      pendingRepliesCount.value = 0
+      followers.value = { current: 0, delta_7d: 0, delta_30d: 0 }
+      sentimentMix.value = { labels: [], values: [] }
+      topicMix.value = { labels: [], values: [] }
+      overview.value = { total_posts: 0, total_views: 0, total_likes: 0, total_replies: 0, total_reposts: 0, avg_engagement_rate: 0 }
+      return
     }
 
-    // Override total_replies: exclude own replies (edge function gak filter)
-    try {
-      const { count } = await supabase.schema('threads').from('replies')
+    currentAccountId.value = account.id
+    lastSyncedAt.value = account.last_refresh_at || account.last_synced_at || null
+
+    // Jalankan sync awal tanpa memblokir render jika akun belum pernah sync
+    if (!account.last_refresh_at) {
+      accountStore.syncAccountData(account.id, 1200).then(() => {
+        if (accountStore.activeAccount) {
+          lastSyncedAt.value = accountStore.activeAccount.last_refresh_at || null
+        }
+      })
+    }
+
+    const isAdmin = accountStore.effectiveRole === 'admin'
+
+    // Jalankan SEMUA query & API analytics secara paralel (1 gelombang, bukan antre 10x)
+    const [
+      _,
+      __,
+      accRes,
+      sRes,
+      tRes,
+      fRes,
+      pendingRes,
+      btRes,
+      ovRes,
+      repliesCountRes,
+      healthRes,
+    ] = await Promise.allSettled([
+      fetchQueueMetricsAndFailed(account.id),
+      fetchDailyInsights(account.id),
+      supabase.schema('threads').from('threads_accounts')
+        .select('plan, plan_expires_at, credit_balance')
+        .eq('id', account.id).maybeSingle(),
+      fetch(`https://api.ixiera.online/api/v1/analytics/sentiment-performance/${account.id}`).then(r => r.json()),
+      fetch(`https://api.ixiera.online/api/v1/analytics/topic-clusters/${account.id}`).then(r => r.json()),
+      fetch(`https://api.ixiera.online/api/v1/analytics/followers/${account.id}`).then(r => r.json()),
+      supabase.schema('threads').from('auto_reply_logs')
         .select('id', { count: 'exact', head: true })
         .eq('account_id', account.id)
-        .eq('is_own', false)
-      overview.value.total_replies = count || 0
-      applyRangeTotals()
-    } catch (e) { console.warn('[dashboard] total replies override', e) }
-    const { data: healthData, error: healthErr } = await supabase.functions.invoke('admin-health')
-    if (!healthErr && healthData?.success && healthData?.health) adminHealth.value = healthData.health
-    else adminHealth.value = null
+        .eq('status', 'pending_review'),
+      fetch(`https://api.ixiera.online/api/v1/analytics/best-time/${account.id}`).then(r => r.json()),
+      fetch(`https://api.ixiera.online/api/v1/analytics/overview/${account.id}`).then(r => r.json()),
+      supabase.schema('threads').from('replies')
+        .select('id', { count: 'exact', head: true })
+        .eq('account_id', account.id)
+        .eq('is_own', false),
+      isAdmin ? supabase.functions.invoke('admin-health') : Promise.resolve({ data: null, error: null }),
+    ])
+
+    // 1. Trial info
+    trialInfo.value = null
+    if (accRes.status === 'fulfilled' && accRes.value?.data) {
+      const accInfo = accRes.value.data
+      if (accInfo.plan === 'trial' && accInfo.plan_expires_at) {
+        const daysLeft = Math.ceil((new Date(accInfo.plan_expires_at).getTime() - Date.now()) / 86400000)
+        if (daysLeft >= 0 && daysLeft <= 7) {
+          trialInfo.value = { daysLeft, credits: accInfo.credit_balance || 0 }
+        }
+      }
+    }
+
+    // 2. Sentiment Mix
+    sentimentMix.value = { labels: [], values: [] }
+    if (sRes.status === 'fulfilled' && sRes.value?.success && sRes.value?.data) {
+      const valid = sRes.value.data.filter((d: any) => d.count > 0)
+      if (valid.length > 0) {
+        const sentMap: any = { positive: t('analytics.sent_positive'), neutral: t('analytics.sent_neutral'), negative: t('analytics.sent_negative') }
+        sentimentMix.value = {
+          labels: valid.map((d: any) => sentMap[d.sentiment] || d.sentiment),
+          values: valid.map((d: any) => d.count),
+        }
+      }
+    }
+
+    // 3. Topic Mix
+    topicMix.value = { labels: [], values: [] }
+    if (tRes.status === 'fulfilled' && tRes.value?.success && tRes.value?.data) {
+      const sorted = [...tRes.value.data].sort((a: any, b: any) => b.count - a.count)
+      const top4 = sorted.slice(0, 4)
+      const othersCount = sorted.slice(4).reduce((sum: number, d: any) => sum + d.count, 0)
+      const labels = top4.map((d: any) => d.topic || 'Unknown')
+      const values = top4.map((d: any) => d.count)
+      if (othersCount > 0) {
+        labels.push(t('dashboard.others') || 'Lainnya')
+        values.push(othersCount)
+      }
+      if (labels.length > 0) {
+        topicMix.value = { labels, values }
+      }
+    }
+
+    // 4. Followers
+    if (fRes.status === 'fulfilled' && fRes.value?.success) {
+      followers.value = fRes.value
+    }
+
+    // 5. Pending replies count
+    pendingRepliesCount.value = pendingRes.status === 'fulfilled' ? (pendingRes.value?.count || 0) : 0
+
+    // 6. Next best time
+    nextBestTime.value = null
+    if (btRes.status === 'fulfilled' && btRes.value?.success && Array.isArray(btRes.value?.best_block_per_day)) {
+      const todayIdx = new Date().getDay()
+      const todayBlock = btRes.value.best_block_per_day[todayIdx]
+      if (todayBlock && todayBlock.has_data && todayBlock.sample_size >= 1) {
+        nextBestTime.value = todayBlock
+      }
+    }
+
+    // 7. Overview & Daily Trends
+    if (ovRes.status === 'fulfilled' && ovRes.value?.success) {
+      const analyticsData = ovRes.value
+      if (analyticsData.overview) overview.value = analyticsData.overview
+      if (analyticsData.all_posts) allPosts.value = analyticsData.all_posts
+      if (Array.isArray(analyticsData.daily_trends) && analyticsData.daily_trends.length > 0) {
+        dailyInsights.value = analyticsData.daily_trends
+      }
+    }
+
+    // 8. Override total_replies (exclude own replies)
+    if (repliesCountRes.status === 'fulfilled' && typeof repliesCountRes.value?.count === 'number') {
+      overview.value.total_replies = repliesCountRes.value.count
+    }
+    applyRangeTotals()
+
+    // 9. Admin health (khusus admin)
+    if (isAdmin && healthRes.status === 'fulfilled' && !healthRes.value?.error && healthRes.value?.data?.success && healthRes.value?.data?.health) {
+      adminHealth.value = healthRes.value.data.health
+    } else {
+      adminHealth.value = null
+    }
   } catch (err) {
     console.error('Error loading dashboard:', err)
   } finally {
     loading.value = false
+    isDashboardLoading = false
   }
 }
 

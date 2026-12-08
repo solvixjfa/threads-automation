@@ -1,43 +1,65 @@
-# Ixiera - Threads Automation & Intelligence
+# Ixiera — Threads Automation & Intelligence
 
-Ixiera adalah platform SaaS all-in-one untuk kreator, agency, dan bisnis untuk mengelola akun Threads secara otomatis. Dibangun dengan arsitektur modern yang memisahkan antara Frontend, Backend AI, dan Database.
+Ixiera adalah platform SaaS all-in-one untuk kreator, agensi, dan bisnis dalam mengelola, menjadwalkan, menganalisis, dan mengotomatisasi akun Threads. Dibangun dengan arsitektur *hybrid* yang memisahkan Frontend SPA, Landing Page, Backend AI Worker, dan Database/Edge Functions.
+
+## 🌐 Domain & Topologi Produksi
+
+| Surface | URL Produksi | Direktori | Hosting |
+| :--- | :--- | :--- | :--- |
+| **Marketing / Landing** | `https://ixiera.online` | `/landing` | Cloudflare Pages |
+| **Web Application** | `https://app.ixiera.online` | `/frontend` | Cloudflare Pages |
+| **Admin & CRM Portal** | `https://admin.ixiera.online` | `/frontend` (`/admin/*`) | Cloudflare Pages |
+| **Backend API & Worker** | `https://api.ixiera.online` | `/backend` | Render |
+| **Database & Edge Functions** | Supabase (`threads` schema) | `/supabase` | Supabase |
 
 ## 🚀 Fitur Utama
-- **AI Content Planner**: Membuat rencana konten 3 hari ke depan berdasarkan histori dan RAG.
-- **Auto-Reply Cerdas**: Membalas komentar menggunakan AI (HITL / Full Auto) dengan persona brand.
-- **Repurpose Engine**: Mengubah postingan lama menjadi 3 angle baru yang segar.
-- **Deep Analytics**: Analisis Best Time, Hook, Length, dan Topic Clustering (menggunakan ML).
-- **BYOK (Bring Your Own Key)**: Dukungan API Key Groq/Gemini milik user sendiri untuk menghemat biaya server.
-- **Multi-Bahasa**: Dukungan penuh Bahasa Indonesia (ID) dan Inggris (EN).
+
+- **AI Content Planner & Bulk Generator**: Menyusun rencana konten 3 hari ke depan dan batch postingan berbasis histori serta Brand Knowledge (RAG).
+- **Smart Inbox & Auto-Reply**: Klasifikasi komentar masuk (Spam, Toxic, Question, General) dengan mode Review Manual (HITL) maupun Full Auto serta Kill Switch.
+- **Repurpose Engine**: Mengubah postingan lama berkinerja tinggi menjadi variasi angle baru.
+- **Deep Analytics**: Analisis *Best Time to Post*, performa *Hook*, panjang karakter, sentimen, dan *Topic Clustering* (TF-IDF + KMeans).
+- **AI Agent & Slash Commands**: Asisten AI interaktif di dalam aplikasi untuk eksekusi aksi cepat.
+- **Billing & Checkout Terintegrasi (Duitku PG)**: Halaman `/checkout` & `/invoice/:orderId` dengan Virtual Account (Mandiri, BNI, BRI, Permata, CIMB Niaga), gerai retail (Alfamart, Pegadaian, Pos Indonesia), kode bank, dan email tagihan bilingual via Resend.
+- **BYOK (Bring Your Own Key)**: Dukungan API Key Google Gemini / Groq milik pengguna sendiri tanpa memotong saldo kredit server.
+- **Multi-Bahasa (`ID` / `EN`) & Monochrome UI**: Tema hitam-putih kontras tinggi (Dark & Light Mode) dengan lokalisasi penuh Bahasa Indonesia dan Inggris.
 
 ## 🛠️ Tech Stack
-- **Frontend**: Vue 3, Vite, TailwindCSS, Pinia, Vue Router, Vue-i18n. Di-deploy di **Vercel**.
-- **Backend (API & AI)**: Python, FastAPI, Scikit-Learn (untuk ML), Groq SDK, Google GenAI. Di-deploy di **Railway**.
-- **Database & Auth**: Supabase (PostgreSQL), pgvector (untuk RAG).
-- **Edge Functions**: Deno (TypeScript) untuk Webhook, OAuth, dan task ringan. Di-deploy di **Supabase**.
-- **Email**: Resend API.
+
+- **Frontend & Landing**: Vue 3, Vite, TypeScript, TailwindCSS, Pinia, Vue Router, Vue-i18n (`Cloudflare Pages`).
+- **Backend API & Worker**: Python 3.12, FastAPI, Scikit-Learn, Google GenAI SDK, Groq SDK (`Render`).
+- **Database & Auth**: Supabase PostgreSQL (`schema: threads`), `pgvector` (RAG), Row Level Security (RLS).
+- **Edge Functions**: Deno TypeScript (`threads-oauth-*`, `threads-webhook`, `worker-publish`, `worker-metrics`, `worker-token-refresh`, dll.).
+- **Payments & Transactional Email**: Duitku Payment Gateway v2 + Resend (`billing@send.ixiera.online`).
 
 ## 📁 Struktur Direktori
-- `/backend` - Python FastAPI, Logic AI, Worker background (Queue, Metrics, Replies).
-- `/web` - Vue 3 Frontend.
-- `/supabase` - Migrations SQL, Edge Functions (OAuth, Webhook, Worker ringan).
-- `/docs` - Dokumentasi teknis & arsitektur.
+
+```text
+.
+├── backend/              # Python FastAPI, AI services, Duitku billing, background reply worker
+├── frontend/             # Vue 3 Web App (app.ixiera.online) & Admin CRM (admin.ixiera.online)
+├── landing/              # Vue 3 Marketing & Blog site (ixiera.online)
+├── supabase/             # SQL migrations, rollbacks, dan Deno Edge Functions
+├── docs/                 # Dokumentasi arsitektur, skema database, dan catatan keputusan teknis
+├── AI_HANDOFF.md         # Panduan standar codebase & aturan pengembangan untuk AI collaborator
+├── ARCHITECTURE_AUTO.md  # Laporan audit otomatis env vars, tabel DB, dan endpoint API
+└── audit.sh              # Skrip audit struktur & statistik kode repository
+```
 
 ## ⚙️ Environment Variables
 
 ### Backend (`/backend/.env`)
-- `SUPABASE_URL`: URL project Supabase.
-- `SUPABASE_SERVICE_ROLE_KEY`: Secret key (Bypass RLS).
-- `GEMINI_API_KEY`: API Key Google Gemini.
-- `GROQ_API_KEY`: API Key Groq (untuk fallback/primary text generation).
-- `DISCORD_WEBHOOK_URL`: Notifikasi error/health.
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+- `GEMINI_API_KEY`, `GROQ_API_KEY`
+- `DUITKU_MERCHANT_CODE`, `DUITKU_API_KEY`, `DUITKU_BASE_URL`, `DUITKU_CALLBACK_URL`, `DUITKU_RETURN_URL`
+- `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (notifikasi sistem/admin)
 
-### Frontend (`/web/.env`)
-- `VITE_SUPABASE_URL`: URL project Supabase.
-- `VITE_SUPABASE_ANON_KEY`: Public anon key.
+### Frontend (`/frontend/.env`) & Landing (`/landing/.env`)
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_BASE_URL`
 
-## 🚀 Cara Deploy
-1. **Database**: Jalankan semua file di `supabase/migrations` ke Supabase SQL Editor.
-2. **Backend**: Hubungkan repo ke Railway, set Root Directory ke `/backend`, dan masukkan env vars.
-3. **Frontend**: Hubungkan repo ke Vercel, set Root Directory ke `/web`, masukkan env vars.
-4. **Edge Functions**: Push ke branch `main`, GitHub Actions akan otomatis deploy fungsi ke Supabase.
+## 🚀 Alur Deployment
+
+1. **Database**: Jalankan migrasi SQL di `supabase/migrations/` secara berurutan pada Supabase SQL Editor.
+2. **Backend (`api.ixiera.online`)**: Auto-deploy dari branch `main` di **Render** (Root Directory: `backend`, Dockerfile / `main.py`).
+3. **Frontend & Landing**: Auto-deploy dari branch `main` di **Cloudflare Pages** (`frontend` → `app.ixiera.online` & `admin.ixiera.online`; `landing` → `ixiera.online`).
+4. **Edge Functions**: Deploy melalui GitHub Actions / Supabase CLI (`supabase/functions/*`).

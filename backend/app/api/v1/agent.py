@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional, List
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Depends
+from app.core.auth import verify_user
 from pydantic import BaseModel
 
 from app.services.rag import get_supabase
@@ -129,7 +130,7 @@ def _get_user_accounts(db, root_account_id: str) -> List[dict]:
     return all_res.data or root_res.data
 
 
-@router.get("/config/{account_id}")
+@router.get("/config/{account_id}", dependencies=[Depends(verify_user)])
 async def get_agent_config(account_id: str):
     db = get_supabase()
     acc_res = (
@@ -176,7 +177,7 @@ async def get_agent_config(account_id: str):
     }
 
 
-@router.post("/config")
+@router.post("/config", dependencies=[Depends(verify_user)])
 async def save_agent_config(payload: AgentConfigPayload):
     db = get_supabase()
     existing = db.schema("threads").from_("ai_agents").select("telegram_webhook_secret").eq("account_id", payload.account_id).limit(1).execute()
@@ -227,8 +228,8 @@ async def save_agent_config(payload: AgentConfigPayload):
     }
 
 
-@router.post("/telegram/detect")
-@router.post("/telegram/detect-chat-id")
+@router.post("/telegram/detect", dependencies=[Depends(verify_user)])
+@router.post("/telegram/detect-chat-id", dependencies=[Depends(verify_user)])
 async def telegram_detect(payload: DetectTelegramPayload):
     try:
         info = await detect_telegram_chat_id(payload.bot_token)
@@ -239,7 +240,7 @@ async def telegram_detect(payload: DetectTelegramPayload):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/telegram/test")
+@router.post("/telegram/test", dependencies=[Depends(verify_user)])
 async def telegram_test(payload: TestTelegramPayload):
     ok, msg, _ = await send_telegram_message(
         payload.bot_token,
@@ -766,7 +767,7 @@ async def telegram_webhook_handler(account_id: str, request: Request, background
     return {"ok": True}
 
 
-@router.post("/bulk-generate")
+@router.post("/bulk-generate", dependencies=[Depends(verify_user)])
 async def bulk_generate_endpoint(payload: BulkGeneratePayload, background_tasks: BackgroundTasks):
     if not payload.topic.strip():
         raise HTTPException(status_code=400, detail="Topik wajib diisi")
@@ -847,7 +848,7 @@ async def bulk_generate_endpoint(payload: BulkGeneratePayload, background_tasks:
     }
 
 
-@router.get("/models")
+@router.get("/models", dependencies=[Depends(verify_user)])
 async def list_agent_models_alias(provider: str = "gemini"):
     p = (provider or "gemini").lower().strip()
     defaults = {
@@ -859,7 +860,7 @@ async def list_agent_models_alias(provider: str = "gemini"):
     return {"provider": p, "models": defaults.get(p, defaults["gemini"])}
 
 
-@router.get("/logs/{account_id}")
+@router.get("/logs/{account_id}", dependencies=[Depends(verify_user)])
 async def list_agent_logs_alias(account_id: str, page: int = 1, limit: int = 5):
     db = get_supabase()
     safe_limit = max(1, min(20, limit))
@@ -931,7 +932,7 @@ async def list_agent_logs_alias(account_id: str, page: int = 1, limit: int = 5):
     }
 
 
-@router.delete("/logs/{account_id}/{log_id}")
+@router.delete("/logs/{account_id}/{log_id}", dependencies=[Depends(verify_user)])
 async def delete_single_agent_log(account_id: str, log_id: str):
     db = get_supabase()
     (
@@ -945,7 +946,7 @@ async def delete_single_agent_log(account_id: str, log_id: str):
     return {"status": "deleted", "id": log_id}
 
 
-@router.delete("/logs/{account_id}")
+@router.delete("/logs/{account_id}", dependencies=[Depends(verify_user)])
 async def delete_all_agent_logs(account_id: str):
     db = get_supabase()
     (

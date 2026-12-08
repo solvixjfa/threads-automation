@@ -3,11 +3,31 @@ import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import App from './App.vue'
 import router from './router'
+import { supabase } from './lib/supabase'
 import './assets/main.css'
 import './styles/theme.css'
 
 import en from './locales/en.json'
 import id from './locales/id.json'
+
+// Global fetch interceptor: otomatis menyertakan Supabase JWT pada setiap request ke Backend API
+const _origFetch = window.fetch.bind(window)
+window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+  const isBackendApi = url.includes('api.ixiera.online') || url.startsWith('/api/v1/')
+  if (isBackendApi) {
+    const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined))
+    if (!headers.has('Authorization')) {
+      const { data } = await supabase.auth.getSession()
+      const token = data?.session?.access_token
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`)
+      }
+    }
+    return _origFetch(input, { ...init, headers })
+  }
+  return _origFetch(input, init)
+}
 
 try {
   const savedLang = localStorage.getItem('app_lang') || 'en'

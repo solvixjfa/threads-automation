@@ -1,150 +1,157 @@
-# Auto-Generated Architecture Audit
+# ARCHITECTURE_AUTO.md — Auto-Generated Codebase Fact Sheet
+
+> Dihasilkan otomatis dari kode sumber aktual (`backend/`, `frontend/`, `landing/`, `supabase/`). Jangan diedit manual; jalankan `./audit.sh` untuk memperbarui.
 
 ## 1. Backend Environment Variables
+- `DUITKU_API_KEY`
+- `DUITKU_ENV`
+- `DUITKU_MERCHANT_CODE`
 - `GEMINI_API_KEY`
 - `GROQ_API_KEY`
 - `PAID_CREDITS`
 - `PAID_DAYS`
+- `PUBLIC_BACKEND_URL`
+- `PUBLIC_FRONTEND_URL`
 - `REMINDER_DAYS_BEFORE_EXPIRY`
 - `REPLY_MAX_PER_HOUR`
 - `RESEND_API_KEY`
 - `RESEND_FROM_EMAIL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SUPABASE_URL`
+- `SUPPORT_ADMIN_EMAIL`
 - `TRIAL_CREDITS`
 - `TRIAL_DAYS`
 
-## 2. Database Tables Used
+## 2. Database Tables (`schema: threads`)
 - `threads.account_insights_daily`
+- `threads.agent_jobs`
+- `threads.agent_logs`
+- `threads.agent_tg_drafts`
+- `threads.agent_web_messages`
+- `threads.agent_web_sessions`
+- `threads.ai_agents`
 - `threads.api_call_logs`
+- `threads.audit_logs`
 - `threads.auto_reply_logs`
 - `threads.auto_reply_settings`
 - `threads.brand_knowledge`
+- `threads.chat_messages`
+- `threads.chat_sessions`
+- `threads.content_scores`
 - `threads.credit_ledger`
+- `threads.crm_email_leads`
+- `threads.decrypted_secrets`
+- `threads.keyword_results`
+- `threads.keyword_watches`
+- `threads.notifications`
+- `threads.oauth_states`
+- `threads.outreach_campaigns`
+- `threads.outreach_logs`
+- `threads.payment_invoices`
 - `threads.post_history`
 - `threads.post_metrics`
 - `threads.posts`
+- `threads.profiles`
+- `threads.quota_usage`
 - `threads.replies`
 - `threads.scheduled_posts`
+- `threads.telegram_notification_logs`
+- `threads.telegram_notification_rules`
 - `threads.threads_accounts`
+- `threads.trending_cache`
 
-## 3. Database RPCs Used
+## 3. Database RPC Functions (`schema: threads`)
 - `threads.match_brand_knowledge()`
 - `threads.match_post_history()`
-- `threads.refund_credits()`
 - `threads.spend_credits()`
 
-## 4. Backend API Routes
-- `/adjust-credits`
-- `/analysis-status/{account_id}`
-- `/analyze`
-- `/backfill`
-- `/backfill-permalinks/{account_id}`
-- `/backfill-post-history`
-- `/best-time/{account_id}`
-- `/bulk-delete`
-- `/deep-analyze/{account_id}`
-- `/downgrade`
-- `/edit`
-- `/embed`
-- `/embed-batch`
-- `/extend`
-- `/followers/{account_id}`
-- `/force-sync`
-- `/generate-post`
-- `/generate-reply`
-- `/hook-performance/{account_id}`
-- `/import`
-- `/improve`
-- `/knowledge`
-- `/label-topics`
-- `/ledger/{account_id}`
-- `/length-performance/{account_id}`
-- `/list-models`
-- `/models/{provider}`
-- `/publish-reply`
-- `/recommendations/{account_id}`
-- `/repurpose`
-- `/retry`
-- `/score-draft`
-- `/sentiment-performance/{account_id}`
-- `/stats`
-- `/sync-replies`
-- `/token-stats`
-- `/topic-clusters/{account_id}`
-- `/upload-knowledge`
-- `/users`
-- `/{post_id}`
-
-## 5. File Structure
-### Backend (.py)
-- `backend/main.py`
-- `backend/app/core/config.py`
-- `backend/app/services/rag.py`
-- `backend/app/services/auto_reply.py`
-- `backend/app/services/importer.py`
-- `backend/app/services/leads.py`
-- `backend/app/services/comment_classifier.py`
-- `backend/app/services/comment_templates.py`
-- `backend/app/services/billing.py`
-- `backend/app/workers/replies.py`
-- `backend/app/api/v1/rag.py`
-- `backend/app/api/v1/history.py`
-- `backend/app/api/v1/leads.py`
-- `backend/app/api/v1/queue.py`
-- `backend/app/api/v1/analytics.py`
-- `backend/app/api/v1/admin.py`
-
-### Frontend (.vue)
-- `frontend/src/App.vue`
-- `frontend/src/components/BestTimeHeatmap.vue`
-- `frontend/src/components/NotifyOverlay.vue`
-- `frontend/src/components/AppSidebar.vue`
-- `frontend/src/components/BestTimeChip.vue`
-- `frontend/src/components/WorkerStatusCard.vue`
-- `frontend/src/components/LanguageSwitcher.vue`
-- `frontend/src/components/TemplateSettingsCard.vue`
-- `frontend/src/components/PasswordInput.vue`
-- `frontend/src/components/BottomNav.vue`
-- `frontend/src/components/GrowthChart.vue`
-- `frontend/src/components/DoughnutChart.vue`
-- `frontend/src/components/BestTimeChart.vue`
-- `frontend/src/components/BestTimeLineChart.vue`
-- `frontend/src/views/LoginView.vue`
-- `frontend/src/views/DashboardView.vue`
-- `frontend/src/views/ComposerView.vue`
-- `frontend/src/views/InboxView.vue`
-- `frontend/src/views/LandingView.vue`
-- `frontend/src/views/RepurposeView.vue`
-- `frontend/src/views/UpdatePasswordView.vue`
-- `frontend/src/views/PrivacyView.vue`
-- `frontend/src/views/TermsView.vue`
-- `frontend/src/views/DataDeletionView.vue`
-- `frontend/src/views/PricingView.vue`
-- `frontend/src/views/TutorialView.vue`
-- `frontend/src/components/ui/Spinner.vue`
-- `frontend/src/components/ui/Button.vue`
-- `frontend/src/components/ui/Card.vue`
-- `frontend/src/components/ui/Input.vue`
-- `frontend/src/components/ui/Textarea.vue`
-- `frontend/src/components/ui/Badge.vue`
-- `frontend/src/components/ui/EmptyState.vue`
-- `frontend/src/components/ui/Select.vue`
-- `frontend/src/views/content/ContentLayout.vue`
-- `frontend/src/views/content/QueueView.vue`
-- `frontend/src/views/analytics/AnalyticsLayout.vue`
-- `frontend/src/views/analytics/BestTimeView.vue`
-- `frontend/src/views/analytics/HookView.vue`
-- `frontend/src/views/analytics/LengthView.vue`
-- `frontend/src/views/analytics/TopicView.vue`
-- `frontend/src/views/analytics/SentimentView.vue`
-- `frontend/src/views/settings/SettingsLayout.vue`
-- `frontend/src/views/settings/AccountView.vue`
-- `frontend/src/views/settings/TemplateView.vue`
-- `frontend/src/views/settings/KnowledgeView.vue`
-- `frontend/src/views/settings/AiView.vue`
-- `frontend/src/views/settings/AutoReplyView.vue`
-- `frontend/src/views/settings/ProfileLayout.vue`
-- `frontend/src/views/admin/AdminLayout.vue`
-- `frontend/src/views/admin/AdminOverview.vue`
-- `frontend/src/views/admin/AdminUsers.vue`
+## 4. Full Backend API Endpoints
+- `GET   ` `/api/v1/admin/users` — `admin.py`
+- `POST  ` `/api/v1/admin/extend` — `admin.py`
+- `POST  ` `/api/v1/admin/adjust-credits` — `admin.py`
+- `GET   ` `/api/v1/admin/ledger/{account_id}` — `admin.py`
+- `POST  ` `/api/v1/admin/downgrade` — `admin.py`
+- `POST  ` `/api/v1/admin/force-sync` — `admin.py`
+- `GET   ` `/api/v1/admin/stats` — `admin.py`
+- `GET   ` `/api/v1/admin/token-stats` — `admin.py`
+- `GET   ` `/api/v1/agent/config/{account_id}` — `agent.py`
+- `POST  ` `/api/v1/agent/config` — `agent.py`
+- `POST  ` `/api/v1/agent/telegram/detect` — `agent.py`
+- `POST  ` `/api/v1/agent/telegram/detect-chat-id` — `agent.py`
+- `POST  ` `/api/v1/agent/telegram/test` — `agent.py`
+- `POST  ` `/api/v1/agent/telegram/webhook/{account_id}` — `agent.py`
+- `POST  ` `/api/v1/agent/bulk-generate` — `agent.py`
+- `GET   ` `/api/v1/agent/models` — `agent.py`
+- `GET   ` `/api/v1/agent/logs/{account_id}` — `agent.py`
+- `DELETE` `/api/v1/agent/logs/{account_id}/{log_id}` — `agent.py`
+- `DELETE` `/api/v1/agent/logs/{account_id}` — `agent.py`
+- `GET   ` `/api/v1/analytics/best-time/{account_id}` — `analytics.py`
+- `GET   ` `/api/v1/analytics/hook-performance/{account_id}` — `analytics.py`
+- `GET   ` `/api/v1/analytics/length-performance/{account_id}` — `analytics.py`
+- `GET   ` `/api/v1/analytics/topic-clusters/{account_id}` — `analytics.py`
+- `GET   ` `/api/v1/analytics/sentiment-performance/{account_id}` — `analytics.py`
+- `GET   ` `/api/v1/analytics/analysis-status/{account_id}` — `analytics.py`
+- `POST  ` `/api/v1/analytics/deep-analyze/{account_id}` — `analytics.py`
+- `POST  ` `/api/v1/analytics/backfill-permalinks/{account_id}` — `analytics.py`
+- `GET   ` `/api/v1/analytics/followers/{account_id}` — `analytics.py`
+- `GET   ` `/api/v1/analytics/overview/{account_id}` — `analytics.py`
+- `GET   ` `/api/v1/assistant/context/{account_id}` — `assistant.py`
+- `GET   ` `/api/v1/assistant/sessions/{session_id}/messages` — `assistant.py`
+- `POST  ` `/api/v1/assistant/sessions` — `assistant.py`
+- `POST  ` `/api/v1/assistant/chat` — `assistant.py`
+- `POST  ` `/api/v1/assistant/action/execute` — `assistant.py`
+- `POST  ` `/api/v1/assistant/action/cancel` — `assistant.py`
+- `GET   ` `/api/v1/assistant/notifications/{account_id}` — `assistant.py`
+- `POST  ` `/api/v1/assistant/notifications` — `assistant.py`
+- `POST  ` `/api/v1/assistant/notifications/send-report` — `assistant.py`
+- `POST  ` `/api/v1/chat/start` — `chat.py`
+- `POST  ` `/api/v1/chat/message` — `chat.py`
+- `GET   ` `/api/v1/chat/session/{session_id}` — `chat.py`
+- `GET   ` `/api/v1/chat/admin/sessions` — `chat.py`
+- `GET   ` `/api/v1/chat/admin/sessions/{session_id}/messages` — `chat.py`
+- `POST  ` `/api/v1/chat/admin/sessions/{session_id}/reply` — `chat.py`
+- `PATCH ` `/api/v1/chat/admin/sessions/{session_id}/status` — `chat.py`
+- `GET   ` `/api/v1/chat/admin/email-leads` — `chat.py`
+- `PATCH ` `/api/v1/chat/admin/email-leads/{lead_id}` — `chat.py`
+- `DELETE` `/api/v1/chat/admin/email-leads/{lead_id}` — `chat.py`
+- `POST  ` `/api/v1/history/import` — `history.py`
+- `POST  ` `/api/v1/leads/analyze` — `leads.py`
+- `GET   ` `/api/v1/leads/sync-replies` — `leads.py`
+- `POST  ` `/api/v1/leads/publish-reply` — `leads.py`
+- `POST  ` `/api/v1/payment/create-invoice` — `payment.py`
+- `GET   ` `/api/v1/payment/invoice/{order_id}` — `payment.py`
+- `POST  ` `/api/v1/payment/callback` — `payment.py`
+- `PUT   ` `/api/v1/queue/edit` — `queue.py`
+- `DELETE` `/api/v1/queue/{post_id}` — `queue.py`
+- `POST  ` `/api/v1/queue/bulk-delete` — `queue.py`
+- `POST  ` `/api/v1/queue/retry` — `queue.py`
+- `DELETE` `/api/v1/queue/{post_id}/threads` — `queue.py`
+- `GET   ` `/api/v1/rag/knowledge` — `rag.py`
+- `GET   ` `/api/v1/rag/list-models` — `rag.py`
+- `GET   ` `/api/v1/rag/models/{provider}` — `rag.py`
+- `GET   ` `/api/v1/rag/recommendations/{account_id}` — `rag.py`
+- `POST  ` `/api/v1/rag/embed` — `rag.py`
+- `POST  ` `/api/v1/rag/embed-batch` — `rag.py`
+- `POST  ` `/api/v1/rag/upload-knowledge` — `rag.py`
+- `POST  ` `/api/v1/rag/backfill` — `rag.py`
+- `POST  ` `/api/v1/rag/backfill-post-history` — `rag.py`
+- `POST  ` `/api/v1/rag/generate-reply` — `rag.py`
+- `POST  ` `/api/v1/rag/generate-post` — `rag.py`
+- `POST  ` `/api/v1/rag/repurpose` — `rag.py`
+- `POST  ` `/api/v1/rag/score-draft` — `rag.py`
+- `POST  ` `/api/v1/rag/improve` — `rag.py`
+- `POST  ` `/api/v1/rag/label-topics` — `rag.py`
+- `GET   ` `/api/v1/threads-extra/locations/search` — `threads_extra.py`
+- `GET   ` `/api/v1/threads-extra/mentions` — `threads_extra.py`
+- `POST  ` `/api/v1/threads-extra/mentions/generate-reply` — `threads_extra.py`
+- `POST  ` `/api/v1/threads-extra/mentions/reply` — `threads_extra.py`
+- `POST  ` `/api/v1/threads-extra/sync-account` — `threads_extra.py`
+- `GET   ` `/api/v1/trending/topics` — `trending.py`
+- `GET   ` `/api/v1/trending/discover` — `trending.py`
+- `GET   ` `/api/v1/trending/profile/{username}` — `trending.py`
+- `POST  ` `/api/v1/trending/generate-reply` — `trending.py`
+- `POST  ` `/api/v1/trending/reply` — `trending.py`
+- `GET   ` `/api/v1/trending/campaigns` — `trending.py`
+- `POST  ` `/api/v1/trending/campaigns` — `trending.py`
+- `POST  ` `/api/v1/trending/campaigns/run` — `trending.py`
+- `GET   ` `/api/v1/trending/logs` — `trending.py`
