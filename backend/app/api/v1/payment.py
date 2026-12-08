@@ -340,6 +340,7 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
         guide_en_html = _build_guide_html(payload.payment_method, "en", va_number, amount)
 
         subj = f"Informasi Pembayaran {method_label} - {merchant_order_id}"
+        duitku_link_html = f'<div style="margin-top:8px;font-size:11px;color:#52525b;">Atau buka halaman resmi Duitku: <a href="{payment_url}" style="color:#111;font-weight:600;">{payment_url}</a></div>' if payment_url else ""
         html_pending = f"""
         <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:14px;color:#111;background:#fff;">
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e4e4e7;padding-bottom:14px;margin-bottom:16px;">
@@ -362,7 +363,7 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
             <tr><td style="padding:8px 12px;color:#52525b;">Order ID</td><td style="padding:8px 12px;font-family:monospace;font-size:11px;">{merchant_order_id}</td></tr>
           </table>
 
-          <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-size:13px;font-weight:700;">Buka Halaman Pembayaran & Cek Status</a>{"<div style=\"margin-top:8px;font-size:11px;color:#52525b;\">Atau buka halaman resmi Duitku: <a href=\"" + payment_url + "\" style=\"color:#111;font-weight:600;\">" + payment_url + "</a></div>" if payment_url else ""}
+          <a href="{invoice_page_url}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-size:13px;font-weight:700;">Buka Halaman Pembayaran & Cek Status</a>{duitku_link_html}
 
           {guide_id_html}
 
