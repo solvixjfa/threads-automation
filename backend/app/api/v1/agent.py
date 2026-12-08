@@ -855,15 +855,72 @@ async def list_agent_models_alias(provider: str = "gemini"):
 
 
 @router.get("/logs/{account_id}")
-async def list_agent_logs_alias(account_id: str, limit: int = 20):
+async def list_agent_logs_alias(account_id: str, page: int = 1, limit: int = 5):
     db = get_supabase()
+    safe_limit = max(1, min(20, limit))
+    safe_page = max(1, page)
+    offset = (safe_page - 1) * safe_limit
+
+    acc_res = (
+        db.schema("threads")
+        .from_("threads_accounts")
+        .select("credit_balance, plan")
+        .eq("id", account_id)
+        .limit(1)
+        .execute()
+    )
+    remaining_tokens = int((acc_res.data[0] if acc_res.data else {}).get("credit_balance") or 0)
+
+    all_logs_res = (
+        db.schema("threads")
+        .from_("agent_logs")
+        .select("id, tokens_used")
+        .eq("account_id", account_id)
+        .execute()
+    )
+    all_rows = all_logs_res.data or []
+    total_logs = len(all_rows)
+    total_spent = sum(max(0, int(r.get("tokens_used") or 0)) for r in all_rows)
+
+    ledger_initial = 0
+    try:
+        led_res = (
+            db.schema("threads")
+            .from_("credit_ledger")
+            .select("delta, reason, created_at")
+            .eq("account_id", account_id)
+            .gt("delta", 0)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        if led_res.data:
+            ledger_initial = sum(int(x.get("delta") or 0) for x in led_res.data)
+    except Exception:
+        ledger_initial = 0
+
+    initial_tokens = max(ledger_initial, remaining_tokens + total_spent)
+    if ledger_initial > 0 and remaining_tokens + total_spent > ledger_initial:
+        initial_tokens = remaining_tokens + total_spent
+
     res = (
         db.schema("threads")
         .from_("agent_logs")
         .select("*")
         .eq("account_id", account_id)
         .order("created_at", desc=True)
-        .limit(max(1, min(100, limit)))
+        .range(offset, offset + safe_limit - 1)
         .execute()
     )
-    return {"logs": res.data or []}
+    total_pages = max(1, (total_logs + safe_limit - 1) // safe_limit)
+    return {
+        "logs": res.data or [],
+        "page": safe_page,
+        "limit": safe_limit,
+        "total": total_logs,
+        "total_pages": total_pages,
+        "token_summary": {
+            "initial_tokens": initial_tokens,
+            "total_spent_tokens": total_spent,
+            "remaining_tokens": remaining_tokens,
+        },
+    }
