@@ -417,13 +417,24 @@ async function fetchReplies() {
   customGeminiKey.value = account.custom_gemini_key || ''
   customGroqKey.value = account.custom_groq_key || ''
   if (account.ai_provider) aiProvider.value = account.ai_provider
-  await fetchModels()
+  // Jalankan fetchModels paralel di background agar tidak memblokir loading daftar komentar
+  fetchModels()
 
-  const { data: repliesRaw } = await supabase.schema('threads').from('replies').select('*').eq('account_id', account.id).order('replied_at', { ascending: false }).limit(100)
+  const { data: repliesRaw } = await supabase
+    .schema('threads')
+    .from('replies')
+    .select('id, threads_reply_id, author_username, text, replied_at, classification, sentiment, is_own, post_id')
+    .eq('account_id', account.id)
+    .order('replied_at', { ascending: false })
+    .limit(60)
 
   if (repliesRaw && repliesRaw.length > 0) {
     const replyIds = repliesRaw.map(r => r.id)
-    const { data: logsRaw } = await supabase.schema('threads').from('auto_reply_logs').select('*').in('reply_id', replyIds)
+    const { data: logsRaw } = await supabase
+      .schema('threads')
+      .from('auto_reply_logs')
+      .select('id, reply_id, final_text, status, llm_meta')
+      .in('reply_id', replyIds)
     const logsArray = logsRaw || []
 
     repliesData.value = repliesRaw.map(r => {

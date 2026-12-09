@@ -579,6 +579,7 @@ async function loadAllDashboardData(silent = false) {
     // 2. Sentiment Mix
     sentimentMix.value = { labels: [], values: [] }
     if (sRes.status === 'fulfilled' && sRes.value?.success && sRes.value?.data) {
+      try { localStorage.setItem(`ixiera_swr_v1_sentiment_${account.id}`, JSON.stringify({ ts: Date.now(), data: sRes.value })) } catch {}
       const valid = sRes.value.data.filter((d: any) => d.count > 0)
       if (valid.length > 0) {
         const sentMap: any = { positive: t('analytics.sent_positive'), neutral: t('analytics.sent_neutral'), negative: t('analytics.sent_negative') }
