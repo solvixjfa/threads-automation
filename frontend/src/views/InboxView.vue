@@ -268,6 +268,7 @@ import { useNotify } from '../composables/useNotify'
 import { useI18n } from 'vue-i18n'
 import { Badge, Select } from '../components/ui'
 import { useAccountStore } from '../stores/accounts'
+import { readSwrCache, writeSwrCache } from '../utils/swrCache'
 
 const accountStore = useAccountStore()
 import { MessageSquare, RefreshCw, Search, Inbox, AlertTriangle, MessagesSquare, History, Clock, Sparkles, Send, EyeOff , AtSign } from 'lucide-vue-next'
@@ -400,7 +401,14 @@ async function safeSaveLog(payload: any) {
 }
 
 async function fetchReplies() {
-  loading.value = true
+  const cachedId = accountStore.activeAccountId
+  const cachedReplies = cachedId ? readSwrCache<any[]>(`inbox_${cachedId}`) : null
+  if (cachedReplies) {
+    repliesData.value = cachedReplies
+    loading.value = false
+  } else {
+    loading.value = true
+  }
   const account = await accountStore.ensureActiveAccount()
   if (!account) { loading.value = false; return }
 
@@ -426,6 +434,7 @@ async function fetchReplies() {
     })
   } else { repliesData.value = [] }
 
+  writeSwrCache(`inbox_${account.id}`, repliesData.value)
   selectedIds.value.clear()
   loading.value = false
 }

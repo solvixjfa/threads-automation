@@ -77,6 +77,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { supabase } from '../../lib/supabase'
 import { useI18n } from 'vue-i18n'
 import { useAccountStore } from '../../stores/accounts'
+import { readSwrCache, writeSwrCache } from '../../utils/swrCache'
 
 const accountStore = useAccountStore()
 import { Card, Button, EmptyState } from '../../components/ui'

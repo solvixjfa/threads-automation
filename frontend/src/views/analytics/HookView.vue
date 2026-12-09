@@ -103,6 +103,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { supabase } from '../../lib/supabase'
 import { useI18n } from 'vue-i18n'
 import { useAccountStore } from '../../stores/accounts'
+import { readSwrCache, writeSwrCache } from '../../utils/swrCache'
 
 const accountStore = useAccountStore()
 import { Card, Badge, Button, EmptyState } from '../../components/ui'
@@ -140,8 +141,18 @@ function catLabel(type: string): string {
   return t(key)
 }
 
+function applyHookPayload(resData: any) {
+  data.value = resData.data || []
+  bestInsight.value = resData.best_insight || null
+  benchmark.value = resData.benchmark || null
+  totalPosts.value = resData.total_posts || 0
+  confidence.value = resData.confidence || 'low'
+}
+
 async function loadData() {
-  loading.value = true
+  const cachedId = accountStore.activeAccountId
+  const cached = cachedId ? readSwrCache<any>(`hook_${cachedId}`) : null
+  if (cached) { applyHookPayload(cached); loading.value = false } else { loading.value = true }
   error.value = ''
   try {
     const acc = await accountStore.ensureActiveAccount()
@@ -149,11 +160,8 @@ async function loadData() {
     const res = await fetch(`https://api.ixiera.online/api/v1/analytics/hook-performance/${acc.id}`)
     const resData = await res.json()
     if (!res.ok) throw new Error(resData.detail || 'Failed to load')
-    data.value = resData.data || []
-    bestInsight.value = resData.best_insight || null
-    benchmark.value = resData.benchmark || null
-    totalPosts.value = resData.total_posts || 0
-    confidence.value = resData.confidence || 'low'
+    applyHookPayload(resData)
+    writeSwrCache(`hook_${acc.id}`, resData)
   } catch (err: any) {
     error.value = err.message
   } finally {

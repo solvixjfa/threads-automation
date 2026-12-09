@@ -136,7 +136,8 @@ export const useAccountStore = defineStore('accounts', () => {
     if (loading.value && !force) return accounts.value
     loading.value = true
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) {
         accounts.value = []
         initialized.value = true

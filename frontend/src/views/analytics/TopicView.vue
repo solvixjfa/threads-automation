@@ -102,6 +102,7 @@ import { supabase } from '../../lib/supabase'
 import { useNotify } from '../../composables/useNotify'
 import { useI18n } from 'vue-i18n'
 import { useAccountStore } from '../../stores/accounts'
+import { readSwrCache, writeSwrCache } from '../../utils/swrCache'
 
 const accountStore = useAccountStore()
 import { Card, Badge, Button, EmptyState } from '../../components/ui'
@@ -149,6 +150,9 @@ function createWithTopic(topic: string) {
 }
 
 async function loadData() {
+  const cachedId = accountStore.activeAccountId
+  const cachedTopics = cachedId ? readSwrCache<any[]>(`topics_${cachedId}`) : null
+  if (cachedTopics) { data.value = cachedTopics; loading.value = false }
   try {
     const acc = await accountStore.ensureActiveAccount() as any
     if (!acc) return
@@ -180,6 +184,7 @@ async function loadData() {
         }
       }
     }
+    if (data.value.length > 0) writeSwrCache(`topics_${acc.id}`, data.value)
   } catch (err) {
     console.error(err)
   } finally {

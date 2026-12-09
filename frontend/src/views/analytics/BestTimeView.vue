@@ -165,6 +165,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { supabase } from '../../lib/supabase'
 import { useI18n } from 'vue-i18n'
 import { useAccountStore } from '../../stores/accounts'
+import { readSwrCache, writeSwrCache } from '../../utils/swrCache'
 
 const accountStore = useAccountStore()
 import { Card, Badge, Button, EmptyState } from '../../components/ui'
@@ -235,8 +236,19 @@ function scheduleAt(slot: any) {
   window.location.href = `/content/create?scheduled=${encodeURIComponent(isoLocal)}`
 }
 
+function applyBestTimePayload(data: any) {
+  matrix.value = data.matrix || Array(7).fill(0).map(() => Array(24).fill(0))
+  topSlots.value = data.top_slots || []
+  nextBest.value = data.next_best || null
+  benchmark.value = data.benchmark || null
+  totalPosts.value = data.total_posts || 0
+  confidence.value = data.confidence || 'low'
+}
+
 async function loadData() {
-  loading.value = true
+  const cachedId = accountStore.activeAccountId
+  const cached = cachedId ? readSwrCache<any>(`best_time_${cachedId}`) : null
+  if (cached) { applyBestTimePayload(cached); loading.value = false } else { loading.value = true }
   error.value = ''
   try {
     const acc = await accountStore.ensureActiveAccount()
@@ -244,12 +256,8 @@ async function loadData() {
     const res = await fetch(`https://api.ixiera.online/api/v1/analytics/best-time/${acc.id}`)
     const data = await res.json()
     if (!res.ok) throw new Error(data.detail)
-    matrix.value = data.matrix || Array(7).fill(0).map(() => Array(24).fill(0))
-    topSlots.value = data.top_slots || []
-    nextBest.value = data.next_best || null
-    benchmark.value = data.benchmark || null
-    totalPosts.value = data.total_posts || 0
-    confidence.value = data.confidence || 'low'
+    applyBestTimePayload(data)
+    writeSwrCache(`best_time_${acc.id}`, data)
   } catch (err: any) { error.value = err.message } finally { loading.value = false }
 }
 watch(

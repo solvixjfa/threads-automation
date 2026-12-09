@@ -95,6 +95,7 @@
 - `POST  ` `/api/v1/analytics/backfill-permalinks/{account_id}` — `analytics.py`
 - `GET   ` `/api/v1/analytics/followers/{account_id}` — `analytics.py`
 - `GET   ` `/api/v1/analytics/overview/{account_id}` — `analytics.py`
+- `POST  ` `/api/v1/analytics/invalidate-cache/{account_id}` — `analytics.py`
 - `GET   ` `/api/v1/assistant/context/{account_id}` — `assistant.py`
 - `GET   ` `/api/v1/assistant/sessions/{session_id}/messages` — `assistant.py`
 - `POST  ` `/api/v1/assistant/sessions` — `assistant.py`
