@@ -61,16 +61,16 @@
     <!-- TABS -->
     <div class="w-full border-b theme-border pb-0 overflow-x-auto hide-scrollbar">
       <div class="flex items-center gap-5 w-max pb-3">
-        <button @click="activeTab = 'review'" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('review')">
+        <button @click="activeTab = 'review'; displayLimit = 5" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('review')">
           <Inbox class="w-3.5 h-3.5" /> {{ $t('comments.tab_review') }} ({{ reviewCount }})
         </button>
-        <button @click="activeTab = 'priority'" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('priority')">
+        <button @click="activeTab = 'priority'; displayLimit = 5" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('priority')">
           <AlertTriangle class="w-3.5 h-3.5" /> {{ $t('comments.tab_priority') }} ({{ priorityCount }})
         </button>
-        <button @click="activeTab = 'conversation'" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('conversation')">
+        <button @click="activeTab = 'conversation'; displayLimit = 5" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('conversation')">
           <MessagesSquare class="w-3.5 h-3.5" /> {{ $t('comments.tab_conversation') }} ({{ conversationCount }})
         </button>
-        <button @click="activeTab = 'history'" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('history')">
+        <button @click="activeTab = 'history'; displayLimit = 5" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('history')">
           <History class="w-3.5 h-3.5" /> {{ $t('comments.tab_history') }} ({{ historyCount }})
         </button>
         <button @click="switchToMentions" class="text-xs font-bold transition whitespace-nowrap pb-1 border-b-2 -mb-[13px] flex items-center gap-1.5 hover:theme-text" :class="tabClass('mentions')">
@@ -214,6 +214,12 @@
           </button>
         </div>
       </div>
+
+      <div v-if="remainingCount > 0" class="pt-2 flex justify-center">
+        <button @click="displayLimit += 5" class="btn btn-secondary btn-sm w-full sm:w-auto">
+          Load More (+{{ Math.min(remainingCount, 5) }} dari {{ remainingCount }} tersisa)
+        </button>
+      </div>
     </div>
 
     <div v-else class="card overflow-hidden">
@@ -288,6 +294,7 @@ const isSyncing = ref(false)
 const approvingId = ref<string | null>(null)
 const generatingId = ref<string | null>(null)
 const activeTab = ref<'review' | 'priority' | 'conversation' | 'history' | 'mentions'>('review')
+const displayLimit = ref(5)
 const mentionsList = ref<any[]>([])
 const loadingMentions = ref(false)
 const generatingMentionId = ref<string | null>(null)
@@ -327,12 +334,12 @@ const priorityReplies = computed(() => repliesData.value.filter(r => !r.is_own &
 const conversationReplies = computed(() => repliesData.value.filter(r => !r.is_own && !isProcessed(r)).sort(sortByNewest))
 const historyReplies = computed(() => repliesData.value.filter(r => !r.is_own && (r.log_status === 'sent' || r.log_status === 'skipped')).sort(sortByNewest).slice(0, 5))
 
-const reviewCount = computed(() => Math.min(reviewReplies.value.length, 5))
-const priorityCount = computed(() => Math.min(priorityReplies.value.length, 5))
-const conversationCount = computed(() => Math.min(conversationReplies.value.length, 5))
+const reviewCount = computed(() => reviewReplies.value.length)
+const priorityCount = computed(() => priorityReplies.value.length)
+const conversationCount = computed(() => conversationReplies.value.length)
 const historyCount = computed(() => historyReplies.value.length)
 
-const currentReplies = computed(() => {
+const filteredRepliesAll = computed(() => {
   let base: any[] = []
   if (activeTab.value === 'review') base = reviewReplies.value
   else if (activeTab.value === 'priority') base = priorityReplies.value
@@ -348,8 +355,11 @@ const currentReplies = computed(() => {
     else base = base.filter(r => r.classification === filterCategory.value)
   }
 
-  return base.slice(0, 5)
+  return base
 })
+
+const currentReplies = computed(() => filteredRepliesAll.value.slice(0, displayLimit.value))
+const remainingCount = computed(() => Math.max(0, filteredRepliesAll.value.length - currentReplies.value.length))
 
 const emptyMessage = computed(() => {
   if (searchQuery.value || filterCategory.value !== 'all') return t('comments.no_data')
