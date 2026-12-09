@@ -413,7 +413,7 @@ async function safeSaveLog(payload: any) {
 async function fetchReplies() {
   const cachedId = accountStore.activeAccountId
   const cachedReplies = cachedId ? readSwrCache<any[]>(`inbox_${cachedId}`) : null
-  if (cachedReplies) {
+  if (cachedReplies && cachedReplies.length > 0) {
     repliesData.value = cachedReplies
     loading.value = false
   } else {
@@ -430,20 +430,26 @@ async function fetchReplies() {
   // Jalankan fetchModels paralel di background agar tidak memblokir loading daftar komentar
   fetchModels()
 
-  const { data: repliesRaw } = await supabase
+  const { data: repliesRaw, error: repliesErr } = await supabase
     .schema('threads')
     .from('replies')
-    .select('id, account_id, threads_reply_id, author_username, text, media_url, replied_at, classification, sentiment, is_lead, is_own, post_id')
+    .select('*')
     .eq('account_id', account.id)
     .order('replied_at', { ascending: false })
     .limit(60)
+
+  if (repliesErr) {
+    console.error('Failed to fetch replies:', repliesErr)
+    loading.value = false
+    return
+  }
 
   if (repliesRaw && repliesRaw.length > 0) {
     const replyIds = repliesRaw.map(r => r.id)
     const { data: logsRaw } = await supabase
       .schema('threads')
       .from('auto_reply_logs')
-      .select('id, reply_id, final_text, status, llm_meta')
+      .select('*')
       .in('reply_id', replyIds)
     const logsArray = logsRaw || []
 
