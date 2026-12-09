@@ -203,6 +203,9 @@
         </div>
 
         <div class="flex justify-end items-center gap-2 md:gap-3 ml-0 md:ml-7">
+          <button v-if="item.log_id" @click="cancelOrDeleteLog(item)" :disabled="isBulkProcessing" class="btn btn-ghost btn-sm flex items-center gap-1">
+            <X class="w-3.5 h-3.5" /> Cancel
+          </button>
           <button @click="skipReply(item)" :disabled="isBulkProcessing" class="btn btn-ghost btn-sm">{{ $t('comments.ignore') }}</button>
           <button @click="approveAndPublish(item)" :disabled="approvingId === item.id || !item.draftText || isBulkProcessing" class="btn btn-primary btn-sm">
             <span v-if="approvingId === item.id" class="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
@@ -225,9 +228,14 @@
               <span class="text-[10px] font-bold uppercase tracking-wide theme-text">@{{ item.author_username }}</span>
               <Badge :variant="historyBadgeVariant(item)">{{ historyBadgeLabel(item) }}</Badge>
             </div>
-            <span class="text-[10px] md:text-xs theme-text-muted shrink-0 flex items-center gap-1">
-              <Clock class="w-3 h-3" /> {{ formatDate(item.replied_at) }}
-            </span>
+            <div class="flex items-center gap-3">
+              <span class="text-[10px] md:text-xs theme-text-muted shrink-0 flex items-center gap-1">
+                <Clock class="w-3 h-3" /> {{ formatDate(item.replied_at) }}
+              </span>
+              <button @click="cancelOrDeleteLog(item)" class="text-[11px] font-bold theme-text-muted hover:theme-text flex items-center gap-1 transition">
+                <Trash2 class="w-3.5 h-3.5" /> Hapus
+              </button>
+            </div>
           </div>
           <p class="text-xs theme-text-muted italic whitespace-pre-wrap break-words">{{ item.text }}</p>
           <p v-if="item.draftText" class="text-xs font-medium p-3 rounded-lg theme-bg-sec border theme-border mt-2 whitespace-pre-wrap break-words">{{ item.draftText }}</p>
@@ -271,7 +279,7 @@ import { useAccountStore } from '../stores/accounts'
 import { readSwrCache, writeSwrCache } from '../utils/swrCache'
 
 const accountStore = useAccountStore()
-import { MessageSquare, RefreshCw, Search, Inbox, AlertTriangle, MessagesSquare, History, Clock, Sparkles, Send, EyeOff , AtSign } from 'lucide-vue-next'
+import { MessageSquare, RefreshCw, Search, Inbox, AlertTriangle, MessagesSquare, History, Clock, Sparkles, Send, EyeOff, AtSign, Trash2, X } from 'lucide-vue-next'
 
 const { showToast, askConfirm } = useNotify()
 const { t } = useI18n()
@@ -312,18 +320,20 @@ const AUTO_REPLY_CATEGORIES = ['praise', 'neutral', 'question']
 
 function isProcessed(r: any) { return r.log_status === 'sent' || r.log_status === 'skipped' }
 
-const reviewReplies = computed(() => repliesData.value.filter(r => !r.is_own && (r.log_status === 'pending_review' || r.log_status === 'approved')))
-const priorityReplies = computed(() => repliesData.value.filter(r => !r.is_own && (r.is_lead || r.classification === 'question') && !isProcessed(r)).sort((a, b) => new Date(b.replied_at).getTime() - new Date(a.replied_at).getTime()))
-const conversationReplies = computed(() => repliesData.value.filter(r => !r.is_own && !isProcessed(r)))
-const historyReplies = computed(() => repliesData.value.filter(r => !r.is_own && (r.log_status === 'sent' || r.log_status === 'skipped')))
+const sortByNewest = (a: any, b: any) => new Date(b.replied_at).getTime() - new Date(a.replied_at).getTime()
 
-const reviewCount = computed(() => reviewReplies.value.length)
-const priorityCount = computed(() => priorityReplies.value.length)
-const conversationCount = computed(() => conversationReplies.value.length)
+const reviewReplies = computed(() => repliesData.value.filter(r => !r.is_own && (r.log_status === 'pending_review' || r.log_status === 'approved')).sort(sortByNewest))
+const priorityReplies = computed(() => repliesData.value.filter(r => !r.is_own && (r.is_lead || r.classification === 'question') && !isProcessed(r)).sort(sortByNewest))
+const conversationReplies = computed(() => repliesData.value.filter(r => !r.is_own && !isProcessed(r)).sort(sortByNewest))
+const historyReplies = computed(() => repliesData.value.filter(r => !r.is_own && (r.log_status === 'sent' || r.log_status === 'skipped')).sort(sortByNewest).slice(0, 5))
+
+const reviewCount = computed(() => Math.min(reviewReplies.value.length, 5))
+const priorityCount = computed(() => Math.min(priorityReplies.value.length, 5))
+const conversationCount = computed(() => Math.min(conversationReplies.value.length, 5))
 const historyCount = computed(() => historyReplies.value.length)
 
 const currentReplies = computed(() => {
-  let base = []
+  let base: any[] = []
   if (activeTab.value === 'review') base = reviewReplies.value
   else if (activeTab.value === 'priority') base = priorityReplies.value
   else if (activeTab.value === 'conversation') base = conversationReplies.value
@@ -338,7 +348,7 @@ const currentReplies = computed(() => {
     else base = base.filter(r => r.classification === filterCategory.value)
   }
 
-  return base
+  return base.slice(0, 5)
 })
 
 const emptyMessage = computed(() => {
@@ -423,7 +433,7 @@ async function fetchReplies() {
   const { data: repliesRaw } = await supabase
     .schema('threads')
     .from('replies')
-    .select('id, threads_reply_id, author_username, text, replied_at, classification, sentiment, is_own, post_id')
+    .select('id, account_id, threads_reply_id, author_username, text, media_url, replied_at, classification, sentiment, is_lead, is_own, post_id')
     .eq('account_id', account.id)
     .order('replied_at', { ascending: false })
     .limit(60)
@@ -491,6 +501,27 @@ async function generateAIDraft(item: any) {
     if (savedData) { item.log_id = savedData.id; item.log_status = savedData.status }
     return true
   } catch (err: any) { showToast('AI Failed: ' + err.message, 'error'); return false } finally { generatingId.value = null }
+}
+
+async function cancelOrDeleteLog(item: any) {
+  try {
+    if (item.log_id) {
+      const { error } = await supabase.schema('threads').from('auto_reply_logs').delete().eq('id', item.log_id)
+      if (error) throw error
+    } else if (item.id) {
+      await supabase.schema('threads').from('auto_reply_logs').delete().eq('reply_id', item.id)
+    }
+    item.log_id = null
+    item.draftText = ''
+    item.draft_mode = null
+    item.log_status = 'unprocessed'
+    if (currentAccountId.value) {
+      writeSwrCache(`inbox_${currentAccountId.value}`, repliesData.value)
+    }
+    showToast('Draft / history berhasil dibatalkan & dihapus.', 'info')
+  } catch (err: any) {
+    showToast('Gagal menghapus: ' + (err.message || 'Unknown error'), 'error')
+  }
 }
 
 async function skipReply(item: any) {
