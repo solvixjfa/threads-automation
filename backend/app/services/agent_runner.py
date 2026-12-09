@@ -1,5 +1,6 @@
 import asyncio
 import json
+import random
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -211,7 +212,7 @@ async def _generate_single_batch(
     model_name: Optional[str],
     context_text: str,
     avoid_list: List[str],
-    max_output_tokens: int = 3600,
+    max_output_tokens: int = 8192,
     post_format: str = "auto",
 ) -> tuple[List[str], int]:
     account_id = account["id"]
@@ -570,9 +571,27 @@ async def execute_bulk_generate_and_schedule(
 
     gemini_embed_key = account.get("custom_gemini_key") or GEMINI_API_KEY
     context_text = ""
-    if gemini_embed_key:
+    if source_action == "autopilot_fill":
         try:
-            k_docs = await search_knowledge(account_id, topic, limit=2, api_key=gemini_embed_key)
+            all_kb_res = (
+                db.schema("threads")
+                .from_("brand_knowledge")
+                .select("category, title, content")
+                .eq("account_id", account_id)
+                .limit(30)
+                .execute()
+            )
+            all_kb = all_kb_res.data or []
+            if all_kb:
+                picked = random.sample(all_kb, min(3, len(all_kb)))
+                context_text = "\n".join(
+                    [f"- [{k.get('category') or 'general'} | {k.get('title')}]: {k.get('content')}" for k in picked]
+                )
+        except Exception:
+            context_text = ""
+    elif gemini_embed_key:
+        try:
+            k_docs = await search_knowledge(account_id, topic, limit=3, api_key=gemini_embed_key)
             context_text = "\n".join([f"- [{k.get('title')}]: {k.get('content')}" for k in k_docs])
         except Exception:
             context_text = ""
@@ -602,7 +621,7 @@ async def execute_bulk_generate_and_schedule(
     err_msg = None
 
     while remaining > 0:
-        batch_size = min(10, remaining)
+        batch_size = min(5, remaining)
         try:
             tx_ref = check_and_spend(account_id, "generate")
             batch_posts, used_tokens = await _generate_single_batch(

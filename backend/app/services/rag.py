@@ -126,7 +126,8 @@ async def store_knowledge(account_id: str, title: str, content: str, category: s
     db = get_supabase()
     acc_res = db.schema("threads").from_("threads_accounts").select("custom_gemini_key").eq("id", account_id).limit(1).execute()
     api_key = acc_res.data[0].get("custom_gemini_key") if acc_res.data and acc_res.data[0].get("custom_gemini_key") else GEMINI_KEY
-    embedding = generate_embedding(content, api_key)
+    embed_text = f"[{category}] {title}: {content}".strip()
+    embedding = generate_embedding(embed_text, api_key)
     data = {"account_id": account_id, "title": title, "content": content, "category": category, "embedding": embedding}
     res = db.schema("threads").from_("brand_knowledge").insert(data).execute()
     return res.data
