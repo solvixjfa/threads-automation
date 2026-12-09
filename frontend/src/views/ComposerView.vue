@@ -803,7 +803,7 @@ async function schedulePost() {
         status: 'scheduled', share_to_instagram: i === 0 ? shareToInstagram.value : false, parent_id: parentId, sequence_number: i + 1, idempotency_key: crypto.randomUUID()
       }).select().single()                                                  
       if (insertError) throw insertError                                 
-      if (i === 0) parentId = insertedPart.id
+      parentId = insertedPart.id
     }                                                              
     
     showToast(`Scheduled ${partsToSchedule.length} thread(s)!`, 'success')

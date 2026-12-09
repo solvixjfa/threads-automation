@@ -685,18 +685,26 @@ async def execute_bulk_generate_and_schedule(
         total_parts_scheduled += 1
 
         if root_id and len(stack_parts) > 1:
+            prev_id = root_id
             for seq_idx, part_txt in enumerate(stack_parts[1:], start=2):
-                child_rows_to_insert.append({
-                    "account_id": account_id,
-                    "text": part_txt,
-                    "scheduled_for": slot_dt.isoformat(),
-                    "media": None,
-                    "status": "scheduled",
-                    "share_to_instagram": False,
-                    "parent_id": root_id,
-                    "sequence_number": seq_idx,
-                    "idempotency_key": str(uuid.uuid4()),
-                })
+                child_res = (
+                    db.schema("threads")
+                    .from_("scheduled_posts")
+                    .insert({
+                        "account_id": account_id,
+                        "text": part_txt,
+                        "scheduled_for": slot_dt.isoformat(),
+                        "media": None,
+                        "status": "scheduled",
+                        "share_to_instagram": False,
+                        "parent_id": prev_id,
+                        "sequence_number": seq_idx,
+                        "idempotency_key": str(uuid.uuid4()),
+                    })
+                    .execute()
+                )
+                if child_res.data:
+                    prev_id = child_res.data[0]["id"]
                 total_parts_scheduled += 1
 
         preview_items.append({

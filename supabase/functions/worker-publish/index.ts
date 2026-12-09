@@ -87,6 +87,7 @@ serve(async (req) => {
           posted_at: new Date().toISOString(),
         }, { onConflict: "threads_media_id" });
 
+        if (replyToMediaId) await new Promise((r) => setTimeout(r, 2500));
         results.push({ post_id: post.id, status: "published", media_id: pubData.id });
       } catch (err: any) {
         const isFailedPermanently = (post.attempts || 1) >= 5;
