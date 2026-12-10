@@ -5,44 +5,104 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-xl font-bold tracking-tight">Visual Studio</h1>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded border theme-border theme-bg-sec theme-text-muted">2X RETINA HD</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded border theme-border theme-bg-sec theme-text-muted">
+            {{ studioMode === 'video' ? 'REELS / TIKTOK ENGINE' : '2X RETINA HD' }}
+          </span>
         </div>
         <p class="text-xs theme-text-muted mt-0.5">
-          6 gaya desain editorial, sinkron antrean terjadwal &amp; utasan stack. Klik teks di poster untuk edit langsung.
+          {{ studioMode === 'video'
+            ? 'Ubah utasan stack jadi klip video 9:16 dengan musik latar untuk Reels, TikTok & Threads Video.'
+            : '6 gaya desain editorial, sinkron antrean terjadwal & utasan stack. Klik teks di poster untuk edit langsung.' }}
         </p>
       </div>
 
+      <!-- ACTION BUTTONS -->
       <div class="flex flex-wrap items-center gap-2">
-        <Button
-          variant="primary"
-          size="sm"
+        <template v-if="studioMode === 'poster'">
+          <Button
+            variant="primary"
+            size="sm"
+            type="button"
+            @click="attachToComposer"
+            :loading="isRendering"
+          >
+            <Sparkles class="w-3.5 h-3.5 mr-1.5" />
+            {{ isRendering ? 'Merender...' : 'Lampirkan ke Composer' }}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            type="button"
+            @click="exportSinglePNG"
+            :disabled="isRendering"
+          >
+            <Download class="w-3.5 h-3.5 mr-1.5" />
+            Download PNG
+          </Button>
+          <Button
+            v-if="slides.length > 1"
+            variant="secondary"
+            size="sm"
+            type="button"
+            @click="exportAllPNGs"
+            :disabled="isRendering"
+          >
+            Export Semua ({{ slides.length }})
+          </Button>
+        </template>
+
+        <template v-else>
+          <Button
+            variant="primary"
+            size="sm"
+            type="button"
+            @click="renderAndAttachVideo"
+            :loading="isVideoRendering"
+          >
+            <Film class="w-3.5 h-3.5 mr-1.5" />
+            {{ isVideoRendering ? `Merender ${videoProgress}%...` : 'Render & Lampirkan Video' }}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            type="button"
+            @click="renderAndDownloadVideo"
+            :disabled="isVideoRendering"
+          >
+            <Download class="w-3.5 h-3.5 mr-1.5" />
+            Download Video
+          </Button>
+        </template>
+      </div>
+    </div>
+
+    <!-- MODE SWITCHER: POSTER PNG vs REELS VIDEO -->
+    <div class="card p-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex rounded-xl p-1 border theme-border theme-bg-sec">
+        <button
           type="button"
-          @click="attachToComposer"
-          :loading="isRendering"
+          @click="switchStudioMode('poster')"
+          class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5"
+          :class="studioMode === 'poster' ? 'bg-[var(--text)] text-[var(--bg)] shadow-sm' : 'theme-text-muted'"
         >
-          <Sparkles class="w-3.5 h-3.5 mr-1.5" />
-          {{ isRendering ? 'Merender...' : 'Lampirkan ke Composer' }}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
+          <ImageIcon class="w-3.5 h-3.5" />
+          <span>Poster PNG (Story / Feed)</span>
+        </button>
+        <button
           type="button"
-          @click="exportSinglePNG"
-          :disabled="isRendering"
+          @click="switchStudioMode('video')"
+          class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5"
+          :class="studioMode === 'video' ? 'bg-[var(--text)] text-[var(--bg)] shadow-sm' : 'theme-text-muted'"
         >
-          <Download class="w-3.5 h-3.5 mr-1.5" />
-          Download PNG
-        </Button>
-        <Button
-          v-if="slides.length > 1"
-          variant="secondary"
-          size="sm"
-          type="button"
-          @click="exportAllPNGs"
-          :disabled="isRendering"
-        >
-          Export Semua ({{ slides.length }})
-        </Button>
+          <Video class="w-3.5 h-3.5" />
+          <span>Reels / TikTok Video (9:16)</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 text-[11px] font-mono theme-text-muted">
+        <span>{{ slides.length }} Scene</span>
+        <span>•</span>
+        <span>Est. {{ totalVideoDuration.toFixed(1) }}s</span>
       </div>
     </div>
 
@@ -66,10 +126,93 @@
       <span v-else class="text-xs theme-text-muted">Belum ada antrean terjadwal aktif.</span>
     </div>
 
-    <!-- PILIHAN 6 DESAIN VISUAL -->
-    <div class="card p-3 space-y-3">
-      <div class="flex items-center justify-between">
-        <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">Gaya Desain (6 Template)</span>
+    <!-- ================================================================== -->
+    <!-- KONTROL KHUSUS VIDEO REELS / TIKTOK                                -->
+    <!-- ================================================================== -->
+    <div v-if="studioMode === 'video'" class="card p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Preset Musik -->
+        <div class="space-y-1">
+          <div class="text-[10px] font-bold uppercase tracking-wider theme-text-muted flex items-center gap-1.5">
+            <Music class="w-3 h-3" />
+            <span>Musik Latar &amp; Beat Sync</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              v-for="m in musicPresets"
+              :key="m.id"
+              type="button"
+              @click="selectedMusic = m.id"
+              class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition"
+              :class="selectedMusic === m.id
+                ? 'bg-[var(--text)] text-[var(--bg)] border-transparent'
+                : 'theme-bg-sec theme-border theme-text-muted hover:theme-text'"
+            >
+              {{ m.label }}
+            </button>
+
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition"
+              :class="selectedMusic === 'custom' ? 'bg-emerald-500/15 border-emerald-500 text-emerald-400' : 'theme-border theme-text-muted hover:theme-text'"
+            >
+              <Upload class="w-3 h-3" />
+              <span>{{ customAudioName ? smartTruncate(customAudioName, 18) : 'Upload MP3' }}</span>
+              <input type="file" accept="audio/*" class="hidden" @change="handleCustomAudioUpload" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Durasi per Slide & Theme -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg p-1 border theme-border theme-bg-sec">
+            <button
+              v-for="sec in [2.5, 3.5, 4.5]"
+              :key="sec"
+              type="button"
+              @click="secondsPerSlide = sec"
+              class="px-2 py-1 rounded text-xs font-semibold transition"
+              :class="secondsPerSlide === sec ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            >
+              {{ sec }}s/part
+            </button>
+          </div>
+
+          <div class="inline-flex rounded-lg p-1 border theme-border theme-bg-sec">
+            <button
+              type="button"
+              @click="currentTheme = 'light'"
+              class="px-2.5 py-1 rounded text-xs font-semibold transition"
+              :class="currentTheme === 'light' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            >
+              Light
+            </button>
+            <button
+              type="button"
+              @click="currentTheme = 'dark'"
+              class="px-2.5 py-1 rounded text-xs font-semibold transition"
+              :class="currentTheme === 'dark' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            >
+              Dark
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gaya Motion & Aksen Warna -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t theme-border">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider theme-text-muted mr-1">Gaya Klip:</span>
+          <button
+            v-for="mt in motionStyles"
+            :key="mt.id"
+            type="button"
+            @click="selectedMotion = mt.id"
+            class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition"
+            :class="selectedMotion === mt.id ? 'bg-[var(--text)] text-[var(--bg)] border-transparent' : 'theme-bg-sec theme-border theme-text-muted'"
+          >
+            {{ mt.label }}
+          </button>
+        </div>
+
         <div class="flex items-center gap-1.5">
           <span class="text-[10px] theme-text-muted mr-1">Aksen:</span>
           <button
@@ -84,117 +227,138 @@
           ></button>
         </div>
       </div>
-
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-        <button
-          v-for="tpl in designTemplates"
-          :key="tpl.id"
-          type="button"
-          @click="currentLayout = tpl.id"
-          class="p-2.5 rounded-xl border text-left transition flex flex-col justify-between gap-1"
-          :class="currentLayout === tpl.id
-            ? 'bg-[var(--text)] text-[var(--bg)] border-transparent shadow-sm'
-            : 'theme-bg-sec theme-border hover:border-[var(--border-strong)]'"
-        >
-          <span class="text-[10px] font-mono opacity-60">{{ tpl.code }}</span>
-          <span class="text-xs font-bold leading-tight">{{ tpl.name }}</span>
-          <span class="text-[10px] opacity-75 leading-tight">{{ tpl.tag }}</span>
-        </button>
-      </div>
     </div>
 
-    <!-- TOOLBAR KONTROL & FITUR -->
-    <div class="card p-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- Format -->
-        <div class="inline-flex rounded-lg p-1 border theme-border theme-bg-sec">
+    <!-- ================================================================== -->
+    <!-- KONTROL KHUSUS POSTER PNG                                          -->
+    <!-- ================================================================== -->
+    <template v-else>
+      <!-- PILIHAN 6 DESAIN VISUAL -->
+      <div class="card p-3 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">Gaya Desain (6 Template)</span>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] theme-text-muted mr-1">Aksen:</span>
+            <button
+              v-for="acc in accentPresets"
+              :key="acc.id"
+              type="button"
+              @click="currentAccent = acc.id"
+              :title="acc.label"
+              class="w-4 h-4 rounded-full border transition-transform"
+              :class="currentAccent === acc.id ? 'scale-125 ring-2 ring-offset-1 ring-zinc-400' : 'opacity-70 hover:opacity-100'"
+              :style="{ backgroundColor: acc.swatch, borderColor: 'rgba(255,255,255,0.3)' }"
+            ></button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <button
+            v-for="tpl in designTemplates"
+            :key="tpl.id"
             type="button"
-            @click="currentFormat = 'story'"
-            class="px-2.5 py-1 rounded text-xs font-semibold transition"
-            :class="currentFormat === 'story' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            @click="currentLayout = tpl.id"
+            class="p-2.5 rounded-xl border text-left transition flex flex-col justify-between gap-1"
+            :class="currentLayout === tpl.id
+              ? 'bg-[var(--text)] text-[var(--bg)] border-transparent shadow-sm'
+              : 'theme-bg-sec theme-border hover:border-[var(--border-strong)]'"
           >
-            Story 9:16
+            <span class="text-[10px] font-mono opacity-60">{{ tpl.code }}</span>
+            <span class="text-xs font-bold leading-tight">{{ tpl.name }}</span>
+            <span class="text-[10px] opacity-75 leading-tight">{{ tpl.tag }}</span>
           </button>
+        </div>
+      </div>
+
+      <!-- TOOLBAR KONTROL -->
+      <div class="card p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg p-1 border theme-border theme-bg-sec">
+            <button
+              type="button"
+              @click="currentFormat = 'story'"
+              class="px-2.5 py-1 rounded text-xs font-semibold transition"
+              :class="currentFormat === 'story' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            >
+              Story 9:16
+            </button>
+            <button
+              type="button"
+              @click="currentFormat = 'feed'"
+              class="px-2.5 py-1 rounded text-xs font-semibold transition"
+              :class="currentFormat === 'feed' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            >
+              Feed 4:5
+            </button>
+          </div>
+
+          <div class="inline-flex rounded-lg p-1 border theme-border theme-bg-sec">
+            <button
+              type="button"
+              @click="currentTheme = 'light'"
+              class="px-2.5 py-1 rounded text-xs font-semibold transition"
+              :class="currentTheme === 'light' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            >
+              Light
+            </button>
+            <button
+              type="button"
+              @click="currentTheme = 'dark'"
+              class="px-2.5 py-1 rounded text-xs font-semibold transition"
+              :class="currentTheme === 'dark' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            >
+              Dark
+            </button>
+          </div>
+
           <button
             type="button"
-            @click="currentFormat = 'feed'"
-            class="px-2.5 py-1 rounded text-xs font-semibold transition"
-            :class="currentFormat === 'feed' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            @click="autoHighlight = !autoHighlight"
+            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5"
+            :class="autoHighlight ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'theme-border theme-text-muted'"
           >
-            Feed 4:5
+            <Highlighter class="w-3.5 h-3.5" />
+            <span>Highlight: {{ autoHighlight ? 'ON' : 'OFF' }}</span>
+          </button>
+
+          <button
+            type="button"
+            @click="showSafeZone = !showSafeZone"
+            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5"
+            :class="showSafeZone ? 'bg-sky-500/15 border-sky-500/50 text-sky-400' : 'theme-border theme-text-muted'"
+          >
+            <ScanLine class="w-3.5 h-3.5" />
+            <span>Safe-Zone: {{ showSafeZone ? 'ON' : 'OFF' }}</span>
           </button>
         </div>
 
-        <!-- Theme -->
-        <div class="inline-flex rounded-lg p-1 border theme-border theme-bg-sec">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            @click="currentTheme = 'light'"
-            class="px-2.5 py-1 rounded text-xs font-semibold transition"
-            :class="currentTheme === 'light' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            @click="autoSplitToCarousel"
+            class="px-2.5 py-1.5 rounded-lg border theme-border text-xs font-semibold theme-text-muted hover:theme-text transition flex items-center gap-1.5"
           >
-            Light
+            <Scissors class="w-3.5 h-3.5" />
+            <span>Auto-Pecah Slide</span>
           </button>
+
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border theme-border text-xs font-medium cursor-pointer hover:theme-bg-hover transition">
+            <ImagePlus class="w-3.5 h-3.5" />
+            <span>Sisipkan Foto</span>
+            <input type="file" accept="image/*" class="hidden" @change="handleCustomImage" />
+          </label>
+
           <button
+            v-if="customImages[currentIndex]"
             type="button"
-            @click="currentTheme = 'dark'"
-            class="px-2.5 py-1 rounded text-xs font-semibold transition"
-            :class="currentTheme === 'dark' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
+            @click="delete customImages[currentIndex]"
+            class="text-xs underline theme-text-muted hover:theme-text"
           >
-            Dark
+            Hapus Foto
           </button>
         </div>
-
-        <!-- Smart Highlight -->
-        <button
-          type="button"
-          @click="autoHighlight = !autoHighlight"
-          class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5"
-          :class="autoHighlight ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'theme-border theme-text-muted'"
-        >
-          <Highlighter class="w-3.5 h-3.5" />
-          <span>Highlight: {{ autoHighlight ? 'ON' : 'OFF' }}</span>
-        </button>
-
-        <!-- Safe-Zone Simulator -->
-        <button
-          type="button"
-          @click="showSafeZone = !showSafeZone"
-          class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5"
-          :class="showSafeZone ? 'bg-sky-500/15 border-sky-500/50 text-sky-400' : 'theme-border theme-text-muted'"
-        >
-          <ScanLine class="w-3.5 h-3.5" />
-          <span>Safe-Zone: {{ showSafeZone ? 'ON' : 'OFF' }}</span>
-        </button>
       </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          @click="autoSplitToCarousel"
-          class="px-2.5 py-1.5 rounded-lg border theme-border text-xs font-semibold theme-text-muted hover:theme-text transition flex items-center gap-1.5"
-        >
-          <Scissors class="w-3.5 h-3.5" />
-          <span>Auto-Pecah Slide</span>
-        </button>
-
-        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border theme-border text-xs font-medium cursor-pointer hover:theme-bg-hover transition">
-          <ImagePlus class="w-3.5 h-3.5" />
-          <span>Sisipkan Foto</span>
-          <input type="file" accept="image/*" class="hidden" @change="handleCustomImage" />
-        </label>
-
-        <button
-          v-if="customImages[currentIndex]"
-          type="button"
-          @click="delete customImages[currentIndex]"
-          class="text-xs underline theme-text-muted hover:theme-text"
-        >
-          Hapus Foto
-        </button>
-      </div>
-    </div>
+    </template>
 
     <!-- SLIDE TABS (Utasan Multi-Part) -->
     <div class="flex items-center gap-2 overflow-x-auto pb-1">
@@ -202,7 +366,7 @@
         v-for="(slide, idx) in slides"
         :key="idx"
         type="button"
-        @click="currentIndex = idx"
+        @click="selectSlideForPreview(idx)"
         class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition"
         :class="currentIndex === idx ? 'bg-[var(--text)] text-[var(--bg)] border-transparent' : 'theme-bg-sec theme-border theme-text-muted'"
       >
@@ -225,8 +389,49 @@
       </button>
     </div>
 
-    <!-- STAGE ARTBOARD -->
-    <div class="flex flex-col items-center justify-center py-2">
+    <!-- ================================================================== -->
+    <!-- STAGE 1: REELS / TIKTOK LIVE CANVAS PREVIEW                        -->
+    <!-- ================================================================== -->
+    <div v-if="studioMode === 'video'" class="flex flex-col items-center justify-center py-2 space-y-3">
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          @click="toggleVideoPreviewPlay"
+          class="px-4 py-1.5 rounded-full text-xs font-bold border theme-border theme-bg-sec hover:theme-bg-hover transition flex items-center gap-1.5"
+        >
+          <component :is="isPreviewPlaying ? Pause : Play" class="w-3.5 h-3.5" />
+          <span>{{ isPreviewPlaying ? 'Pause Preview' : 'Play Preview + Musik' }}</span>
+        </button>
+        <span class="text-[11px] font-mono theme-text-muted">1080 × 1920 PX • 9:16 REELS / TIKTOK</span>
+      </div>
+
+      <!-- Progress Bar Render jika sedang merekam -->
+      <div v-if="isVideoRendering" class="w-full max-w-[360px] space-y-1">
+        <div class="w-full h-2 rounded-full overflow-hidden theme-bg-sec border theme-border">
+          <div class="h-full bg-emerald-500 transition-all duration-150" :style="{ width: `${videoProgress}%` }"></div>
+        </div>
+        <p class="text-[11px] text-center font-mono theme-text-muted">
+          Merekam frame &amp; audio... {{ videoProgress }}% (jangan tutup halaman)
+        </p>
+      </div>
+
+      <div
+        class="relative shadow-2xl rounded-2xl overflow-hidden border theme-border bg-black"
+        :style="{ width: `${Math.round(1080 * previewScale)}px`, height: `${Math.round(1920 * previewScale)}px` }"
+      >
+        <canvas
+          ref="videoCanvasRef"
+          width="1080"
+          height="1920"
+          class="w-full h-full block"
+        ></canvas>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- STAGE 2: POSTER PNG ARTBOARD                                       -->
+    <!-- ================================================================== -->
+    <div v-else class="flex flex-col items-center justify-center py-2">
       <div class="text-[11px] font-mono theme-text-muted mb-3">
         {{ currentFormat === 'story' ? '1080 × 1920 PX (STORY 9:16)' : '1080 × 1350 PX (FEED 4:5)' }} • KLIK TEKS UNTUK EDIT LANGSUNG
       </div>
@@ -246,16 +451,14 @@
           ]"
           :style="{ transform: `scale(${previewScale})` }"
         >
-          <!-- Background khusus Aurora Glass -->
           <div v-if="currentLayout === 'aurora'" class="aurora-mesh"></div>
 
-          <!-- SAFE-ZONE UI OVERLAY -->
           <div v-if="showSafeZone && !isRendering" class="safe-zone-overlay">
             <div class="safe-top">AREA UI INSTAGRAM STORY (AVATAR &amp; BAR WAKTU)</div>
             <div class="safe-bottom">AREA KOLOM BALAS &amp; TOMBOL SHARE BAWAH</div>
           </div>
 
-          <!-- HEADER POSTER (Fix whitespace-nowrap agar badge tidak pernah turun baris) -->
+          <!-- HEADER POSTER -->
           <header class="flex items-center justify-between gap-4 pb-6 border-b relative z-10" style="border-color: var(--border-hairline);">
             <div class="flex items-center gap-4 min-w-0">
               <div class="w-16 h-16 rounded-full overflow-hidden flex items-center justify-center font-bold text-2xl border-2 shrink-0" style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--accent-color);">
@@ -287,9 +490,7 @@
             </div>
           </header>
 
-          <!-- ============================================================ -->
-          <!-- DESAIN 1: SWISS EDITORIAL (Proporsi Tajam & Dual Cards Utuh) -->
-          <!-- ============================================================ -->
+          <!-- DESAIN 1: SWISS EDITORIAL -->
           <div v-if="currentLayout === 'editorial'" class="flex-1 flex flex-col justify-between relative z-10" :class="currentFormat === 'feed' ? 'my-5' : 'my-7'">
             <div class="space-y-6">
               <h1
@@ -300,7 +501,6 @@
                 v-html="formatHighlightedHtml(currentSlide.headline)"
               ></h1>
 
-              <!-- Pill Handle Bar -->
               <div class="rounded-2xl px-7 py-4 border flex items-center justify-between gap-4" style="background-color: var(--bg-card); border-color: var(--border-hairline);">
                 <span class="font-bold whitespace-nowrap" style="font-size: 28px;">{{ displayHandle }}</span>
                 <span class="font-tech text-lg font-bold px-5 py-2 rounded-xl whitespace-nowrap shrink-0" style="background-color: var(--accent-color); color: var(--accent-fg);">
@@ -318,12 +518,10 @@
               ></p>
             </div>
 
-            <!-- Jika user sisipkan foto custom -->
             <div v-if="customImages[currentIndex]" class="rounded-3xl overflow-hidden border my-4" style="border-color: var(--border-strong); height: 440px;">
               <img :src="customImages[currentIndex]" class="w-full h-full object-cover" />
             </div>
 
-            <!-- Dual Tilted Thread Cards (Dengan pemotongan kalimat utuh tanpa terpotong di tengah kata) -->
             <div v-else class="grid grid-cols-2 gap-7 pt-5 pb-2 items-stretch">
               <div
                 class="rounded-[28px] p-8 border flex flex-col justify-between shadow-xl"
@@ -377,13 +575,10 @@
             </div>
           </div>
 
-          <!-- ============================================================ -->
-          <!-- DESAIN 2: THREADS NATIVE CARD (Dengan Thread Connector Line) -->
-          <!-- ============================================================ -->
+          <!-- DESAIN 2: THREADS NATIVE CARD -->
           <div v-else-if="currentLayout === 'thread'" class="flex-1 flex flex-col justify-center relative z-10 my-6">
             <div class="rounded-[40px] p-11 border-2 shadow-2xl" style="background-color: var(--bg-card); border-color: var(--border-strong);">
               <div class="flex gap-6">
-                <!-- Kolom Kiri: Avatar + Garis Utasan Vertikal -->
                 <div class="flex flex-col items-center shrink-0">
                   <div class="w-20 h-20 rounded-full overflow-hidden flex items-center justify-center font-bold text-3xl border-2" style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--accent-color);">
                     <img v-if="avatarDataUrl" :src="avatarDataUrl" class="w-full h-full object-cover" />
@@ -395,7 +590,6 @@
                   </div>
                 </div>
 
-                <!-- Kolom Kanan: Konten Post -->
                 <div class="flex-1 min-w-0 space-y-6 pb-2">
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2.5 min-w-0">
@@ -434,9 +628,7 @@
             </div>
           </div>
 
-          <!-- ============================================================ -->
-          <!-- DESAIN 3: KINETIC MANIFESTO (Bold Editorial Poster)          -->
-          <!-- ============================================================ -->
+          <!-- DESAIN 3: KINETIC MANIFESTO -->
           <div v-else-if="currentLayout === 'brutalist'" class="flex-1 flex flex-col justify-between relative z-10 my-6">
             <div class="flex items-center justify-between">
               <div class="px-6 py-3 font-tech text-xl font-bold uppercase tracking-wider border-4 whitespace-nowrap" style="background-color: var(--accent-color); color: var(--accent-fg); border-color: var(--border-strong);">
@@ -477,9 +669,7 @@
             </div>
           </div>
 
-          <!-- ============================================================ -->
-          <!-- DESAIN 4: GLASSMORPHISM STUDIO (Modern Keynote Card)         -->
-          <!-- ============================================================ -->
+          <!-- DESAIN 4: GLASSMORPHISM STUDIO -->
           <div v-else-if="currentLayout === 'aurora'" class="flex-1 flex flex-col justify-center relative z-10 my-6">
             <div class="glass-panel rounded-[44px] p-12 space-y-8">
               <div class="inline-flex items-center gap-3 px-5 py-2.5 rounded-full border whitespace-nowrap" style="border-color: var(--border-hairline); background-color: rgba(255,255,255,0.1);">
@@ -521,9 +711,7 @@
             </div>
           </div>
 
-          <!-- ============================================================ -->
-          <!-- DESAIN 5: BLUEPRINT SPEC (Dokumentasi & Ringkasan Terstruktur)-->
-          <!-- ============================================================ -->
+          <!-- DESAIN 5: BLUEPRINT SPEC -->
           <div v-else-if="currentLayout === 'terminal'" class="flex-1 flex flex-col justify-between relative z-10 my-6">
             <div class="rounded-[32px] border-2 overflow-hidden flex-1 flex flex-col justify-between shadow-xl" style="background-color: var(--bg-card); border-color: var(--border-strong);">
               <div class="px-8 py-5 border-b flex items-center justify-between gap-4" style="background-color: var(--bg-subtle); border-color: var(--border-hairline);">
@@ -583,9 +771,7 @@
             </div>
           </div>
 
-          <!-- ============================================================ -->
-          <!-- DESAIN 6: MONOGRAPH MAGAZINE (Editorial Majalah 2 Kolom)     -->
-          <!-- ============================================================ -->
+          <!-- DESAIN 6: MONOGRAPH MAGAZINE -->
           <div v-else class="flex-1 flex flex-col justify-between relative z-10 my-6">
             <div class="border-b-2 pb-7" style="border-color: var(--border-strong);">
               <div class="flex items-center justify-between font-tech text-base font-bold uppercase tracking-widest mb-4" style="color: var(--accent-color);">
@@ -652,10 +838,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { toPng, toBlob } from 'html-to-image'
-import { Sparkles, Download, ImagePlus, Highlighter, ScanLine, Scissors } from 'lucide-vue-next'
+import {
+  Sparkles, Download, ImagePlus, Highlighter, ScanLine, Scissors,
+  Image as ImageIcon, Video, Film, Music, Upload, Play, Pause
+} from 'lucide-vue-next'
 import Button from '../../components/ui/Button.vue'
 import { useComposerStore } from '../../stores/composer'
 import { useAccountStore } from '../../stores/accounts'
@@ -679,7 +868,10 @@ const router = useRouter()
 const composerStore = useComposerStore()
 const accountStore = useAccountStore()
 
+const studioMode = ref<'poster' | 'video'>('poster')
 const artboardRef = ref<HTMLElement | null>(null)
+const videoCanvasRef = ref<HTMLCanvasElement | null>(null)
+
 const currentIndex = ref(0)
 const currentFormat = ref<'story' | 'feed'>('story')
 const currentTheme = ref<'light' | 'dark'>('light')
@@ -693,10 +885,38 @@ const previewScale = ref(0.36)
 const displayHandle = ref('@ixiera.id')
 const displayName = ref('')
 const avatarDataUrl = ref<string>('')
+const avatarImgEl = ref<HTMLImageElement | null>(null)
 const customImages = reactive<Record<number, string>>({})
 
 const threadStacks = ref<ThreadStack[]>([])
 const selectedStackIndex = ref(0)
+
+// State khusus Reels / TikTok Video Engine
+const selectedMusic = ref<'lofi' | 'focus' | 'upbeat' | 'none' | 'custom'>('lofi')
+const selectedMotion = ref<'kinetic' | 'zoom' | 'card'>('kinetic')
+const secondsPerSlide = ref<number>(3.5)
+const customAudioBuffer = ref<AudioBuffer | null>(null)
+const customAudioName = ref<string>('')
+const isPreviewPlaying = ref(false)
+const isVideoRendering = ref(false)
+const videoProgress = ref(0)
+
+let previewRafId: number | null = null
+let previewStartTime = 0
+let previewAudioCtx: AudioContext | null = null
+
+const musicPresets = [
+  { id: 'lofi' as const, label: 'Lo-Fi Chill (92 BPM)', bpm: 92 },
+  { id: 'focus' as const, label: 'Deep Ambient (84 BPM)', bpm: 84 },
+  { id: 'upbeat' as const, label: 'Upbeat Pulse (114 BPM)', bpm: 114 },
+  { id: 'none' as const, label: 'Tanpa Musik', bpm: 90 }
+]
+
+const motionStyles = [
+  { id: 'kinetic' as const, label: 'Kinetic Slide-Up' },
+  { id: 'zoom' as const, label: 'Smooth Ken Burns' },
+  { id: 'card' as const, label: 'Threads Card Pop' }
+]
 
 const designTemplates = [
   { id: 'editorial' as const, code: '01', name: 'Swiss Editorial', tag: 'Serif + Dual Cards' },
@@ -708,11 +928,11 @@ const designTemplates = [
 ]
 
 const accentPresets = [
-  { id: 'mono' as const, label: 'Monochrome', swatch: '#18181b' },
-  { id: 'emerald' as const, label: 'Emerald', swatch: '#10b981' },
-  { id: 'amber' as const, label: 'Amber Gold', swatch: '#f59e0b' },
-  { id: 'cobalt' as const, label: 'Cobalt Blue', swatch: '#3b82f6' },
-  { id: 'crimson' as const, label: 'Crimson', swatch: '#ef4444' }
+  { id: 'mono' as const, label: 'Monochrome', swatch: '#18181b', hex: '#141414' },
+  { id: 'emerald' as const, label: 'Emerald', swatch: '#10b981', hex: '#10b981' },
+  { id: 'amber' as const, label: 'Amber Gold', swatch: '#f59e0b', hex: '#f59e0b' },
+  { id: 'cobalt' as const, label: 'Cobalt Blue', swatch: '#3b82f6', hex: '#3b82f6' },
+  { id: 'crimson' as const, label: 'Crimson', swatch: '#ef4444', hex: '#ef4444' }
 ]
 
 const avatarInitials = computed(() => {
@@ -720,7 +940,8 @@ const avatarInitials = computed(() => {
   return clean.slice(0, 2).toUpperCase() || 'IX'
 })
 
-// Pemotong teks cerdas: tidak pernah memotong di tengah kata dan menghapus URL mentah
+const totalVideoDuration = computed(() => slides.value.length * secondsPerSlide.value)
+
 function smartTruncate(text: string, maxLen: number): string {
   const withoutUrls = (text || '')
     .replace(/https?:\/\/[^\s]+/gi, '')
@@ -728,13 +949,11 @@ function smartTruncate(text: string, maxLen: number): string {
     .trim()
   if (withoutUrls.length <= maxLen) return withoutUrls
 
-  // Coba potong di akhir kalimat pertama jika pas
   const firstSentence = withoutUrls.match(/^(.+?[.!?])(?:\s|$)/)
   if (firstSentence && firstSentence[1].length >= 24 && firstSentence[1].length <= maxLen) {
     return firstSentence[1]
   }
 
-  // Potong tepat di spasi terakhir sebelum maxLen
   const cut = withoutUrls.slice(0, maxLen)
   const lastSpace = cut.lastIndexOf(' ')
   if (lastSpace > maxLen * 0.5) {
@@ -785,14 +1004,13 @@ function parseTextToSlide(text: string): SlideItem {
 
 const slides = ref<SlideItem[]>([
   parseTextToSlide(
-    'Masukin Threads usahamu.\n\nPostingan dan utasan berantai otomatis terhubung dan siap diubah jadi visual Story.'
+    'Masukin Threads usahamu.\n\nPostingan dan utasan berantai otomatis terhubung dan siap diubah jadi visual Story & Reels.'
   )
 ])
 
 const currentSlide = computed(() => slides.value[currentIndex.value] || slides.value[0])
 const nativeHeight = computed(() => (currentFormat.value === 'feed' ? 1350 : 1920))
 
-// Bersihkan baris CTA link mentah di bagian bawah agar poster tetap bersih
 const cleanSubtext = computed(() => {
   return currentSlide.value.subtext
     .split('\n')
@@ -801,7 +1019,6 @@ const cleanSubtext = computed(() => {
     .trim()
 })
 
-// Isi 2 kartu miring bawah dengan pemotongan kalimat utuh (smartTruncate) & bebas URL mentah
 const previewCardLeft = computed(() => {
   const next1 = slides.value[currentIndex.value + 1]
   if (next1) {
@@ -865,7 +1082,7 @@ const dynamicCardTextSize = computed(() => {
 })
 
 function updateScale() {
-  const maxW = Math.min(window.innerWidth - 40, 420)
+  const maxW = Math.min(window.innerWidth - 40, 400)
   previewScale.value = Math.max(0.24, maxW / 1080)
 }
 
@@ -894,6 +1111,19 @@ async function imageUrlToDataUrl(url: string): Promise<string> {
   } catch {
     return ''
   }
+}
+
+function preloadAvatarImage(dataUrl: string) {
+  if (!dataUrl) {
+    avatarImgEl.value = null
+    return
+  }
+  const img = new Image()
+  img.onload = () => {
+    avatarImgEl.value = img
+    if (studioMode.value === 'video') drawVideoFrame(currentIndex.value * secondsPerSlide.value)
+  }
+  img.src = dataUrl
 }
 
 function addSlide() {
@@ -973,6 +1203,10 @@ async function applyStackToArtboard(stack: ThreadStack) {
       if (dataUrl) customImages[i] = dataUrl
     }
   }
+  if (studioMode.value === 'video') {
+    await nextTick()
+    drawVideoFrame(0)
+  }
 }
 
 async function loadFromStackSelection() {
@@ -1026,6 +1260,667 @@ function buildThreadStacks(rows: any[]): ThreadStack[] {
 
   return stacks
 }
+
+// ============================================================================
+// REELS / TIKTOK VIDEO ENGINE (HTML5 Canvas 60fps + Web Audio Synth/MP3)
+// ============================================================================
+
+async function handleCustomAudioUpload(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    const arrBuf = await file.arrayBuffer()
+    const ctx = new AudioContext()
+    const decoded = await ctx.decodeAudioData(arrBuf)
+    customAudioBuffer.value = decoded
+    customAudioName.value = file.name
+    selectedMusic.value = 'custom'
+    await ctx.close()
+  } catch {
+    alert('Gagal membaca file audio. Pastikan format MP3/WAV/M4A valid.')
+  } finally {
+    input.value = ''
+  }
+}
+
+function stopVideoPreview() {
+  isPreviewPlaying.value = false
+  if (previewRafId !== null) {
+    cancelAnimationFrame(previewRafId)
+    previewRafId = null
+  }
+  if (previewAudioCtx) {
+    previewAudioCtx.close().catch(() => {})
+    previewAudioCtx = null
+  }
+}
+
+async function switchStudioMode(mode: 'poster' | 'video') {
+  stopVideoPreview()
+  studioMode.value = mode
+  if (mode === 'video') {
+    // Jika hanya 1 slide panjang, otomatis pecah jadi scene klip agar video Reels dinamis
+    if (slides.value.length === 1 && slides.value[0].rawText.split(/\n+/).filter(Boolean).length > 1) {
+      autoSplitToCarousel()
+    }
+    await nextTick()
+    drawVideoFrame(0)
+  }
+}
+
+function selectSlideForPreview(idx: number) {
+  currentIndex.value = idx
+  if (studioMode.value === 'video') {
+    stopVideoPreview()
+    drawVideoFrame(idx * secondsPerSlide.value + 0.4)
+  }
+}
+
+// Helper Canvas: Rounded Rect & Word Wrap
+function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.lineTo(x + w - r, y)
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r)
+  ctx.lineTo(x + w, y + h - r)
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+  ctx.lineTo(x + r, y + h)
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r)
+  ctx.lineTo(x, y + r)
+  ctx.quadraticCurveTo(x, y, x + r, y)
+  ctx.closePath()
+}
+
+function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const clean = (text || '').replace(/https?:\/\/[^\s]+/gi, '').replace(/\*/g, '').trim()
+  if (!clean) return []
+  const paragraphs = clean.split('\n')
+  const lines: string[] = []
+
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/).filter(Boolean)
+    if (words.length === 0) continue
+    let currentLine = words[0]
+    for (let i = 1; i < words.length; i++) {
+      const testLine = currentLine + ' ' + words[i]
+      if (ctx.measureText(testLine).width <= maxWidth) {
+        currentLine = testLine
+      } else {
+        lines.push(currentLine)
+        currentLine = words[i]
+      }
+    }
+    lines.push(currentLine)
+  }
+  return lines
+}
+
+function drawVideoFrame(elapsedSec: number) {
+  const canvas = videoCanvasRef.value
+  if (!canvas) return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const W = 1080
+  const H = 1920
+  const totalSlides = Math.max(1, slides.value.length)
+  const slideDur = secondsPerSlide.value
+  const totalDur = totalSlides * slideDur
+  const clampedTime = Math.min(elapsedSec, totalDur - 0.001)
+
+  const slideIdx = Math.min(totalSlides - 1, Math.floor(clampedTime / slideDur))
+  const localT = clampedTime - slideIdx * slideDur
+  const slideProgress = Math.min(1, Math.max(0, localT / slideDur))
+
+  // Ease-out cubic untuk transisi masuk (0 -> 0.45 detik pertama)
+  const enterRatio = Math.min(1, localT / 0.45)
+  const easeOut = 1 - Math.pow(1 - enterRatio, 3)
+
+  // Beat pulse ringan
+  const presetObj = musicPresets.find(m => m.id === selectedMusic.value)
+  const bpm = presetObj ? presetObj.bpm : 92
+  const beatPhase = ((elapsedSec * bpm) / 60) % 1
+  const beatBounce = selectedMusic.value !== 'none' ? Math.exp(-beatPhase * 6) * 0.014 : 0
+
+  const isDark = currentTheme.value === 'dark'
+  const accentObj = accentPresets.find(a => a.id === currentAccent.value) || accentPresets[0]
+  const accentHex = currentAccent.value === 'mono' ? (isDark ? '#F6F5F0' : '#141414') : accentObj.hex
+  const accentFg = currentAccent.value === 'mono' ? (isDark ? '#0B0B0B' : '#F6F5F0') : '#FFFFFF'
+
+  const bgCanvas = isDark ? '#0B0B0B' : '#F6F5F0'
+  const bgCard = isDark ? '#141414' : '#FFFFFF'
+  const textPrimary = isDark ? '#F6F5F0' : '#141414'
+  const textSecondary = isDark ? '#B5B4AE' : '#484844'
+  const borderColor = isDark ? '#2A2A2A' : '#D4D2C8'
+
+  ctx.save()
+
+  // 1. Background + Subtle Ken Burns / Grid Drift
+  ctx.fillStyle = bgCanvas
+  ctx.fillRect(0, 0, W, H)
+
+  // Ambient Radial Glow halus
+  const grad = ctx.createRadialGradient(
+    W * (0.3 + 0.2 * Math.sin(elapsedSec * 0.5)),
+    H * (0.25 + 0.1 * Math.cos(elapsedSec * 0.4)),
+    80,
+    W * 0.5,
+    H * 0.5,
+    1100
+  )
+  grad.addColorStop(0, isDark ? 'rgba(59,130,246,0.14)' : 'rgba(59,130,246,0.08)')
+  grad.addColorStop(1, 'transparent')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, W, H)
+
+  // Dot Grid bergerak perlahan
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(20,20,20,0.07)'
+  const driftX = (elapsedSec * 14) % 36
+  const driftY = (elapsedSec * 14) % 36
+  for (let gx = -36 + driftX; gx < W + 36; gx += 36) {
+    for (let gy = -36 + driftY; gy < H + 36; gy += 36) {
+      ctx.beginPath()
+      ctx.arc(gx, gy, 1.6, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  // 2. Top Story Progress Bar (IG / TikTok Style)
+  const barTop = 64
+  const barGap = 12
+  const barMargin = 64
+  const barTotalW = W - barMargin * 2
+  const singleBarW = (barTotalW - barGap * (totalSlides - 1)) / totalSlides
+
+  for (let i = 0; i < totalSlides; i++) {
+    const bx = barMargin + i * (singleBarW + barGap)
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(20,20,20,0.14)'
+    roundRectPath(ctx, bx, barTop, singleBarW, 8, 4)
+    ctx.fill()
+
+    const fillW = i < slideIdx ? singleBarW : i === slideIdx ? singleBarW * slideProgress : 0
+    if (fillW > 0) {
+      ctx.fillStyle = accentHex
+      roundRectPath(ctx, bx, barTop, fillW, 8, 4)
+      ctx.fill()
+    }
+  }
+
+  // 3. Header Profil Threads
+  const headerY = 120
+  ctx.save()
+  // Avatar bulat
+  ctx.beginPath()
+  ctx.arc(104, headerY + 34, 34, 0, Math.PI * 2)
+  ctx.closePath()
+  ctx.fillStyle = isDark ? '#F6F5F0' : '#141414'
+  ctx.fill()
+  if (avatarImgEl.value) {
+    ctx.save()
+    ctx.clip()
+    ctx.drawImage(avatarImgEl.value, 70, headerY, 68, 68)
+    ctx.restore()
+  } else {
+    ctx.fillStyle = isDark ? '#0B0B0B' : '#F6F5F0'
+    ctx.font = 'bold 26px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(avatarInitials.value, 104, headerY + 35)
+  }
+
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = textPrimary
+  ctx.font = 'bold 34px system-ui, -apple-system, sans-serif'
+  ctx.fillText(displayHandle.value, 158, headerY + 32)
+
+  ctx.fillStyle = textSecondary
+  ctx.font = '500 22px monospace'
+  ctx.fillText(displayName.value || 'Threads Creator', 158, headerY + 62)
+
+  // Badge Part Kanan Atas
+  const badgeText = totalSlides > 1 ? `PART ${String(slideIdx + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}` : 'THREADS'
+  ctx.font = 'bold 22px monospace'
+  const badgeW = ctx.measureText(badgeText).width + 52
+  const badgeX = W - 64 - badgeW
+  ctx.fillStyle = bgCard
+  roundRectPath(ctx, badgeX, headerY + 6, badgeW, 54, 27)
+  ctx.fill()
+  ctx.strokeStyle = borderColor
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.fillStyle = textSecondary
+  ctx.textAlign = 'center'
+  ctx.fillText(badgeText, badgeX + badgeW / 2, headerY + 41)
+  ctx.restore()
+
+  // 4. Main Animated Content Stage
+  const slide = slides.value[slideIdx] || slides.value[0]
+  const zoomScale = selectedMotion.value === 'zoom'
+    ? 1 + slideProgress * 0.055 + beatBounce
+    : 1 + beatBounce
+  const offsetY = selectedMotion.value === 'kinetic' ? (1 - easeOut) * 65 : 0
+
+  ctx.save()
+  ctx.translate(W / 2, H / 2 + offsetY)
+  ctx.scale(zoomScale, zoomScale)
+  ctx.translate(-W / 2, -H / 2)
+  ctx.globalAlpha = Math.min(1, enterRatio * 1.4)
+
+  if (selectedMotion.value === 'card') {
+    // Gaya Threads Native Card Pop
+    const cardX = 68
+    const cardY = 340
+    const cardW = W - 136
+    const cardH = 1180
+
+    ctx.fillStyle = bgCard
+    roundRectPath(ctx, cardX, cardY, cardW, cardH, 44)
+    ctx.fill()
+    ctx.strokeStyle = isDark ? '#F6F5F0' : '#141414'
+    ctx.lineWidth = 4
+    ctx.stroke()
+
+    // Pill Tag
+    ctx.fillStyle = accentHex
+    roundRectPath(ctx, cardX + 64, cardY + 64, 230, 52, 26)
+    ctx.fill()
+    ctx.fillStyle = accentFg
+    ctx.font = 'bold 22px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText(slideIdx === 0 ? 'HOOK UTASAN' : `LANJUTAN 0${slideIdx + 1}`, cardX + 64 + 115, cardY + 98)
+
+    // Body Text di Card
+    ctx.textAlign = 'left'
+    ctx.fillStyle = textPrimary
+    ctx.font = 'bold 54px Georgia, serif'
+    const headLines = wrapCanvasText(ctx, slide.headline, cardW - 128)
+    let curY = cardY + 210
+    for (const line of headLines.slice(0, 6)) {
+      ctx.fillText(line, cardX + 64, curY)
+      curY += 70
+    }
+
+    if (slide.subtext) {
+      curY += 28
+      ctx.fillStyle = textSecondary
+      ctx.font = '400 34px system-ui, -apple-system, sans-serif'
+      const subLines = wrapCanvasText(ctx, slide.subtext, cardW - 128)
+      for (const line of subLines.slice(0, 9)) {
+        ctx.fillText(line, cardX + 64, curY)
+        curY += 48
+      }
+    }
+
+    // Bottom Action Bar inside card
+    ctx.strokeStyle = borderColor
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(cardX + 64, cardY + cardH - 120)
+    ctx.lineTo(cardX + cardW - 64, cardY + cardH - 120)
+    ctx.stroke()
+
+    ctx.fillStyle = textSecondary
+    ctx.font = 'bold 26px monospace'
+    ctx.fillText('♡ Like   💬 Reply   ↻ Repost', cardX + 64, cardY + cardH - 58)
+  } else {
+    // Gaya Editorial Kinetic Slide-Up / Ken Burns
+    ctx.textAlign = 'left'
+    ctx.fillStyle = accentHex
+    ctx.font = 'bold 24px monospace'
+    ctx.fillText(
+      slideIdx === 0 ? '// THREADS HIGHLIGHT' : `// PART ${String(slideIdx + 1).padStart(2, '0')}`,
+      72,
+      320
+    )
+
+    // Headline besar
+    ctx.fillStyle = textPrimary
+    const headFontSize = slide.headline.length > 90 ? 64 : 78
+    ctx.font = `bold ${headFontSize}px Georgia, serif`
+    const headLines = wrapCanvasText(ctx, slide.headline, W - 144)
+    let curY = 410
+    for (const line of headLines.slice(0, 6)) {
+      ctx.fillText(line, 72, curY)
+      curY += headFontSize * 1.14
+    }
+
+    // Pill Bar
+    curY += 24
+    ctx.fillStyle = bgCard
+    roundRectPath(ctx, 72, curY, W - 144, 84, 22)
+    ctx.fill()
+    ctx.strokeStyle = borderColor
+    ctx.lineWidth = 2
+    ctx.stroke()
+
+    ctx.fillStyle = textPrimary
+    ctx.font = 'bold 28px system-ui, sans-serif'
+    ctx.fillText(displayHandle.value, 104, curY + 52)
+
+    const ctaPill = slideIdx < totalSlides - 1 ? 'Geser / Lanjut →' : 'Simpan Utasan'
+    ctx.fillStyle = accentHex
+    roundRectPath(ctx, W - 72 - 270, curY + 14, 248, 56, 14)
+    ctx.fill()
+    ctx.fillStyle = accentFg
+    ctx.font = 'bold 22px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText(ctaPill, W - 72 - 146, curY + 49)
+    ctx.textAlign = 'left'
+
+    // Subtext
+    if (slide.subtext) {
+      curY += 145
+      ctx.fillStyle = textSecondary
+      ctx.font = '400 35px system-ui, -apple-system, sans-serif'
+      const subLines = wrapCanvasText(ctx, slide.subtext, W - 144)
+      for (const line of subLines.slice(0, 8)) {
+        ctx.fillText(line, 72, curY)
+        curY += 52
+      }
+    }
+
+    // Dual Contrast Cards di bagian bawah (muncul naik dengan stagger)
+    const cardSlideUp = (1 - easeOut) * 90
+    const nextSlide1 = slides.value[slideIdx + 1]
+    const nextSlide2 = slides.value[slideIdx + 2]
+
+    const leftTag = nextSlide1 ? `PART 0${slideIdx + 2}` : 'POIN 01'
+    const leftTitle = nextSlide1
+      ? smartTruncate(nextSlide1.headline, 54)
+      : smartTruncate(slide.headline, 54)
+
+    const rightTag = nextSlide2 ? `PART 0${slideIdx + 3}` : 'POIN 02'
+    const rightTitle = nextSlide2
+      ? smartTruncate(nextSlide2.headline, 54)
+      : smartTruncate(slide.subtext || `Ikuti pembahasan lengkap di ${displayHandle.value}`, 54)
+
+    // Left Tilted Card
+    ctx.save()
+    ctx.translate(295, 1525 + cardSlideUp)
+    ctx.rotate((-2 * Math.PI) / 180)
+    ctx.fillStyle = isDark ? '#F6F5F0' : '#141414'
+    roundRectPath(ctx, -220, -175, 440, 350, 28)
+    ctx.fill()
+    ctx.fillStyle = isDark ? '#0B0B0B' : '#F6F5F0'
+    ctx.font = 'bold 20px monospace'
+    ctx.fillText(leftTag, -185, -120)
+    ctx.font = 'bold 34px Georgia, serif'
+    const lLines = wrapCanvasText(ctx, leftTitle, 370)
+    let ly = -60
+    for (const l of lLines.slice(0, 4)) {
+      ctx.fillText(l, -185, ly)
+      ly += 44
+    }
+    ctx.restore()
+
+    // Right Tilted Card
+    ctx.save()
+    ctx.translate(785, 1525 + cardSlideUp * 1.2)
+    ctx.rotate((2 * Math.PI) / 180)
+    ctx.fillStyle = isDark ? '#F6F5F0' : '#141414'
+    roundRectPath(ctx, -220, -175, 440, 350, 28)
+    ctx.fill()
+    ctx.fillStyle = isDark ? '#0B0B0B' : '#F6F5F0'
+    ctx.font = 'bold 20px monospace'
+    ctx.fillText(rightTag, -185, -120)
+    ctx.font = 'bold 34px Georgia, serif'
+    const rLines = wrapCanvasText(ctx, rightTitle, 370)
+    let ry = -60
+    for (const r of rLines.slice(0, 4)) {
+      ctx.fillText(r, -185, ry)
+      ry += 44
+    }
+    ctx.restore()
+  }
+
+  ctx.restore()
+
+  // 5. Footer Bar
+  ctx.strokeStyle = borderColor
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(72, H - 125)
+  ctx.lineTo(W - 72, H - 125)
+  ctx.stroke()
+
+  ctx.fillStyle = textSecondary
+  ctx.font = '500 24px monospace'
+  ctx.textAlign = 'left'
+  ctx.fillText(`${displayHandle.value} • Threads Reel`, 72, H - 72)
+
+  ctx.fillStyle = textPrimary
+  ctx.font = 'bold 24px monospace'
+  ctx.textAlign = 'right'
+  ctx.fillText(`threads.net/${displayHandle.value.replace('@', '')}`, W - 72, H - 72)
+
+  ctx.restore()
+}
+
+// Web Audio API Synth Generator (Royalty-free Lo-Fi / Ambient / Upbeat)
+function scheduleSynthTrack(ctx: AudioContext, destination: AudioNode, durationSec: number) {
+  if (selectedMusic.value === 'none') return
+
+  if (selectedMusic.value === 'custom' && customAudioBuffer.value) {
+    const src = ctx.createBufferSource()
+    src.buffer = customAudioBuffer.value
+    src.loop = true
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.01, ctx.currentTime)
+    gain.gain.linearRampToValueAtTime(0.75, ctx.currentTime + 0.5)
+    gain.gain.setValueAtTime(0.75, Math.max(ctx.currentTime + 0.5, ctx.currentTime + durationSec - 0.8))
+    gain.gain.linearRampToValueAtTime(0.001, ctx.currentTime + durationSec)
+    src.connect(gain)
+    gain.connect(destination)
+    src.start(ctx.currentTime)
+    src.stop(ctx.currentTime + durationSec)
+    return
+  }
+
+  const preset = musicPresets.find(m => m.id === selectedMusic.value) || musicPresets[0]
+  const beatDur = 60 / preset.bpm
+  const masterGain = ctx.createGain()
+  masterGain.gain.setValueAtTime(0.01, ctx.currentTime)
+  masterGain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 0.6)
+  masterGain.gain.setValueAtTime(0.32, Math.max(ctx.currentTime + 0.6, ctx.currentTime + durationSec - 0.9))
+  masterGain.gain.linearRampToValueAtTime(0.001, ctx.currentTime + durationSec)
+  masterGain.connect(destination)
+
+  // Warm chord progression (Am7 - Fmaj7 - Cmaj7 - G6)
+  const chords = [
+    [220.0, 261.63, 329.63, 392.0],
+    [174.61, 220.0, 261.63, 329.63],
+    [261.63, 329.63, 392.0, 493.88],
+    [196.0, 246.94, 293.66, 329.63]
+  ]
+
+  const barDur = beatDur * 4
+  const totalBars = Math.ceil(durationSec / barDur)
+
+  for (let b = 0; b < totalBars; b++) {
+    const barStart = ctx.currentTime + b * barDur
+    const chord = chords[b % chords.length]
+
+    // Pad chords
+    for (const freq of chord) {
+      const osc = ctx.createOscillator()
+      const noteGain = ctx.createGain()
+      osc.type = selectedMusic.value === 'upbeat' ? 'triangle' : 'sine'
+      osc.frequency.setValueAtTime(freq, barStart)
+
+      noteGain.gain.setValueAtTime(0.001, barStart)
+      noteGain.gain.linearRampToValueAtTime(0.14, barStart + 0.15)
+      noteGain.gain.exponentialRampToValueAtTime(0.01, barStart + barDur - 0.05)
+
+      osc.connect(noteGain)
+      noteGain.connect(masterGain)
+      osc.start(barStart)
+      osc.stop(barStart + barDur)
+    }
+
+    // Kick / Pulse setiap ketukan
+    for (let step = 0; step < 4; step++) {
+      const t = barStart + step * beatDur
+      if (t >= ctx.currentTime + durationSec) break
+      if (selectedMusic.value === 'focus' && step % 2 !== 0) continue
+
+      const kickOsc = ctx.createOscillator()
+      const kickGain = ctx.createGain()
+      kickOsc.type = 'sine'
+      kickOsc.frequency.setValueAtTime(selectedMusic.value === 'upbeat' ? 130 : 105, t)
+      kickOsc.frequency.exponentialRampToValueAtTime(42, t + 0.14)
+
+      kickGain.gain.setValueAtTime(selectedMusic.value === 'upbeat' ? 0.55 : 0.35, t)
+      kickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.16)
+
+      kickOsc.connect(kickGain)
+      kickGain.connect(masterGain)
+      kickOsc.start(t)
+      kickOsc.stop(t + 0.18)
+    }
+  }
+}
+
+async function toggleVideoPreviewPlay() {
+  if (isPreviewPlaying.value) {
+    stopVideoPreview()
+    return
+  }
+
+  isPreviewPlaying.value = true
+  const totalDur = totalVideoDuration.value
+  previewStartTime = performance.now()
+
+  if (selectedMusic.value !== 'none') {
+    previewAudioCtx = new AudioContext()
+    scheduleSynthTrack(previewAudioCtx, previewAudioCtx.destination, totalDur)
+  }
+
+  const loop = (now: number) => {
+    if (!isPreviewPlaying.value) return
+    const elapsed = (now - previewStartTime) / 1000
+    if (elapsed >= totalDur) {
+      stopVideoPreview()
+      drawVideoFrame(0)
+      return
+    }
+    drawVideoFrame(elapsed)
+    previewRafId = requestAnimationFrame(loop)
+  }
+
+  previewRafId = requestAnimationFrame(loop)
+}
+
+async function recordReelVideoBlob(): Promise<{ blob: Blob; ext: string }> {
+  const canvas = videoCanvasRef.value
+  if (!canvas) throw new Error('Canvas video belum siap')
+
+  stopVideoPreview()
+  isVideoRendering.value = true
+  videoProgress.value = 0
+
+  const totalDur = totalVideoDuration.value
+  const canvasStream = canvas.captureStream(30)
+
+  let audioCtx: AudioContext | null = null
+  if (selectedMusic.value !== 'none') {
+    audioCtx = new AudioContext()
+    const dest = audioCtx.createMediaStreamDestination()
+    scheduleSynthTrack(audioCtx, dest, totalDur)
+    for (const track of dest.stream.getAudioTracks()) {
+      canvasStream.addTrack(track)
+    }
+  }
+
+  // Pilih format terbaik (MP4 H.264 jika didukung browser, fallback ke WebM)
+  const candidates = [
+    { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
+    { mime: 'video/mp4', ext: 'mp4' },
+    { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+    { mime: 'video/webm', ext: 'webm' }
+  ]
+  const chosen = candidates.find(c => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(c.mime)) || {
+    mime: '',
+    ext: 'webm'
+  }
+
+  const chunks: BlobPart[] = []
+  const recorder = chosen.mime
+    ? new MediaRecorder(canvasStream, { mimeType: chosen.mime, videoBitsPerSecond: 6_000_000 })
+    : new MediaRecorder(canvasStream)
+
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) chunks.push(e.data)
+  }
+
+  const stoppedPromise = new Promise<void>((resolve) => {
+    recorder.onstop = () => resolve()
+  })
+
+  recorder.start(200)
+  const startMs = performance.now()
+
+  await new Promise<void>((resolve) => {
+    const tick = (now: number) => {
+      const elapsed = (now - startMs) / 1000
+      videoProgress.value = Math.min(99, Math.round((elapsed / totalDur) * 100))
+      if (elapsed >= totalDur) {
+        drawVideoFrame(totalDur - 0.01)
+        resolve()
+        return
+      }
+      drawVideoFrame(elapsed)
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+
+  recorder.stop()
+  await stoppedPromise
+  videoProgress.value = 100
+
+  if (audioCtx) {
+    await audioCtx.close().catch(() => {})
+  }
+
+  const blob = new Blob(chunks, { type: chosen.mime || 'video/webm' })
+  return { blob, ext: chosen.ext }
+}
+
+async function renderAndDownloadVideo() {
+  try {
+    const { blob, ext } = await recordReelVideoBlob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.download = `ixiera-reel-${Date.now()}.${ext}`
+    link.href = url
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  } catch (err: any) {
+    alert('Gagal merekam video: ' + (err.message || err))
+  } finally {
+    isVideoRendering.value = false
+  }
+}
+
+async function renderAndAttachVideo() {
+  try {
+    const { blob, ext } = await recordReelVideoBlob()
+    const mimeType = ext === 'mp4' ? 'video/mp4' : 'video/webm'
+    const file = new File([blob], `ixiera-reel-${Date.now()}.${ext}`, { type: mimeType })
+    composerStore.setStudioGeneratedFile(file)
+    router.push('/content/create')
+  } catch (err: any) {
+    alert('Gagal merekam video: ' + (err.message || err))
+  } finally {
+    isVideoRendering.value = false
+  }
+}
+
+// ============================================================================
+// POSTER PNG EXPORT
+// ============================================================================
 
 async function renderCurrentSlideToBlob(): Promise<Blob | null> {
   if (!artboardRef.value) return null
@@ -1099,6 +1994,12 @@ async function exportAllPNGs() {
   }
 }
 
+watch([currentTheme, currentAccent, selectedMotion], () => {
+  if (studioMode.value === 'video' && !isPreviewPlaying.value) {
+    drawVideoFrame(currentIndex.value * secondsPerSlide.value + 0.5)
+  }
+})
+
 onMounted(async () => {
   updateScale()
   window.addEventListener('resize', updateScale)
@@ -1136,7 +2037,10 @@ onMounted(async () => {
     }
     if (activeAcc.profile_picture_url) {
       const picData = await imageUrlToDataUrl(activeAcc.profile_picture_url)
-      if (picData) avatarDataUrl.value = picData
+      if (picData) {
+        avatarDataUrl.value = picData
+        preloadAvatarImage(picData)
+      }
     }
 
     const { data: posts } = await supabase
@@ -1162,6 +2066,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateScale)
+  stopVideoPreview()
 })
 </script>
 
