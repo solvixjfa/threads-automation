@@ -352,9 +352,13 @@ import { useNotify } from '../composables/useNotify'
 import { useI18n } from 'vue-i18n'
 import BestTimeChip from '../components/BestTimeChip.vue'
 import { Card, Button, Input, Textarea, Badge, Select } from '../components/ui'
+import { useRouter } from 'vue-router'
 import { useAccountStore } from '../stores/accounts'
+import { useComposerStore } from '../stores/composer'
 
 const accountStore = useAccountStore()
+const composerStore = useComposerStore()
+const router = useRouter()
                                                                   
 const { showToast } = useNotify()
 const { t } = useI18n()
@@ -830,7 +834,8 @@ async function schedulePost() {
 
 function openVisualStudio() {
   const parts = threadParts.value.length > 0 ? threadParts.value : (postText.value.trim() ? [postText.value] : [])
-  composerStore.setStudioDraft(parts)
+  const activeAcc = accountStore.accounts.find((a: any) => a.id === currentAccountId.value)
+  composerStore.setStudioDraft(parts, activeAcc?.username || '')
   router.push('/content/studio')
 }
 

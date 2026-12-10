@@ -8,7 +8,7 @@
           <span class="text-[10px] font-mono px-2 py-0.5 rounded border theme-border theme-bg-sec theme-text-muted">2X RETINA HD</span>
         </div>
         <p class="text-xs theme-text-muted mt-0.5">
-          Ubah teks utasan jadi visual siap tayang ke Threads &amp; IG Story. Klik teks pada poster untuk edit langsung.
+          Ubah teks &amp; utasan stack berantai jadi visual siap tayang ke Threads &amp; IG Story. Klik teks di poster untuk edit langsung.
         </p>
       </div>
 
@@ -46,21 +46,21 @@
       </div>
     </div>
 
-    <!-- SOURCE PICKER (Dari Antrean / Draf jika user mau ambil post lain) -->
-    <div v-if="recentDrafts.length > 0" class="card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted shrink-0">
-        Muat Teks dari Antrean:
-      </span>
+    <!-- SOURCE PICKER (Auto-terhubung ke Antrean & Utasan Stack Berantai) -->
+    <div v-if="threadStacks.length > 0" class="card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">
+          Terhubung ke Antrean ({{ threadStacks.length }}):
+        </span>
+      </div>
       <div class="flex items-center gap-2 flex-1 min-w-0">
-        <select v-model="selectedQueueIndex" class="input text-xs flex-1 min-w-0">
-          <option :value="-1">-- Pilih postingan dari antrean jadwal --</option>
-          <option v-for="(item, idx) in recentDrafts" :key="item.id || idx" :value="idx">
-            {{ item.text.slice(0, 75) }}{{ item.text.length > 75 ? '...' : '' }}
+        <select v-model="selectedStackIndex" @change="loadFromStackSelection" class="input text-xs flex-1 min-w-0">
+          <option v-for="(stack, idx) in threadStacks" :key="stack.id" :value="idx">
+            {{ stack.parts.length > 1 ? `[Utasan Stack • ${stack.parts.length} Part]` : '[Single]' }}
+            {{ stack.parts[0].slice(0, 72) }}{{ stack.parts[0].length > 72 ? '...' : '' }}
           </option>
         </select>
-        <Button size="sm" variant="secondary" type="button" @click="loadFromQueueSelection" :disabled="selectedQueueIndex < 0">
-          Muat
-        </Button>
       </div>
     </div>
 
@@ -115,7 +115,7 @@
             class="px-2.5 py-1 rounded text-xs font-semibold transition"
             :class="currentLayout === 'editorial' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
           >
-            Editorial
+            Editorial Stack
           </button>
           <button
             type="button"
@@ -162,7 +162,7 @@
       </div>
     </div>
 
-    <!-- SLIDE TABS (Jika Utasan Multi-Part) -->
+    <!-- SLIDE TABS (Utasan Multi-Part) -->
     <div class="flex items-center gap-2 overflow-x-auto pb-1">
       <button
         v-for="(slide, idx) in slides"
@@ -172,25 +172,24 @@
         class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition"
         :class="currentIndex === idx ? 'bg-[var(--text)] text-[var(--bg)] border-transparent' : 'theme-bg-sec theme-border theme-text-muted'"
       >
-        Slide {{ String(idx + 1).padStart(2, '0') }} {{ idx === 0 ? '(Cover)' : '' }}
+        Part {{ String(idx + 1).padStart(2, '0') }} {{ idx === 0 ? '(Hook)' : '' }}
       </button>
       <button
         type="button"
         @click="addSlide"
         class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border theme-border theme-text-muted hover:theme-text whitespace-nowrap"
       >
-        + Slide
+        + Part
       </button>
     </div>
 
     <!-- STAGE ARTBOARD -->
-    <div class="flex flex-col items-center justify-center py-4">
+    <div class="flex flex-col items-center justify-center py-2">
       <div class="text-[11px] font-mono theme-text-muted mb-3">
-        {{ currentFormat === 'story' ? '1080 × 1920 PX (STORY 9:16 — COCOK UNTUK AUTO SHARE IG STORY)' : '1080 × 1350 PX (FEED 4:5 — COCOK UNTUK CAROUSEL)' }}
+        {{ currentFormat === 'story' ? '1080 × 1920 PX (STORY 9:16 — AUTO SHARE IG STORY)' : '1080 × 1350 PX (FEED 4:5 — CAROUSEL)' }}
       </div>
 
       <div
-        ref="previewWrapper"
         class="relative shadow-2xl rounded-xl overflow-hidden border theme-border bg-zinc-900"
         :style="{ width: `${Math.round(1080 * previewScale)}px`, height: `${Math.round(nativeHeight * previewScale)}px` }"
       >
@@ -224,47 +223,89 @@
               class="font-tech text-xl font-semibold uppercase tracking-widest px-5 py-2 rounded-full border"
               style="border-color: var(--border-hairline); color: var(--text-secondary);"
             >
-              {{ String(currentIndex + 1).padStart(2, '0') }} / {{ String(slides.length).padStart(2, '0') }}
+              {{ slides.length > 1 ? `UTASAN ${String(currentIndex + 1).padStart(2, '0')}/${String(slides.length).padStart(2, '0')}` : '01 / 01' }}
             </div>
           </header>
 
           <!-- BODY POSTER -->
-          <div class="flex-1 flex flex-col justify-between relative z-10" :class="currentFormat === 'feed' ? 'my-6' : 'my-10'">
-            <!-- PRESET 1: EDITORIAL -->
+          <div class="flex-1 flex flex-col justify-between relative z-10" :class="currentFormat === 'feed' ? 'my-5' : 'my-8'">
+            <!-- PRESET 1: EDITORIAL STACK (Dengan Dual Tilted Cards di Bawah seperti Mockup) -->
             <template v-if="currentLayout === 'editorial'">
               <div>
-                <div class="font-tech text-lg uppercase tracking-widest mb-4" style="color: var(--text-muted);">
-                  {{ currentIndex === 0 ? 'THREAD HIGHLIGHT' : `PART ${String(currentIndex + 1).padStart(2, '0')}` }}
-                </div>
                 <h1
                   contenteditable="true"
                   @blur="onEditHeadline"
                   class="font-editorial tracking-tight leading-[0.98] whitespace-pre-line"
                   :style="{ fontSize: dynamicHeadlineSize }"
                 >{{ currentSlide.headline }}</h1>
+
+                <!-- Handle Pill Bar -->
+                <div class="mt-7 rounded-2xl px-6 py-4 border flex items-center justify-between" style="background-color: var(--bg-card); border-color: var(--border-hairline);">
+                  <span class="font-semibold" style="font-size: 28px;">{{ displayHandle }}</span>
+                  <span class="font-tech text-lg font-bold px-5 py-2 rounded-xl" style="background-color: var(--invert-bg); color: var(--invert-fg);">
+                    {{ slides.length > 1 ? `Utasan (${slides.length} Part)` : 'Baca Utasan' }}
+                  </span>
+                </div>
+
                 <p
                   v-if="currentSlide.subtext"
                   contenteditable="true"
                   @blur="onEditSubtext"
-                  class="mt-7 leading-relaxed whitespace-pre-line"
-                  :style="{ fontSize: currentFormat === 'feed' ? '30px' : '35px', color: 'var(--text-secondary)' }"
+                  class="mt-6 leading-relaxed whitespace-pre-line"
+                  :style="{ fontSize: currentFormat === 'feed' ? '26px' : '30px', color: 'var(--text-secondary)' }"
                 >{{ currentSlide.subtext }}</p>
               </div>
 
-              <div v-if="customImages[currentIndex]" class="rounded-2xl overflow-hidden border my-4" style="border-color: var(--border-strong); height: 320px;">
+              <!-- Jika user sisipkan foto custom -->
+              <div v-if="customImages[currentIndex]" class="rounded-3xl overflow-hidden border my-4" style="border-color: var(--border-strong); height: 420px;">
                 <img :src="customImages[currentIndex]" class="w-full h-full object-cover" />
               </div>
 
-              <div class="rounded-3xl p-7 border flex items-center justify-between" style="background-color: var(--bg-card); border-color: var(--border-strong);">
-                <div>
-                  <div class="font-tech text-base uppercase tracking-widest" style="color: var(--text-muted);">THREADS SERIAL</div>
-                  <div contenteditable="true" class="text-2xl font-bold mt-1">
-                    {{ slides.length > 1 ? `Geser untuk lanjut ke Part ${Math.min(currentIndex + 2, slides.length)}` : 'Simpan & bagikan insight ini' }}
+              <!-- Jika tanpa foto: Dual Tilted Thread Cards (mengisi area bawah dengan preview utasan berantai) -->
+              <div v-else class="grid grid-cols-2 gap-6 pt-4 pb-2 items-end">
+                <div
+                  class="rounded-3xl p-7 border flex flex-col justify-between shadow-xl"
+                  style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong); transform: rotate(-2.2deg); min-height: 410px;"
+                >
+                  <div>
+                    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: rgba(128,128,128,0.28);">
+                      <span class="w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm" style="border-color: rgba(128,128,128,0.5);">@</span>
+                      <span class="font-tech text-xs opacity-60">{{ previewCardLeft.tag }}</span>
+                    </div>
+                    <div contenteditable="true" class="font-editorial leading-[1.06] whitespace-pre-line" style="font-size: 40px;">
+                      {{ previewCardLeft.title }}
+                    </div>
+                    <p v-if="previewCardLeft.desc" contenteditable="true" class="mt-3 leading-snug opacity-75 whitespace-pre-line" style="font-size: 20px;">
+                      {{ previewCardLeft.desc }}
+                    </p>
+                  </div>
+                  <div class="pt-4 mt-4 border-t flex items-center justify-between font-tech text-xs opacity-70" style="border-color: rgba(128,128,128,0.28);">
+                    <span>{{ displayHandle }}</span>
+                    <span>01</span>
                   </div>
                 </div>
-                <span class="font-tech text-xl font-bold px-5 py-2.5 rounded-xl" style="background-color: var(--invert-bg); color: var(--invert-fg);">
-                  {{ slides.length > 1 ? 'SWIPE →' : 'THREADS' }}
-                </span>
+
+                <div
+                  class="rounded-3xl p-7 border flex flex-col justify-between shadow-xl"
+                  style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong); transform: rotate(2.2deg); min-height: 410px;"
+                >
+                  <div>
+                    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: rgba(128,128,128,0.28);">
+                      <span class="w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm" style="border-color: rgba(128,128,128,0.5);">@</span>
+                      <span class="font-tech text-xs opacity-60">{{ previewCardRight.tag }}</span>
+                    </div>
+                    <div contenteditable="true" class="font-editorial leading-[1.06] whitespace-pre-line" style="font-size: 40px;">
+                      {{ previewCardRight.title }}
+                    </div>
+                    <p v-if="previewCardRight.desc" contenteditable="true" class="mt-3 leading-snug opacity-75 whitespace-pre-line" style="font-size: 20px;">
+                      {{ previewCardRight.desc }}
+                    </p>
+                  </div>
+                  <div class="pt-4 mt-4 border-t flex items-center justify-between font-tech text-xs opacity-70" style="border-color: rgba(128,128,128,0.28);">
+                    <span>{{ displayHandle }}</span>
+                    <span>02</span>
+                  </div>
+                </div>
               </div>
             </template>
 
@@ -278,7 +319,7 @@
                     </div>
                     <div>
                       <div class="text-2xl font-bold">{{ displayHandle }}</div>
-                      <div class="font-tech text-base" style="color: var(--text-muted);">VERIFIED THREADS CREATOR</div>
+                      <div class="font-tech text-base" style="color: var(--text-muted);">THREADS SERIAL</div>
                     </div>
                   </div>
                   <span class="font-tech text-lg px-4 py-1.5 rounded-full border" style="border-color: var(--border-hairline);">
@@ -298,7 +339,7 @@
                 </div>
 
                 <div class="pt-5 border-t flex items-center justify-between font-tech text-lg" style="border-color: var(--border-hairline); color: var(--text-muted);">
-                  <span>REPOST • LIKE • REPLY</span>
+                  <span>{{ slides.length > 1 ? `LANJUT KE PART ${Math.min(currentIndex + 2, slides.length)} →` : 'REPOST • LIKE • REPLY' }}</span>
                   <span>{{ currentSlide.rawText.length }} CHARS</span>
                 </div>
               </div>
@@ -334,9 +375,9 @@
           </div>
 
           <!-- FOOTER POSTER -->
-          <footer class="pt-6 border-t flex items-center justify-between relative z-10" style="border-color: var(--border-hairline);">
+          <footer class="pt-5 border-t flex items-center justify-between relative z-10" style="border-color: var(--border-hairline);">
             <span contenteditable="true" class="font-tech text-lg" style="color: var(--text-secondary);">
-              {{ displayHandle }} • Threads Visual Note
+              {{ displayHandle }} • Threads Note
             </span>
             <span contenteditable="true" class="font-tech text-xl font-bold tracking-tight">
               threads.net/{{ displayHandle.replace('@', '') }}
@@ -355,6 +396,7 @@ import { toPng, toBlob } from 'html-to-image'
 import { Sparkles, Download, ImagePlus } from 'lucide-vue-next'
 import Button from '../../components/ui/Button.vue'
 import { useComposerStore } from '../../stores/composer'
+import { useAccountStore } from '../../stores/accounts'
 import { supabase } from '../../lib/supabase'
 
 interface SlideItem {
@@ -363,8 +405,16 @@ interface SlideItem {
   subtext: string
 }
 
+interface ThreadStack {
+  id: string
+  scheduled_for: string
+  status: string
+  parts: string[]
+}
+
 const router = useRouter()
 const composerStore = useComposerStore()
+const accountStore = useAccountStore()
 
 const artboardRef = ref<HTMLElement | null>(null)
 const currentIndex = ref(0)
@@ -377,16 +427,15 @@ const previewScale = ref(0.36)
 const displayHandle = ref('@ixiera.id')
 const customImages = reactive<Record<number, string>>({})
 
-const recentDrafts = ref<any[]>([])
-const selectedQueueIndex = ref(-1)
+const threadStacks = ref<ThreadStack[]>([])
+const selectedStackIndex = ref(0)
 
 function parseTextToSlide(text: string): SlideItem {
   const clean = (text || '').trim()
   const lines = clean.split('\n').map(l => l.trim()).filter(Boolean)
   if (lines.length <= 1) {
-    // Jika 1 paragraf panjang, pecah kalimat pertama jadi headline
     const sentenceMatch = clean.match(/^(.+?[.!?])\s+(.+)$/s)
-    if (sentenceMatch && sentenceMatch[1].length <= 110) {
+    if (sentenceMatch && sentenceMatch[1].length <= 115) {
       return {
         rawText: clean,
         headline: sentenceMatch[1],
@@ -408,20 +457,55 @@ function parseTextToSlide(text: string): SlideItem {
 
 const slides = ref<SlideItem[]>([
   parseTextToSlide(
-    'Konsistensi di Threads bukan soal selalu punya ide baru.\n\nTapi soal sistem yang mengubah satu pemikiran tajam menjadi utasan yang mudah dipahami audiens.'
+    'Masukin Threads usahamu.\n\nPostingan dan utasan berantai otomatis terhubung dan siap diubah jadi visual Story.'
   )
 ])
 
 const currentSlide = computed(() => slides.value[currentIndex.value] || slides.value[0])
 const nativeHeight = computed(() => (currentFormat.value === 'feed' ? 1350 : 1920))
 
+// Isi 2 kartu miring di bagian bawah (otomatis ambil dari Part selanjutnya di utasan stack!)
+const previewCardLeft = computed(() => {
+  const next1 = slides.value[currentIndex.value + 1]
+  if (next1) {
+    return {
+      tag: `PART 0${currentIndex.value + 2}`,
+      title: next1.headline.slice(0, 75),
+      desc: next1.subtext.slice(0, 95)
+    }
+  }
+  const paragraphs = currentSlide.value.subtext.split('\n').map(s => s.trim()).filter(Boolean)
+  return {
+    tag: 'POIN 01',
+    title: (paragraphs[0] || currentSlide.value.headline).slice(0, 72),
+    desc: (paragraphs[1] || 'Insight utama dari utasan ini.').slice(0, 90)
+  }
+})
+
+const previewCardRight = computed(() => {
+  const next2 = slides.value[currentIndex.value + 2]
+  if (next2) {
+    return {
+      tag: `PART 0${currentIndex.value + 3}`,
+      title: next2.headline.slice(0, 75),
+      desc: next2.subtext.slice(0, 95)
+    }
+  }
+  const paragraphs = currentSlide.value.subtext.split('\n').map(s => s.trim()).filter(Boolean)
+  return {
+    tag: 'POIN 02',
+    title: (paragraphs[2] || paragraphs[1] || 'Simpan & bagikan utasan lengkapnya.').slice(0, 72),
+    desc: (paragraphs[3] || `Ikuti pembahasan lengkap di ${displayHandle.value}`).slice(0, 90)
+  }
+})
+
 const dynamicHeadlineSize = computed(() => {
   const len = currentSlide.value.headline.length
   const isFeed = currentFormat.value === 'feed'
-  if (len <= 45) return isFeed ? '96px' : '116px'
-  if (len <= 90) return isFeed ? '76px' : '92px'
-  if (len <= 160) return isFeed ? '60px' : '72px'
-  return isFeed ? '48px' : '56px'
+  if (len <= 48) return isFeed ? '84px' : '102px'
+  if (len <= 95) return isFeed ? '68px' : '82px'
+  if (len <= 165) return isFeed ? '54px' : '64px'
+  return isFeed ? '44px' : '52px'
 })
 
 const dynamicCardTextSize = computed(() => {
@@ -460,8 +544,7 @@ function onEditSubtext(e: FocusEvent) {
 
 function onEditFullBody(e: FocusEvent) {
   const val = (e.target as HTMLElement).innerText.trim()
-  const parsed = parseTextToSlide(val)
-  slides.value[currentIndex.value] = parsed
+  slides.value[currentIndex.value] = parseTextToSlide(val)
 }
 
 function handleCustomImage(e: Event) {
@@ -478,11 +561,56 @@ function handleCustomImage(e: Event) {
   input.value = ''
 }
 
-function loadFromQueueSelection() {
-  const item = recentDrafts.value[selectedQueueIndex.value]
-  if (!item) return
-  slides.value = [parseTextToSlide(item.text)]
+function loadFromStackSelection() {
+  const stack = threadStacks.value[selectedStackIndex.value]
+  if (!stack || stack.parts.length === 0) return
+  slides.value = stack.parts.map(parseTextToSlide)
   currentIndex.value = 0
+}
+
+// Rekonstruksi rantai utasan (parent_id & sequence_number) dari scheduled_posts
+function buildThreadStacks(rows: any[]): ThreadStack[] {
+  const byId = new Map<string, any>()
+  const childrenByParent = new Map<string, any[]>()
+
+  for (const r of rows) {
+    byId.set(r.id, r)
+    if (r.parent_id) {
+      const arr = childrenByParent.get(r.parent_id) || []
+      arr.push(r)
+      childrenByParent.set(r.parent_id, arr)
+    }
+  }
+
+  const roots = rows.filter(r => !r.parent_id || !byId.has(r.parent_id))
+  const stacks: ThreadStack[] = []
+
+  for (const root of roots) {
+    const chain: any[] = [root]
+    let curr = root
+    const visited = new Set<string>([root.id])
+    while (true) {
+      const kids = (childrenByParent.get(curr.id) || []).sort(
+        (a, b) => (a.sequence_number || 0) - (b.sequence_number || 0)
+      )
+      const next = kids.find(k => !visited.has(k.id))
+      if (!next) break
+      visited.add(next.id)
+      chain.push(next)
+      curr = next
+    }
+    const parts = chain.map(c => (c.text || '').trim()).filter(Boolean)
+    if (parts.length > 0) {
+      stacks.push({
+        id: root.id,
+        scheduled_for: root.scheduled_for,
+        status: root.status,
+        parts
+      })
+    }
+  }
+
+  return stacks
 }
 
 async function renderCurrentSlideToBlob(): Promise<Blob | null> {
@@ -540,7 +668,7 @@ async function exportSinglePNG() {
       }
     })
     const link = document.createElement('a')
-    link.download = `ixiera-slide-${String(currentIndex.value + 1).padStart(2, '0')}-${currentFormat.value}.png`
+    link.download = `ixiera-part-${String(currentIndex.value + 1).padStart(2, '0')}-${currentFormat.value}.png`
     link.href = dataUrl
     link.click()
   } finally {
@@ -568,14 +696,18 @@ onMounted(async () => {
   updateScale()
   window.addEventListener('resize', updateScale)
 
-  // 1. Cek apakah ada draf yang dikirim dari Composer
+  let hasLoadedFromComposer = false
+
+  // 1. Cek kiriman langsung dari Composer
   if (composerStore.studioParts.length > 0) {
     slides.value = composerStore.studioParts.map(parseTextToSlide)
     currentIndex.value = 0
+    hasLoadedFromComposer = true
   } else {
     const localDraft = localStorage.getItem('ixiera_draft_text')
     if (localDraft && localDraft.trim()) {
       slides.value = [parseTextToSlide(localDraft)]
+      hasLoadedFromComposer = true
     }
   }
 
@@ -584,27 +716,35 @@ onMounted(async () => {
     displayHandle.value = u.startsWith('@') ? u : `@${u}`
   }
 
-  // 2. Ambil akun aktif & draf antrean untuk pilihan cepat
-  const { data: { user } } = await supabase.auth.getUser()
-  if (user) {
-    const { data: accounts } = await supabase
+  // 2. Auto-connect ke akun aktif & antrean jadwal (termasuk utasan stack berantai)
+  await accountStore.fetchAccounts()
+  const activeAcc =
+    accountStore.accounts.find((a: any) => a.id === accountStore.activeAccountId) ||
+    accountStore.accounts[0]
+
+  if (activeAcc) {
+    if (!composerStore.studioUsername && activeAcc.username) {
+      displayHandle.value = activeAcc.username.startsWith('@') ? activeAcc.username : `@${activeAcc.username}`
+    }
+
+    const { data: posts } = await supabase
       .schema('threads')
-      .from('accounts')
-      .select('id, username')
-      .eq('user_id', user.id)
-      .limit(1)
-    if (accounts && accounts[0]) {
-      if (!composerStore.studioUsername && accounts[0].username) {
-        displayHandle.value = `@${accounts[0].username}`
+      .from('scheduled_posts')
+      .select('id, text, scheduled_for, status, parent_id, sequence_number')
+      .eq('account_id', activeAcc.id)
+      .order('created_at', { ascending: false })
+      .limit(60)
+
+    if (posts && posts.length > 0) {
+      const stacks = buildThreadStacks(posts)
+      threadStacks.value = stacks
+
+      // Kalau user buka Visual Studio langsung tanpa bawa teks dari Composer, auto-load utasan terbaru dari antrean!
+      if (!hasLoadedFromComposer && stacks.length > 0) {
+        selectedStackIndex.value = 0
+        slides.value = stacks[0].parts.map(parseTextToSlide)
+        currentIndex.value = 0
       }
-      const { data: posts } = await supabase
-        .schema('threads')
-        .from('scheduled_posts')
-        .select('id, text, scheduled_for')
-        .eq('account_id', accounts[0].id)
-        .order('created_at', { ascending: false })
-        .limit(15)
-      if (posts) recentDrafts.value = posts
     }
   }
 })
@@ -664,7 +804,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 72px 76px;
+  padding: 68px 72px;
   transform-origin: top left;
   overflow: hidden;
   background-image: radial-gradient(var(--grid-dot) 1.25px, transparent 0);
@@ -673,7 +813,7 @@ onBeforeUnmount(() => {
 
 .studio-artboard.format-feed {
   height: 1350px;
-  padding: 56px 76px;
+  padding: 52px 72px;
 }
 
 .grid-overlay {
