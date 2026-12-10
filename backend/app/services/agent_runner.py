@@ -15,7 +15,7 @@ from app.services.billing import check_and_spend, spend_token_credits, BillingEr
 from app.services.telegram_notifier import send_telegram_message
 
 WIB = timezone(timedelta(hours=7))
-GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash")
 
 BULK_LIMITS_BY_PLAN = {
     "none": 10,
@@ -185,8 +185,23 @@ def _clean_json_str(raw_text: str) -> str:
 
 
 def _parse_json_posts(raw_text: str) -> List[str]:
-    parsed = json.loads(_clean_json_str(raw_text))
-    items = parsed.get("posts") or parsed.get("options") or []
+    cleaned = _clean_json_str(raw_text)
+    items = []
+    try:
+        parsed = json.loads(cleaned, strict=False)
+        if isinstance(parsed, list):
+            items = parsed
+        elif isinstance(parsed, dict):
+            items = parsed.get("posts") or parsed.get("options") or parsed.get("threads") or []
+    except Exception:
+        # Fallback salvaging jika JSON terpotong di tengah oleh batas token
+        matches = re.findall(r'"(?:content|text)"\s*:\s*"((?:\\.|[^"\\])*)"', cleaned, flags=re.DOTALL)
+        for m in matches:
+            try:
+                items.append(json.loads(f'"{m}"', strict=False))
+            except Exception:
+                items.append(m.replace("\\n", "\n").replace('\\"', '"'))
+
     result = []
     for item in items:
         if isinstance(item, str) and item.strip():
@@ -194,7 +209,7 @@ def _parse_json_posts(raw_text: str) -> List[str]:
             if cleaned_item:
                 result.append(cleaned_item)
         elif isinstance(item, dict):
-            raw_val = item.get("content") or item.get("text") or ""
+            raw_val = item.get("content") or item.get("text") or item.get("thread") or item.get("parts") or ""
             if isinstance(raw_val, list):
                 raw_val = "\n\n".join(str(x) for x in raw_val if str(x).strip())
             cleaned_item = sanitize_threads_text(str(raw_val))
@@ -621,7 +636,7 @@ async def execute_bulk_generate_and_schedule(
     err_msg = None
 
     while remaining > 0:
-        batch_size = min(5, remaining)
+        batch_size = min(3 if post_format == 'thread' else 5, remaining)
         try:
             tx_ref = check_and_spend(account_id, "generate")
             batch_posts, used_tokens = await _generate_single_batch(
