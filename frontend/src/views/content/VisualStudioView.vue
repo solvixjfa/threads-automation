@@ -5,10 +5,10 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-xl font-bold tracking-tight">Visual Studio</h1>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded border theme-border theme-bg-sec theme-text-muted">2X RETINA HD</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded border theme-border theme-bg-sec theme-text-muted">ENTERPRISE STUDIO • 2X HD</span>
         </div>
         <p class="text-xs theme-text-muted mt-0.5">
-          Ubah teks &amp; utasan stack berantai jadi visual siap tayang ke Threads &amp; IG Story. Klik teks di poster untuk edit langsung.
+          6 gaya desain berbeda, auto-sinkron antrean terjadwal, foto profil Threads, &amp; fitur carousel enterprise.
         </p>
       </div>
 
@@ -46,25 +46,64 @@
       </div>
     </div>
 
-    <!-- SOURCE PICKER (Auto-terhubung ke Antrean & Utasan Stack Berantai) -->
-    <div v-if="threadStacks.length > 0" class="card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <!-- SOURCE PICKER (Sinkron 100% dengan status='scheduled' di Scheduler) -->
+    <div class="card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <div class="flex items-center gap-2 shrink-0">
-        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span class="w-2 h-2 rounded-full" :class="threadStacks.length > 0 ? 'bg-emerald-500' : 'bg-zinc-500'"></span>
         <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">
-          Terhubung ke Antrean ({{ threadStacks.length }}):
+          Antrean Terjadwal ({{ threadStacks.length }}):
         </span>
       </div>
-      <div class="flex items-center gap-2 flex-1 min-w-0">
+      <div v-if="threadStacks.length > 0" class="flex items-center gap-2 flex-1 min-w-0">
         <select v-model="selectedStackIndex" @change="loadFromStackSelection" class="input text-xs flex-1 min-w-0">
           <option v-for="(stack, idx) in threadStacks" :key="stack.id" :value="idx">
             {{ stack.parts.length > 1 ? `[Utasan Stack • ${stack.parts.length} Part]` : '[Single]' }}
-            {{ stack.parts[0].slice(0, 72) }}{{ stack.parts[0].length > 72 ? '...' : '' }}
+            {{ formatShortDate(stack.scheduled_for) }} —
+            {{ stack.parts[0].slice(0, 65) }}{{ stack.parts[0].length > 65 ? '...' : '' }}
           </option>
         </select>
       </div>
+      <span v-else class="text-xs theme-text-muted">Belum ada antrean terjadwal aktif.</span>
     </div>
 
-    <!-- TOOLBAR KONTROL -->
+    <!-- PILIHAN 6 DESAIN VISUAL -->
+    <div class="card p-3 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">Pilih Gaya Desain (6 Template)</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] theme-text-muted mr-1">Aksen:</span>
+          <button
+            v-for="acc in accentPresets"
+            :key="acc.id"
+            type="button"
+            @click="currentAccent = acc.id"
+            :title="acc.label"
+            class="w-4 h-4 rounded-full border transition-transform"
+            :class="currentAccent === acc.id ? 'scale-125 ring-2 ring-offset-1 ring-zinc-400' : 'opacity-70 hover:opacity-100'"
+            :style="{ backgroundColor: acc.swatch, borderColor: 'rgba(255,255,255,0.3)' }"
+          ></button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <button
+          v-for="tpl in designTemplates"
+          :key="tpl.id"
+          type="button"
+          @click="currentLayout = tpl.id"
+          class="p-2.5 rounded-xl border text-left transition flex flex-col justify-between gap-1"
+          :class="currentLayout === tpl.id
+            ? 'bg-[var(--text)] text-[var(--bg)] border-transparent shadow-sm'
+            : 'theme-bg-sec theme-border hover:border-[var(--border-strong)]'"
+        >
+          <span class="text-[10px] font-mono opacity-60">{{ tpl.code }}</span>
+          <span class="text-xs font-bold leading-tight">{{ tpl.name }}</span>
+          <span class="text-[10px] opacity-75 leading-tight">{{ tpl.tag }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- TOOLBAR KONTROL & 3 FITUR ENTERPRISE -->
     <div class="card p-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
         <!-- Format -->
@@ -95,7 +134,7 @@
             class="px-2.5 py-1 rounded text-xs font-semibold transition"
             :class="currentTheme === 'light' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
           >
-            Paper Light
+            Light
           </button>
           <button
             type="button"
@@ -103,46 +142,45 @@
             class="px-2.5 py-1 rounded text-xs font-semibold transition"
             :class="currentTheme === 'dark' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
           >
-            Obsidian Dark
+            Dark
           </button>
         </div>
 
-        <!-- Layout Preset -->
-        <div class="inline-flex rounded-lg p-1 border theme-border theme-bg-sec">
-          <button
-            type="button"
-            @click="currentLayout = 'editorial'"
-            class="px-2.5 py-1 rounded text-xs font-semibold transition"
-            :class="currentLayout === 'editorial' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
-          >
-            Editorial Stack
-          </button>
-          <button
-            type="button"
-            @click="currentLayout = 'thread'"
-            class="px-2.5 py-1 rounded text-xs font-semibold transition"
-            :class="currentLayout === 'thread' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
-          >
-            Utasan Card
-          </button>
-          <button
-            type="button"
-            @click="currentLayout = 'ticket'"
-            class="px-2.5 py-1 rounded text-xs font-semibold transition"
-            :class="currentLayout === 'ticket' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'"
-          >
-            Pass Card
-          </button>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2">
+        <!-- Enterprise Feature 1: Auto Keyword Highlighter -->
         <button
           type="button"
-          @click="showGuides = !showGuides"
-          class="px-2.5 py-1.5 rounded-lg border theme-border text-xs font-medium theme-text-muted hover:theme-text transition"
+          @click="autoHighlight = !autoHighlight"
+          class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5"
+          :class="autoHighlight ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'theme-border theme-text-muted'"
+          title="Otomatis menyorot angka, metrik, dan kata kunci penting (*teks*)"
         >
-          Grid: {{ showGuides ? 'ON' : 'OFF' }}
+          <Highlighter class="w-3.5 h-3.5" />
+          <span>Smart Highlight: {{ autoHighlight ? 'ON' : 'OFF' }}</span>
+        </button>
+
+        <!-- Enterprise Feature 2: Safe-Zone Simulator -->
+        <button
+          type="button"
+          @click="showSafeZone = !showSafeZone"
+          class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5"
+          :class="showSafeZone ? 'bg-sky-500/15 border-sky-500/50 text-sky-400' : 'theme-border theme-text-muted'"
+          title="Tampilkan batas area tombol IG Story / Feed agar teks tidak tertutup UI"
+        >
+          <ScanLine class="w-3.5 h-3.5" />
+          <span>Safe-Zone UI: {{ showSafeZone ? 'ON' : 'OFF' }}</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Enterprise Feature 3: Auto Carousel Splitter -->
+        <button
+          type="button"
+          @click="autoSplitToCarousel"
+          class="px-2.5 py-1.5 rounded-lg border theme-border text-xs font-semibold theme-text-muted hover:theme-text transition flex items-center gap-1.5"
+          title="Pecah teks panjang pada slide ini menjadi beberapa slide carousel otomatis"
+        >
+          <Scissors class="w-3.5 h-3.5" />
+          <span>Auto-Pecah Slide</span>
         </button>
 
         <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border theme-border text-xs font-medium cursor-pointer hover:theme-bg-hover transition">
@@ -181,12 +219,20 @@
       >
         + Part
       </button>
+      <button
+        v-if="slides.length > 1"
+        type="button"
+        @click="removeCurrentSlide"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border theme-border text-rose-400 hover:bg-rose-500/10 whitespace-nowrap"
+      >
+        Hapus Part Ini
+      </button>
     </div>
 
     <!-- STAGE ARTBOARD -->
     <div class="flex flex-col items-center justify-center py-2">
       <div class="text-[11px] font-mono theme-text-muted mb-3">
-        {{ currentFormat === 'story' ? '1080 × 1920 PX (STORY 9:16 — AUTO SHARE IG STORY)' : '1080 × 1350 PX (FEED 4:5 — CAROUSEL)' }}
+        {{ currentFormat === 'story' ? '1080 × 1920 PX (STORY 9:16)' : '1080 × 1350 PX (FEED 4:5)' }} • KLIK TEKS DI POSTER UNTUK EDIT LANGSUNG
       </div>
 
       <div
@@ -198,186 +244,397 @@
           class="studio-artboard"
           :class="[
             currentTheme === 'light' ? 'poster-light' : 'poster-dark',
-            currentFormat === 'feed' ? 'format-feed' : '',
-            showGuides ? 'show-guides' : ''
+            `accent-${currentAccent}`,
+            `layout-${currentLayout}`,
+            currentFormat === 'feed' ? 'format-feed' : ''
           ]"
           :style="{ transform: `scale(${previewScale})` }"
         >
-          <div class="grid-overlay"></div>
+          <!-- Background khusus Aurora Glass -->
+          <div v-if="currentLayout === 'aurora'" class="aurora-mesh"></div>
 
-          <!-- HEADER POSTER -->
+          <!-- SAFE-ZONE UI OVERLAY (Tidak ikut ter-export saat render PNG) -->
+          <div v-if="showSafeZone && !isRendering" class="safe-zone-overlay">
+            <div class="safe-top">AREA UI INSTAGRAM STORY (AVATAR &amp; BAR WAKTU) — HINDARI TEKS PENTING</div>
+            <div class="safe-bottom">AREA KOLOM BALAS &amp; TOMBOL SHARE BAWAH</div>
+          </div>
+
+          <!-- HEADER POSTER (Dengan Foto Profil Threads Asli) -->
           <header class="flex items-center justify-between pb-6 border-b relative z-10" style="border-color: var(--border-hairline);">
             <div class="flex items-center gap-4">
-              <div class="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-2xl" style="background-color: var(--invert-bg); color: var(--invert-fg);">
-                @
+              <div class="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center font-bold text-2xl border-2 shrink-0" style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--accent-color);">
+                <img
+                  v-if="avatarDataUrl"
+                  :src="avatarDataUrl"
+                  class="w-full h-full object-cover"
+                />
+                <span v-else>{{ avatarInitials }}</span>
               </div>
-              <span
-                contenteditable="true"
-                @blur="onEditHandle"
-                class="font-bold tracking-tight"
-                style="font-size: 36px;"
-              >{{ displayHandle }}</span>
+              <div>
+                <div
+                  contenteditable="true"
+                  @blur="onEditHandle"
+                  class="font-bold tracking-tight leading-none"
+                  style="font-size: 34px;"
+                >{{ displayHandle }}</div>
+                <div class="font-tech text-sm mt-1" style="color: var(--text-muted);">
+                  {{ displayName || 'Threads Creator' }}
+                </div>
+              </div>
             </div>
             <div
-              contenteditable="true"
-              class="font-tech text-xl font-semibold uppercase tracking-widest px-5 py-2 rounded-full border"
-              style="border-color: var(--border-hairline); color: var(--text-secondary);"
+              class="font-tech text-lg font-bold uppercase tracking-widest px-5 py-2 rounded-full border"
+              style="border-color: var(--border-hairline); color: var(--text-secondary); background-color: var(--bg-card);"
             >
-              {{ slides.length > 1 ? `UTASAN ${String(currentIndex + 1).padStart(2, '0')}/${String(slides.length).padStart(2, '0')}` : '01 / 01' }}
+              {{ slides.length > 1 ? `PART ${String(currentIndex + 1).padStart(2, '0')}/${String(slides.length).padStart(2, '0')}` : 'THREADS' }}
             </div>
           </header>
 
-          <!-- BODY POSTER -->
-          <div class="flex-1 flex flex-col justify-between relative z-10" :class="currentFormat === 'feed' ? 'my-5' : 'my-8'">
-            <!-- PRESET 1: EDITORIAL STACK (Dengan Dual Tilted Cards di Bawah seperti Mockup) -->
-            <template v-if="currentLayout === 'editorial'">
-              <div>
-                <h1
-                  contenteditable="true"
-                  @blur="onEditHeadline"
-                  class="font-editorial tracking-tight leading-[0.98] whitespace-pre-line"
-                  :style="{ fontSize: dynamicHeadlineSize }"
-                >{{ currentSlide.headline }}</h1>
+          <!-- ============================================================ -->
+          <!-- DESAIN 1: SWISS EDITORIAL (Dual Tilted Cards)                -->
+          <!-- ============================================================ -->
+          <div v-if="currentLayout === 'editorial'" class="flex-1 flex flex-col justify-between relative z-10" :class="currentFormat === 'feed' ? 'my-5' : 'my-8'">
+            <div>
+              <h1
+                contenteditable="true"
+                @blur="onEditHeadline"
+                class="font-editorial tracking-tight leading-[0.98] whitespace-pre-line"
+                :style="{ fontSize: dynamicHeadlineSize }"
+                v-html="formatHighlightedHtml(currentSlide.headline)"
+              ></h1>
 
-                <!-- Handle Pill Bar -->
-                <div class="mt-7 rounded-2xl px-6 py-4 border flex items-center justify-between" style="background-color: var(--bg-card); border-color: var(--border-hairline);">
-                  <span class="font-semibold" style="font-size: 28px;">{{ displayHandle }}</span>
-                  <span class="font-tech text-lg font-bold px-5 py-2 rounded-xl" style="background-color: var(--invert-bg); color: var(--invert-fg);">
-                    {{ slides.length > 1 ? `Utasan (${slides.length} Part)` : 'Baca Utasan' }}
-                  </span>
-                </div>
-
-                <p
-                  v-if="currentSlide.subtext"
-                  contenteditable="true"
-                  @blur="onEditSubtext"
-                  class="mt-6 leading-relaxed whitespace-pre-line"
-                  :style="{ fontSize: currentFormat === 'feed' ? '26px' : '30px', color: 'var(--text-secondary)' }"
-                >{{ currentSlide.subtext }}</p>
+              <div class="mt-6 rounded-2xl px-6 py-4 border flex items-center justify-between" style="background-color: var(--bg-card); border-color: var(--border-hairline);">
+                <span class="font-semibold" style="font-size: 26px;">{{ displayHandle }}</span>
+                <span class="font-tech text-base font-bold px-5 py-2 rounded-xl" style="background-color: var(--accent-color); color: var(--accent-fg);">
+                  {{ slides.length > 1 ? `Utasan (${slides.length} Part)` : 'Baca Utasan' }}
+                </span>
               </div>
 
-              <!-- Jika user sisipkan foto custom -->
-              <div v-if="customImages[currentIndex]" class="rounded-3xl overflow-hidden border my-4" style="border-color: var(--border-strong); height: 420px;">
+              <p
+                v-if="currentSlide.subtext"
+                contenteditable="true"
+                @blur="onEditSubtext"
+                class="mt-6 leading-relaxed whitespace-pre-line"
+                :style="{ fontSize: currentFormat === 'feed' ? '26px' : '30px', color: 'var(--text-secondary)' }"
+                v-html="formatHighlightedHtml(currentSlide.subtext)"
+              ></p>
+            </div>
+
+            <div v-if="customImages[currentIndex]" class="rounded-3xl overflow-hidden border my-4" style="border-color: var(--border-strong); height: 420px;">
+              <img :src="customImages[currentIndex]" class="w-full h-full object-cover" />
+            </div>
+
+            <div v-else class="grid grid-cols-2 gap-6 pt-4 pb-2 items-end">
+              <div
+                class="rounded-3xl p-7 border flex flex-col justify-between shadow-xl"
+                style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong); transform: rotate(-2deg); min-height: 390px;"
+              >
+                <div>
+                  <div class="flex items-center justify-between pb-4 mb-4 border-b" style="border-color: rgba(128,128,128,0.28);">
+                    <div class="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs border" style="border-color: rgba(128,128,128,0.5);">
+                      <img v-if="avatarDataUrl" :src="avatarDataUrl" class="w-full h-full object-cover" />
+                      <span v-else>@</span>
+                    </div>
+                    <span class="font-tech text-xs opacity-60">{{ previewCardLeft.tag }}</span>
+                  </div>
+                  <div contenteditable="true" class="font-editorial leading-[1.06] whitespace-pre-line" style="font-size: 38px;">
+                    {{ previewCardLeft.title }}
+                  </div>
+                  <p v-if="previewCardLeft.desc" contenteditable="true" class="mt-3 leading-snug opacity-75 whitespace-pre-line" style="font-size: 19px;">
+                    {{ previewCardLeft.desc }}
+                  </p>
+                </div>
+                <div class="pt-4 mt-4 border-t flex items-center justify-between font-tech text-xs opacity-70" style="border-color: rgba(128,128,128,0.28);">
+                  <span>{{ displayHandle }}</span>
+                  <span>01</span>
+                </div>
+              </div>
+
+              <div
+                class="rounded-3xl p-7 border flex flex-col justify-between shadow-xl"
+                style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong); transform: rotate(2deg); min-height: 390px;"
+              >
+                <div>
+                  <div class="flex items-center justify-between pb-4 mb-4 border-b" style="border-color: rgba(128,128,128,0.28);">
+                    <div class="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs border" style="border-color: rgba(128,128,128,0.5);">
+                      <img v-if="avatarDataUrl" :src="avatarDataUrl" class="w-full h-full object-cover" />
+                      <span v-else>@</span>
+                    </div>
+                    <span class="font-tech text-xs opacity-60">{{ previewCardRight.tag }}</span>
+                  </div>
+                  <div contenteditable="true" class="font-editorial leading-[1.06] whitespace-pre-line" style="font-size: 38px;">
+                    {{ previewCardRight.title }}
+                  </div>
+                  <p v-if="previewCardRight.desc" contenteditable="true" class="mt-3 leading-snug opacity-75 whitespace-pre-line" style="font-size: 19px;">
+                    {{ previewCardRight.desc }}
+                  </p>
+                </div>
+                <div class="pt-4 mt-4 border-t flex items-center justify-between font-tech text-xs opacity-70" style="border-color: rgba(128,128,128,0.28);">
+                  <span>{{ displayHandle }}</span>
+                  <span>02</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================ -->
+          <!-- DESAIN 2: THREADS NATIVE CARD (Autentik UI Threads)          -->
+          <!-- ============================================================ -->
+          <div v-else-if="currentLayout === 'thread'" class="flex-1 flex flex-col justify-center relative z-10 my-6">
+            <div class="rounded-[36px] p-11 border-2 shadow-2xl space-y-8" style="background-color: var(--bg-card); border-color: var(--border-strong);">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-5">
+                  <div class="w-20 h-20 rounded-full overflow-hidden flex items-center justify-center font-bold text-3xl border-2" style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--accent-color);">
+                    <img v-if="avatarDataUrl" :src="avatarDataUrl" class="w-full h-full object-cover" />
+                    <span v-else>{{ avatarInitials }}</span>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2.5">
+                      <span class="text-3xl font-bold tracking-tight">{{ displayHandle.replace('@', '') }}</span>
+                      <span class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold" style="background-color: #0095F6; color: #FFFFFF;">✓</span>
+                    </div>
+                    <div class="font-tech text-lg mt-1" style="color: var(--text-muted);">{{ displayHandle }} • Threads</div>
+                  </div>
+                </div>
+                <span class="font-tech text-lg font-bold px-4 py-2 rounded-2xl" style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+                  {{ currentIndex + 1 }} / {{ slides.length }}
+                </span>
+              </div>
+
+              <div
+                contenteditable="true"
+                @blur="onEditFullBody"
+                class="leading-[1.35] whitespace-pre-line font-normal"
+                :style="{ fontSize: dynamicCardTextSize }"
+                v-html="formatHighlightedHtml(currentSlide.rawText)"
+              ></div>
+
+              <div v-if="customImages[currentIndex]" class="rounded-3xl overflow-hidden border" style="border-color: var(--border-hairline); height: 420px;">
                 <img :src="customImages[currentIndex]" class="w-full h-full object-cover" />
               </div>
 
-              <!-- Jika tanpa foto: Dual Tilted Thread Cards (mengisi area bawah dengan preview utasan berantai) -->
-              <div v-else class="grid grid-cols-2 gap-6 pt-4 pb-2 items-end">
-                <div
-                  class="rounded-3xl p-7 border flex flex-col justify-between shadow-xl"
-                  style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong); transform: rotate(-2.2deg); min-height: 410px;"
-                >
-                  <div>
-                    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: rgba(128,128,128,0.28);">
-                      <span class="w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm" style="border-color: rgba(128,128,128,0.5);">@</span>
-                      <span class="font-tech text-xs opacity-60">{{ previewCardLeft.tag }}</span>
-                    </div>
-                    <div contenteditable="true" class="font-editorial leading-[1.06] whitespace-pre-line" style="font-size: 40px;">
-                      {{ previewCardLeft.title }}
-                    </div>
-                    <p v-if="previewCardLeft.desc" contenteditable="true" class="mt-3 leading-snug opacity-75 whitespace-pre-line" style="font-size: 20px;">
-                      {{ previewCardLeft.desc }}
-                    </p>
-                  </div>
-                  <div class="pt-4 mt-4 border-t flex items-center justify-between font-tech text-xs opacity-70" style="border-color: rgba(128,128,128,0.28);">
-                    <span>{{ displayHandle }}</span>
-                    <span>01</span>
-                  </div>
+              <div class="pt-6 border-t flex items-center justify-between" style="border-color: var(--border-hairline);">
+                <div class="flex items-center gap-7 font-tech text-xl font-semibold" style="color: var(--text-secondary);">
+                  <span>♡ Like</span>
+                  <span>💬 Reply</span>
+                  <span>↻ Repost</span>
                 </div>
-
-                <div
-                  class="rounded-3xl p-7 border flex flex-col justify-between shadow-xl"
-                  style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong); transform: rotate(2.2deg); min-height: 410px;"
-                >
-                  <div>
-                    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: rgba(128,128,128,0.28);">
-                      <span class="w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm" style="border-color: rgba(128,128,128,0.5);">@</span>
-                      <span class="font-tech text-xs opacity-60">{{ previewCardRight.tag }}</span>
-                    </div>
-                    <div contenteditable="true" class="font-editorial leading-[1.06] whitespace-pre-line" style="font-size: 40px;">
-                      {{ previewCardRight.title }}
-                    </div>
-                    <p v-if="previewCardRight.desc" contenteditable="true" class="mt-3 leading-snug opacity-75 whitespace-pre-line" style="font-size: 20px;">
-                      {{ previewCardRight.desc }}
-                    </p>
-                  </div>
-                  <div class="pt-4 mt-4 border-t flex items-center justify-between font-tech text-xs opacity-70" style="border-color: rgba(128,128,128,0.28);">
-                    <span>{{ displayHandle }}</span>
-                    <span>02</span>
-                  </div>
-                </div>
+                <span class="font-tech text-base px-4 py-1.5 rounded-full" style="background-color: var(--accent-color); color: var(--accent-fg);">
+                  {{ slides.length > 1 && currentIndex < slides.length - 1 ? 'Lanjut di slide berikutnya →' : 'Simpan Utasan' }}
+                </span>
               </div>
-            </template>
+            </div>
+          </div>
 
-            <!-- PRESET 2: UTASAN CARD -->
-            <template v-else-if="currentLayout === 'thread'">
-              <div class="my-auto rounded-3xl p-10 border-2 space-y-7" style="background-color: var(--bg-card); border-color: var(--border-strong);">
-                <div class="flex items-center justify-between pb-5 border-b" style="border-color: var(--border-hairline);">
-                  <div class="flex items-center gap-4">
-                    <div class="w-14 h-14 rounded-full flex items-center justify-center font-tech text-2xl font-bold" style="background-color: var(--invert-bg); color: var(--invert-fg);">
-                      {{ displayHandle.replace('@', '').slice(0, 2).toUpperCase() || 'IX' }}
-                    </div>
-                    <div>
-                      <div class="text-2xl font-bold">{{ displayHandle }}</div>
-                      <div class="font-tech text-base" style="color: var(--text-muted);">THREADS SERIAL</div>
-                    </div>
+          <!-- ============================================================ -->
+          <!-- DESAIN 3: BRUTALIST KINETIC (Bold Border, Nomor Raksasa)     -->
+          <!-- ============================================================ -->
+          <div v-else-if="currentLayout === 'brutalist'" class="flex-1 flex flex-col justify-between relative z-10 my-6">
+            <div class="flex items-start justify-between">
+              <div class="px-5 py-2.5 font-tech text-xl font-bold uppercase tracking-wider border-4" style="background-color: var(--accent-color); color: var(--accent-fg); border-color: var(--border-strong);">
+                INSIGHT #{{ String(currentIndex + 1).padStart(2, '0') }}
+              </div>
+              <div class="font-tech font-bold leading-none select-none opacity-15" style="font-size: 170px;">
+                0{{ currentIndex + 1 }}
+              </div>
+            </div>
+
+            <div class="p-10 border-4 shadow-[14px_14px_0px_var(--border-strong)] space-y-6" style="background-color: var(--bg-card); border-color: var(--border-strong);">
+              <h1
+                contenteditable="true"
+                @blur="onEditHeadline"
+                class="font-bold tracking-tight leading-[1.06] whitespace-pre-line uppercase"
+                :style="{ fontSize: currentFormat === 'feed' ? '56px' : '68px' }"
+                v-html="formatHighlightedHtml(currentSlide.headline)"
+              ></h1>
+
+              <div v-if="currentSlide.subtext" class="pt-6 border-t-4" style="border-color: var(--border-strong);">
+                <p
+                  contenteditable="true"
+                  @blur="onEditSubtext"
+                  class="leading-relaxed whitespace-pre-line font-medium"
+                  :style="{ fontSize: currentFormat === 'feed' ? '26px' : '31px', color: 'var(--text-secondary)' }"
+                  v-html="formatHighlightedHtml(currentSlide.subtext)"
+                ></p>
+              </div>
+
+              <div v-if="customImages[currentIndex]" class="overflow-hidden border-4 mt-4" style="border-color: var(--border-strong); height: 340px;">
+                <img :src="customImages[currentIndex]" class="w-full h-full object-cover" />
+              </div>
+            </div>
+
+            <div class="p-6 border-4 flex items-center justify-between font-tech text-xl font-bold" style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong);">
+              <span>{{ displayHandle }}</span>
+              <span>{{ slides.length > 1 ? `SWIPE PART ${currentIndex + 1}/${slides.length} >>>` : 'FOLLOW FOR MORE >>>' }}</span>
+            </div>
+          </div>
+
+          <!-- ============================================================ -->
+          <!-- DESAIN 4: GLASSMORPHISM AURORA (Modern Gradient & Frosted)   -->
+          <!-- ============================================================ -->
+          <div v-else-if="currentLayout === 'aurora'" class="flex-1 flex flex-col justify-center relative z-10 my-6">
+            <div class="glass-panel rounded-[40px] p-11 space-y-8">
+              <div class="inline-flex items-center gap-3 px-5 py-2 rounded-full border" style="border-color: var(--border-hairline); background-color: rgba(255,255,255,0.08);">
+                <span class="w-3 h-3 rounded-full" style="background-color: var(--accent-color);"></span>
+                <span class="font-tech text-base font-semibold tracking-wide">THREADS FEATURED NOTE</span>
+              </div>
+
+              <h1
+                contenteditable="true"
+                @blur="onEditHeadline"
+                class="font-bold tracking-tight leading-[1.12] whitespace-pre-line"
+                :style="{ fontSize: currentFormat === 'feed' ? '58px' : '70px' }"
+                v-html="formatHighlightedHtml(currentSlide.headline)"
+              ></h1>
+
+              <p
+                v-if="currentSlide.subtext"
+                contenteditable="true"
+                @blur="onEditSubtext"
+                class="leading-relaxed whitespace-pre-line"
+                :style="{ fontSize: currentFormat === 'feed' ? '27px' : '32px', color: 'var(--text-secondary)' }"
+                v-html="formatHighlightedHtml(currentSlide.subtext)"
+              ></p>
+
+              <div v-if="customImages[currentIndex]" class="rounded-3xl overflow-hidden border" style="border-color: var(--border-hairline); height: 380px;">
+                <img :src="customImages[currentIndex]" class="w-full h-full object-cover" />
+              </div>
+
+              <div class="pt-6 border-t flex items-center justify-between" style="border-color: var(--border-hairline);">
+                <div class="flex items-center gap-4">
+                  <div class="w-12 h-12 rounded-full overflow-hidden flex items-center justify-center font-bold text-lg" style="background-color: var(--accent-color); color: var(--accent-fg);">
+                    <img v-if="avatarDataUrl" :src="avatarDataUrl" class="w-full h-full object-cover" />
+                    <span v-else>{{ avatarInitials }}</span>
                   </div>
-                  <span class="font-tech text-lg px-4 py-1.5 rounded-full border" style="border-color: var(--border-hairline);">
-                    PART {{ currentIndex + 1 }}/{{ slides.length }}
-                  </span>
+                  <span class="font-semibold text-2xl">{{ displayHandle }}</span>
+                </div>
+                <span class="font-tech text-lg opacity-75">Slide {{ currentIndex + 1 }} of {{ slides.length }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================ -->
+          <!-- DESAIN 5: TERMINAL / TECH SPEC (Blueprint & Line Numbers)    -->
+          <!-- ============================================================ -->
+          <div v-else-if="currentLayout === 'terminal'" class="flex-1 flex flex-col justify-between relative z-10 my-6">
+            <div class="rounded-3xl border overflow-hidden flex-1 flex flex-col justify-between" style="background-color: var(--bg-card); border-color: var(--border-strong);">
+              <!-- Window Top Bar -->
+              <div class="px-7 py-5 border-b flex items-center justify-between" style="background-color: var(--bg-subtle); border-color: var(--border-hairline);">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-4 h-4 rounded-full bg-rose-500"></span>
+                  <span class="w-4 h-4 rounded-full bg-amber-400"></span>
+                  <span class="w-4 h-4 rounded-full bg-emerald-500"></span>
+                </div>
+                <span class="font-tech text-base" style="color: var(--text-muted);">
+                  {{ displayHandle.replace('@', '') }}_thread_0{{ currentIndex + 1 }}.md
+                </span>
+                <span class="font-tech text-sm font-bold px-3 py-1 rounded" style="background-color: var(--accent-color); color: var(--accent-fg);">
+                  RAW
+                </span>
+              </div>
+
+              <!-- Code / Spec Content -->
+              <div class="p-10 flex-1 flex flex-col justify-center space-y-8">
+                <div class="flex gap-6">
+                  <div class="font-tech text-xl select-none space-y-2 opacity-35 text-right">
+                    <div>01</div>
+                    <div>02</div>
+                    <div>03</div>
+                    <div>04</div>
+                  </div>
+                  <div class="flex-1 space-y-6">
+                    <div class="font-tech text-lg" style="color: var(--accent-color);">// HOOK_STATEMENT</div>
+                    <h1
+                      contenteditable="true"
+                      @blur="onEditHeadline"
+                      class="font-bold leading-[1.15] whitespace-pre-line"
+                      :style="{ fontSize: currentFormat === 'feed' ? '52px' : '62px' }"
+                      v-html="formatHighlightedHtml(currentSlide.headline)"
+                    ></h1>
+                  </div>
                 </div>
 
-                <div
-                  contenteditable="true"
-                  @blur="onEditFullBody"
-                  class="leading-snug whitespace-pre-line font-medium"
-                  :style="{ fontSize: dynamicCardTextSize }"
-                >{{ currentSlide.rawText }}</div>
+                <div v-if="currentSlide.subtext" class="p-7 rounded-2xl border-l-4 space-y-3" style="background-color: var(--bg-subtle); border-color: var(--accent-color);">
+                  <div class="font-tech text-sm uppercase tracking-wider" style="color: var(--text-muted);">// DETAIL &amp; BREAKDOWN</div>
+                  <p
+                    contenteditable="true"
+                    @blur="onEditSubtext"
+                    class="leading-relaxed whitespace-pre-line"
+                    :style="{ fontSize: currentFormat === 'feed' ? '25px' : '29px', color: 'var(--text-secondary)' }"
+                    v-html="formatHighlightedHtml(currentSlide.subtext)"
+                  ></p>
+                </div>
 
-                <div v-if="customImages[currentIndex]" class="rounded-2xl overflow-hidden border" style="border-color: var(--border-hairline); height: 340px;">
+                <div v-if="customImages[currentIndex]" class="rounded-2xl overflow-hidden border" style="border-color: var(--border-hairline); height: 320px;">
                   <img :src="customImages[currentIndex]" class="w-full h-full object-cover" />
                 </div>
+              </div>
 
-                <div class="pt-5 border-t flex items-center justify-between font-tech text-lg" style="border-color: var(--border-hairline); color: var(--text-muted);">
-                  <span>{{ slides.length > 1 ? `LANJUT KE PART ${Math.min(currentIndex + 2, slides.length)} →` : 'REPOST • LIKE • REPLY' }}</span>
-                  <span>{{ currentSlide.rawText.length }} CHARS</span>
+              <!-- Bottom Status Bar -->
+              <div class="px-7 py-4 border-t flex items-center justify-between font-tech text-base" style="background-color: var(--bg-subtle); border-color: var(--border-hairline); color: var(--text-muted);">
+                <span>UTF-8 • THREADS_STACK</span>
+                <span>LN {{ currentIndex + 1 }}, COL {{ slides.length }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================ -->
+          <!-- DESAIN 6: MAGAZINE SPLIT (Editorial Majalah 2 Kolom)         -->
+          <!-- ============================================================ -->
+          <div v-else class="flex-1 flex flex-col justify-between relative z-10 my-6">
+            <div class="border-b-2 pb-6" style="border-color: var(--border-strong);">
+              <div class="flex items-center justify-between font-tech text-base uppercase tracking-widest mb-4" style="color: var(--accent-color);">
+                <span>ISSUE NO. 0{{ currentIndex + 1 }}</span>
+                <span>CREATOR MONOGRAPH</span>
+              </div>
+              <h1
+                contenteditable="true"
+                @blur="onEditHeadline"
+                class="font-editorial italic leading-[0.98] whitespace-pre-line"
+                :style="{ fontSize: currentFormat === 'feed' ? '82px' : '98px' }"
+                v-html="formatHighlightedHtml(currentSlide.headline)"
+              ></h1>
+            </div>
+
+            <div class="grid grid-cols-12 gap-8 py-6 flex-1 items-center">
+              <div class="col-span-4 border-r pr-6 flex flex-col justify-between h-full py-2" style="border-color: var(--border-hairline);">
+                <div>
+                  <div class="font-tech text-xs uppercase tracking-widest mb-2" style="color: var(--text-muted);">AUTHOR</div>
+                  <div class="font-bold text-2xl">{{ displayHandle }}</div>
+                </div>
+                <div class="my-6">
+                  <div class="font-editorial leading-none" style="font-size: 120px; color: var(--accent-color);">
+                    “
+                  </div>
+                  <p class="font-tech text-sm leading-relaxed" style="color: var(--text-muted);">
+                    Dirangkum langsung dari utasan Threads {{ displayHandle }}.
+                  </p>
+                </div>
+                <div class="font-tech text-sm font-bold">
+                  HAL. 0{{ currentIndex + 1 }} / 0{{ slides.length }}
                 </div>
               </div>
-            </template>
 
-            <!-- PRESET 3: PASS / TICKET CARD -->
-            <template v-else>
-              <div class="my-auto rounded-3xl p-10 border" style="background-color: var(--bg-card); border-color: var(--border-strong);">
-                <div class="font-tech text-lg uppercase tracking-widest mb-3" style="color: var(--text-muted);">
-                  KEY TAKEAWAY // 0{{ currentIndex + 1 }}
-                </div>
-                <h2
-                  contenteditable="true"
-                  @blur="onEditHeadline"
-                  class="font-editorial leading-tight whitespace-pre-line"
-                  :style="{ fontSize: currentFormat === 'feed' ? '72px' : '86px' }"
-                >{{ currentSlide.headline }}</h2>
-
-                <div class="css-ticket-divider"></div>
-
+              <div class="col-span-8 flex flex-col justify-center space-y-6">
                 <p
                   contenteditable="true"
                   @blur="onEditSubtext"
                   class="leading-relaxed whitespace-pre-line"
-                  :style="{ fontSize: currentFormat === 'feed' ? '28px' : '32px', color: 'var(--text-secondary)' }"
-                >{{ currentSlide.subtext || currentSlide.rawText }}</p>
+                  :style="{ fontSize: currentFormat === 'feed' ? '28px' : '33px', color: 'var(--text-primary)' }"
+                  v-html="formatHighlightedHtml(currentSlide.subtext || currentSlide.rawText)"
+                ></p>
 
-                <div v-if="customImages[currentIndex]" class="rounded-2xl overflow-hidden border mt-6" style="border-color: var(--border-hairline); height: 260px;">
+                <div v-if="customImages[currentIndex]" class="rounded-2xl overflow-hidden border" style="border-color: var(--border-strong); height: 340px;">
                   <img :src="customImages[currentIndex]" class="w-full h-full object-cover" />
                 </div>
               </div>
-            </template>
+            </div>
           </div>
 
           <!-- FOOTER POSTER -->
           <footer class="pt-5 border-t flex items-center justify-between relative z-10" style="border-color: var(--border-hairline);">
             <span contenteditable="true" class="font-tech text-lg" style="color: var(--text-secondary);">
-              {{ displayHandle }} • Threads Note
+              {{ displayHandle }} • Threads Visual
             </span>
             <span contenteditable="true" class="font-tech text-xl font-bold tracking-tight">
               threads.net/{{ displayHandle.replace('@', '') }}
@@ -393,7 +650,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { toPng, toBlob } from 'html-to-image'
-import { Sparkles, Download, ImagePlus } from 'lucide-vue-next'
+import { Sparkles, Download, ImagePlus, Highlighter, ScanLine, Scissors } from 'lucide-vue-next'
 import Button from '../../components/ui/Button.vue'
 import { useComposerStore } from '../../stores/composer'
 import { useAccountStore } from '../../stores/accounts'
@@ -410,6 +667,7 @@ interface ThreadStack {
   scheduled_for: string
   status: string
   parts: string[]
+  mediaUrls: (string | null)[]
 }
 
 const router = useRouter()
@@ -420,15 +678,59 @@ const artboardRef = ref<HTMLElement | null>(null)
 const currentIndex = ref(0)
 const currentFormat = ref<'story' | 'feed'>('story')
 const currentTheme = ref<'light' | 'dark'>('light')
-const currentLayout = ref<'editorial' | 'thread' | 'ticket'>('editorial')
-const showGuides = ref(false)
+const currentLayout = ref<'editorial' | 'thread' | 'brutalist' | 'aurora' | 'terminal' | 'magazine'>('editorial')
+const currentAccent = ref<'mono' | 'emerald' | 'amber' | 'cobalt' | 'crimson'>('mono')
+const autoHighlight = ref(true)
+const showSafeZone = ref(false)
 const isRendering = ref(false)
 const previewScale = ref(0.36)
+
 const displayHandle = ref('@ixiera.id')
+const displayName = ref('')
+const avatarDataUrl = ref<string>('')
 const customImages = reactive<Record<number, string>>({})
 
 const threadStacks = ref<ThreadStack[]>([])
 const selectedStackIndex = ref(0)
+
+const designTemplates = [
+  { id: 'editorial' as const, code: '01', name: 'Swiss Editorial', tag: 'Serif + Dual Cards' },
+  { id: 'thread' as const, code: '02', name: 'Threads Card', tag: 'UI Utasan Asli' },
+  { id: 'brutalist' as const, code: '03', name: 'Brutalist Bold', tag: 'Kontras & Tegas' },
+  { id: 'aurora' as const, code: '04', name: 'Aurora Glass', tag: 'Modern Frosted' },
+  { id: 'terminal' as const, code: '05', name: 'Tech Spec', tag: 'Blueprint & Kode' },
+  { id: 'magazine' as const, code: '06', name: 'Magazine Split', tag: 'Kolom Majalah' }
+]
+
+const accentPresets = [
+  { id: 'mono' as const, label: 'Monochrome', swatch: '#18181b' },
+  { id: 'emerald' as const, label: 'Emerald', swatch: '#10b981' },
+  { id: 'amber' as const, label: 'Amber Gold', swatch: '#f59e0b' },
+  { id: 'cobalt' as const, label: 'Cobalt Blue', swatch: '#3b82f6' },
+  { id: 'crimson' as const, label: 'Crimson', swatch: '#ef4444' }
+]
+
+const avatarInitials = computed(() => {
+  const clean = displayHandle.value.replace('@', '').trim()
+  return clean.slice(0, 2).toUpperCase() || 'IX'
+})
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+// Fitur Enterprise 1: Smart Keyword & Metric Highlighter
+function formatHighlightedHtml(text: string): string {
+  const safe = escapeHtml(text || '')
+  if (!autoHighlight.value) return safe
+  // Highlight teks yang diapit *bintang* atau angka/persentase/nominal (contoh: 15 menit, 100%, Rp 500rb, 3x)
+  return safe
+    .replace(/\*([^*]+)\*/g, '<span class="studio-hl">$1</span>')
+    .replace(/\b(\d+(?:[.,]\d+)?\s*(?:%|x|X|menit|jam|hari|kali|jt|rb|ribu|juta))\b/g, '<span class="studio-hl">$1</span>')
+}
 
 function parseTextToSlide(text: string): SlideItem {
   const clean = (text || '').trim()
@@ -464,7 +766,6 @@ const slides = ref<SlideItem[]>([
 const currentSlide = computed(() => slides.value[currentIndex.value] || slides.value[0])
 const nativeHeight = computed(() => (currentFormat.value === 'feed' ? 1350 : 1920))
 
-// Isi 2 kartu miring di bagian bawah (otomatis ambil dari Part selanjutnya di utasan stack!)
 const previewCardLeft = computed(() => {
   const next1 = slides.value[currentIndex.value + 1]
   if (next1) {
@@ -520,9 +821,65 @@ function updateScale() {
   previewScale.value = Math.max(0.24, maxW / 1080)
 }
 
+function formatShortDate(iso: string): string {
+  if (!iso) return ''
+  try {
+    const d = new Date(iso)
+    return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return ''
+  }
+}
+
+// Konversi gambar eksternal (foto profil Threads / media antrean) ke DataURL aman agar html-to-image bebas CORS taint
+async function imageUrlToDataUrl(url: string): Promise<string> {
+  if (!url) return ''
+  try {
+    const res = await fetch(url, { mode: 'cors' })
+    if (!res.ok) return ''
+    const blob = await res.blob()
+    return await new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.onloadend = () => resolve((reader.result as string) || '')
+      reader.onerror = () => resolve('')
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return ''
+  }
+}
+
 function addSlide() {
   slides.value.push(parseTextToSlide('Poin lanjutan utasan...\n\nTulis detail atau contoh nyata di bagian ini.'))
   currentIndex.value = slides.value.length - 1
+}
+
+function removeCurrentSlide() {
+  if (slides.value.length <= 1) return
+  slides.value.splice(currentIndex.value, 1)
+  currentIndex.value = Math.max(0, currentIndex.value - 1)
+}
+
+// Fitur Enterprise 3: Auto-Pecah Slide Carousel dari 1 teks panjang
+function autoSplitToCarousel() {
+  const fullText = currentSlide.value.rawText
+  const paragraphs = fullText
+    .split(/\n+/)
+    .map(p => p.trim())
+    .filter(Boolean)
+
+  if (paragraphs.length > 1) {
+    slides.value = paragraphs.map(parseTextToSlide)
+    currentIndex.value = 0
+    return
+  }
+
+  // Jika 1 paragraf panjang, pecah per kalimat
+  const sentences = fullText.match(/[^.!?]+[.!?]+/g)?.map(s => s.trim()).filter(Boolean) || []
+  if (sentences.length > 1) {
+    slides.value = sentences.map(parseTextToSlide)
+    currentIndex.value = 0
+  }
 }
 
 function onEditHandle(e: FocusEvent) {
@@ -561,14 +918,25 @@ function handleCustomImage(e: Event) {
   input.value = ''
 }
 
-function loadFromStackSelection() {
-  const stack = threadStacks.value[selectedStackIndex.value]
-  if (!stack || stack.parts.length === 0) return
+async function applyStackToArtboard(stack: ThreadStack) {
   slides.value = stack.parts.map(parseTextToSlide)
   currentIndex.value = 0
+  // Muat gambar lampiran bawaan dari antrean jika ada
+  for (let i = 0; i < stack.mediaUrls.length; i++) {
+    const mUrl = stack.mediaUrls[i]
+    if (mUrl && !customImages[i]) {
+      const dataUrl = await imageUrlToDataUrl(mUrl)
+      if (dataUrl) customImages[i] = dataUrl
+    }
+  }
 }
 
-// Rekonstruksi rantai utasan (parent_id & sequence_number) dari scheduled_posts
+async function loadFromStackSelection() {
+  const stack = threadStacks.value[selectedStackIndex.value]
+  if (!stack || stack.parts.length === 0) return
+  await applyStackToArtboard(stack)
+}
+
 function buildThreadStacks(rows: any[]): ThreadStack[] {
   const byId = new Map<string, any>()
   const childrenByParent = new Map<string, any[]>()
@@ -600,12 +968,14 @@ function buildThreadStacks(rows: any[]): ThreadStack[] {
       curr = next
     }
     const parts = chain.map(c => (c.text || '').trim()).filter(Boolean)
+    const mediaUrls = chain.map(c => (c.media && typeof c.media === 'object' ? c.media.url || null : null))
     if (parts.length > 0) {
       stacks.push({
         id: root.id,
         scheduled_for: root.scheduled_for,
         status: root.status,
-        parts
+        parts,
+        mediaUrls
       })
     }
   }
@@ -618,26 +988,21 @@ async function renderCurrentSlideToBlob(): Promise<Blob | null> {
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur()
   }
-  const hadGuides = showGuides.value
-  showGuides.value = false
-  try {
-    return await toBlob(artboardRef.value, {
-      width: 1080,
-      height: nativeHeight.value,
-      pixelRatio: 2,
-      style: {
-        transform: 'scale(1)',
-        transformOrigin: 'top left',
-        margin: '0'
-      }
-    })
-  } finally {
-    showGuides.value = hadGuides
-  }
+  return await toBlob(artboardRef.value, {
+    width: 1080,
+    height: nativeHeight.value,
+    pixelRatio: 2,
+    style: {
+      transform: 'scale(1)',
+      transformOrigin: 'top left',
+      margin: '0'
+    }
+  })
 }
 
 async function attachToComposer() {
   isRendering.value = true
+  await new Promise(r => setTimeout(r, 60))
   try {
     const blob = await renderCurrentSlideToBlob()
     if (!blob) throw new Error('Gagal merender visual')
@@ -654,8 +1019,7 @@ async function attachToComposer() {
 async function exportSinglePNG() {
   if (!artboardRef.value) return
   isRendering.value = true
-  const hadGuides = showGuides.value
-  showGuides.value = false
+  await new Promise(r => setTimeout(r, 60))
   try {
     const dataUrl = await toPng(artboardRef.value, {
       width: 1080,
@@ -668,11 +1032,10 @@ async function exportSinglePNG() {
       }
     })
     const link = document.createElement('a')
-    link.download = `ixiera-part-${String(currentIndex.value + 1).padStart(2, '0')}-${currentFormat.value}.png`
+    link.download = `ixiera-${currentLayout.value}-part-${String(currentIndex.value + 1).padStart(2, '0')}.png`
     link.href = dataUrl
     link.click()
   } finally {
-    showGuides.value = hadGuides
     isRendering.value = false
   }
 }
@@ -698,7 +1061,6 @@ onMounted(async () => {
 
   let hasLoadedFromComposer = false
 
-  // 1. Cek kiriman langsung dari Composer
   if (composerStore.studioParts.length > 0) {
     slides.value = composerStore.studioParts.map(parseTextToSlide)
     currentIndex.value = 0
@@ -716,7 +1078,7 @@ onMounted(async () => {
     displayHandle.value = u.startsWith('@') ? u : `@${u}`
   }
 
-  // 2. Auto-connect ke akun aktif & antrean jadwal (termasuk utasan stack berantai)
+  // Ambil profil akun aktif (termasuk profile_picture_url)
   await accountStore.fetchAccounts()
   const activeAcc =
     accountStore.accounts.find((a: any) => a.id === accountStore.activeAccountId) ||
@@ -726,24 +1088,31 @@ onMounted(async () => {
     if (!composerStore.studioUsername && activeAcc.username) {
       displayHandle.value = activeAcc.username.startsWith('@') ? activeAcc.username : `@${activeAcc.username}`
     }
+    if ((activeAcc as any).name) {
+      displayName.value = (activeAcc as any).name
+    }
+    if (activeAcc.profile_picture_url) {
+      const picData = await imageUrlToDataUrl(activeAcc.profile_picture_url)
+      if (picData) avatarDataUrl.value = picData
+    }
 
+    // Filter HANYA status === 'scheduled' agar sinkron 100% dengan tab Scheduled di QueueView!
     const { data: posts } = await supabase
       .schema('threads')
       .from('scheduled_posts')
-      .select('id, text, scheduled_for, status, parent_id, sequence_number')
+      .select('id, text, scheduled_for, status, parent_id, sequence_number, media')
       .eq('account_id', activeAcc.id)
-      .order('created_at', { ascending: false })
-      .limit(60)
+      .eq('status', 'scheduled')
+      .order('scheduled_for', { ascending: true })
+      .limit(100)
 
     if (posts && posts.length > 0) {
       const stacks = buildThreadStacks(posts)
       threadStacks.value = stacks
 
-      // Kalau user buka Visual Studio langsung tanpa bawa teks dari Composer, auto-load utasan terbaru dari antrean!
       if (!hasLoadedFromComposer && stacks.length > 0) {
         selectedStackIndex.value = 0
-        slides.value = stacks[0].parts.map(parseTextToSlide)
-        currentIndex.value = 0
+        await applyStackToArtboard(stacks[0])
       }
     }
   }
@@ -777,7 +1146,6 @@ onBeforeUnmount(() => {
   --invert-bg: #141414;
   --invert-fg: #F6F5F0;
   --grid-dot: rgba(20, 20, 20, 0.08);
-  --guide-line: rgba(20, 20, 20, 0.14);
 }
 
 .poster-dark {
@@ -792,7 +1160,37 @@ onBeforeUnmount(() => {
   --invert-bg: #F6F5F0;
   --invert-fg: #0B0B0B;
   --grid-dot: rgba(246, 245, 240, 0.08);
-  --guide-line: rgba(246, 245, 240, 0.14);
+}
+
+/* Aksen Warna */
+.accent-mono {
+  --accent-color: var(--invert-bg);
+  --accent-fg: var(--invert-fg);
+  --hl-bg: rgba(250, 204, 21, 0.35);
+}
+
+.accent-emerald {
+  --accent-color: #10b981;
+  --accent-fg: #052e16;
+  --hl-bg: rgba(16, 185, 129, 0.25);
+}
+
+.accent-amber {
+  --accent-color: #f59e0b;
+  --accent-fg: #1c1917;
+  --hl-bg: rgba(245, 158, 11, 0.28);
+}
+
+.accent-cobalt {
+  --accent-color: #3b82f6;
+  --accent-fg: #ffffff;
+  --hl-bg: rgba(59, 130, 246, 0.25);
+}
+
+.accent-crimson {
+  --accent-color: #ef4444;
+  --accent-fg: #ffffff;
+  --hl-bg: rgba(239, 68, 68, 0.25);
 }
 
 .studio-artboard {
@@ -811,51 +1209,82 @@ onBeforeUnmount(() => {
   background-size: 28px 28px;
 }
 
+.studio-artboard.layout-brutalist,
+.studio-artboard.layout-thread {
+  background-image: none;
+}
+
 .studio-artboard.format-feed {
   height: 1350px;
   padding: 52px 72px;
 }
 
-.grid-overlay {
+/* Aurora Glass Mesh */
+.aurora-mesh {
+  position: absolute;
+  inset: -120px;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(59, 130, 246, 0.32), transparent 48%),
+    radial-gradient(circle at 82% 28%, rgba(16, 185, 129, 0.28), transparent 46%),
+    radial-gradient(circle at 50% 82%, rgba(245, 158, 11, 0.24), transparent 52%);
+  filter: blur(50px);
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.65);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 32px 64px rgba(0, 0, 0, 0.12);
+}
+
+.poster-dark .glass-panel {
+  background: rgba(22, 22, 26, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 32px 64px rgba(0, 0, 0, 0.55);
+}
+
+/* Smart Highlighter */
+:deep(.studio-hl) {
+  background-color: var(--hl-bg);
+  padding: 0 10px;
+  border-radius: 8px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Safe Zone UI Simulator */
+.safe-zone-overlay {
   position: absolute;
   inset: 0;
+  z-index: 40;
   pointer-events: none;
-  z-index: 30;
-  display: none;
-  background-image:
-    linear-gradient(to right, var(--guide-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--guide-line) 1px, transparent 1px);
-  background-size: 135px 135px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
-.studio-artboard.show-guides .grid-overlay {
-  display: block;
+.safe-top,
+.safe-bottom {
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(14, 165, 233, 0.85);
+  color: #38bdf8;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
-.css-ticket-divider {
-  position: relative;
-  border-top: 2px dashed var(--border-hairline);
-  margin: 36px 0;
+.safe-top {
+  height: 220px;
+  border-bottom: 3px dashed rgba(14, 165, 233, 0.85);
 }
 
-.css-ticket-divider::before,
-.css-ticket-divider::after {
-  content: "";
-  position: absolute;
-  top: -18px;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background-color: var(--bg-canvas);
-  border: 1px solid var(--border-strong);
-}
-
-.css-ticket-divider::before {
-  left: -58px;
-}
-
-.css-ticket-divider::after {
-  right: -58px;
+.safe-bottom {
+  height: 260px;
+  border-top: 3px dashed rgba(14, 165, 233, 0.85);
 }
 
 [contenteditable="true"] {
