@@ -411,6 +411,128 @@
                 </div>
               </div>
             </div>
+
+            <!-- Fitur 4: AI Agent Autopilot & Bulk Utasan Stack -->
+            <div class="flex flex-col md:flex-row-reverse items-center gap-12">
+              <div class="flex-1 space-y-4 fade-in">
+                <span class="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">04 · AI Agent Autopilot & Bulk Stack</span>
+                <h3 class="font-display text-3xl md:text-4xl">
+                  {{ locale === 'id'
+                    ? 'Generate hingga 100 utasan berantai sekaligus & jalan autopilot 24/7.'
+                    : 'Bulk-generate up to 100 stacked threads & run 24/7 on autopilot.' }}
+                </h3>
+                <p class="text-[var(--muted)] leading-relaxed">
+                  {{ locale === 'id'
+                    ? 'Sekali klik bisa bikin puluhan postingan atau utasan panjang berantai yang otomatis terpecah dan tersambung rapi. Aktifkan mode Autopilot agar AI Agent merotasi dokumen Knowledge Base bisnismu dan mengisi jadwal posting tanpa perlu diawasi.'
+                    : 'Generate dozens of posts or multi-part stacked threads in one click—automatically split and chained in sequence. Enable Autopilot so your AI Agent rotates your business Knowledge Base and keeps your queue full hands-free.' }}
+                </p>
+                <div class="flex flex-wrap gap-2 pt-2">
+                  <span class="text-xs font-mono px-2.5 py-1 rounded border border-[var(--line)] bg-[var(--surface)]">Bulk 5–100 Posts</span>
+                  <span class="text-xs font-mono px-2.5 py-1 rounded border border-[var(--line)] bg-[var(--surface)]">Auto-Chained Stack</span>
+                  <span class="text-xs font-mono px-2.5 py-1 rounded border border-[var(--line)] bg-[var(--surface)]">RAG Autopilot Loop</span>
+                </div>
+              </div>
+
+              <div class="flex-1 w-full">
+                <div class="border border-[#222] rounded-xl overflow-hidden bg-[#050607] shadow-2xl">
+                  <div class="flex items-center gap-1.5 px-4 py-3 border-b border-[#1a1a1a] bg-[#0a0a0a]">
+                    <div class="w-2.5 h-2.5 rounded-full bg-[#333]"></div><div class="w-2.5 h-2.5 rounded-full bg-[#333]"></div><div class="w-2.5 h-2.5 rounded-full bg-[#333]"></div>
+                    <span class="ml-2 text-[10px] text-[#666] font-mono">app.ixiera.online/content/bulk</span>
+                  </div>
+                  <div class="p-5 space-y-4">
+                    <div class="border border-[#222] rounded-xl p-4 bg-[#0a0a0a]">
+                      <div class="flex items-center justify-between mb-3">
+                        <span class="text-[10px] font-bold text-white flex items-center gap-2">
+                          <span class="w-2 h-2 rounded-full bg-emerald-400"></span> AI AGENT AUTOPILOT: AKTIF
+                        </span>
+                        <span class="text-[9px] font-mono text-[#888]">ROTASI RAG KB</span>
+                      </div>
+                      <div class="grid grid-cols-3 gap-2 text-center mb-3">
+                        <div class="bg-[#000] border border-[#222] rounded-lg p-2">
+                          <div class="text-[9px] text-[#666]">FORMAT</div>
+                          <div class="text-[10px] font-bold text-white mt-0.5">Utasan Stack</div>
+                        </div>
+                        <div class="bg-[#000] border border-[#222] rounded-lg p-2">
+                          <div class="text-[9px] text-[#666]">JUMLAH</div>
+                          <div class="text-[10px] font-bold text-white mt-0.5">25 Utasan</div>
+                        </div>
+                        <div class="bg-[#000] border border-[#222] rounded-lg p-2">
+                          <div class="text-[9px] text-[#666]">RITME</div>
+                          <div class="text-[10px] font-bold text-white mt-0.5">Tiap 1 Jam</div>
+                        </div>
+                      </div>
+                      <div class="space-y-1.5 text-[10px]">
+                        <div class="bg-[#111] border border-[#222] rounded px-2.5 py-1.5 flex justify-between items-center">
+                          <span class="text-[#ccc]">Part 1 (Root) • Hook & Masalah Utama</span>
+                          <span class="text-[9px] font-mono text-emerald-400">TERJADWAL</span>
+                        </div>
+                        <div class="bg-[#111] border border-[#222] rounded px-2.5 py-1.5 flex justify-between items-center ml-3">
+                          <span class="text-[#ccc]">↳ Part 2 (Reply) • Studi Kasus & Solusi</span>
+                          <span class="text-[9px] font-mono text-[#888]">CHAINED</span>
+                        </div>
+                        <div class="bg-[#111] border border-[#222] rounded px-2.5 py-1.5 flex justify-between items-center ml-6">
+                          <span class="text-[#ccc]">↳ Part 3 (Reply) • CTA & Ringkasan</span>
+                          <span class="text-[9px] font-mono text-[#888]">CHAINED</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Fitur 5: Remote Control via Telegram Bot -->
+            <div class="flex flex-col md:flex-row items-center gap-12">
+              <div class="flex-1 space-y-4 fade-in">
+                <span class="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">05 · Telegram Remote Control</span>
+                <h3 class="font-display text-3xl md:text-4xl">
+                  {{ locale === 'id'
+                    ? 'Kendalikan semua akun & AI Agent langsung dari chat Telegram.'
+                    : 'Control all accounts & your AI Agent straight from Telegram.' }}
+                </h3>
+                <p class="text-[var(--muted)] leading-relaxed">
+                  {{ locale === 'id'
+                    ? 'Lagi di jalan dan malas buka dashboard? Cukup chat bot Telegram pribadi kamu untuk suruh AI bikin utasan berantai, pindah akun Threads aktif, cek sisa antrean jadwal, dan terima laporan real-time setiap post berhasil tayang.'
+                    : 'On the go and don’t want to open a dashboard? Message your private Telegram bot to generate stacked threads, switch active Threads accounts, check queue status, and receive real-time publish alerts.' }}
+                </p>
+                <div class="flex flex-wrap gap-2 pt-2">
+                  <span class="text-xs font-mono px-2.5 py-1 rounded border border-[var(--line)] bg-[var(--surface)]">Command via Chat</span>
+                  <span class="text-xs font-mono px-2.5 py-1 rounded border border-[var(--line)] bg-[var(--surface)]">Multi-Account Switch</span>
+                  <span class="text-xs font-mono px-2.5 py-1 rounded border border-[var(--line)] bg-[var(--surface)]">Live Publish Alert</span>
+                </div>
+              </div>
+
+              <div class="flex-1 w-full">
+                <div class="border border-[#222] rounded-xl overflow-hidden bg-[#050607] shadow-2xl">
+                  <div class="flex items-center gap-1.5 px-4 py-3 border-b border-[#1a1a1a] bg-[#0a0a0a]">
+                    <div class="w-2.5 h-2.5 rounded-full bg-[#333]"></div><div class="w-2.5 h-2.5 rounded-full bg-[#333]"></div><div class="w-2.5 h-2.5 rounded-full bg-[#333]"></div>
+                    <span class="ml-2 text-[10px] text-[#666] font-mono">Telegram • @IxieraAgentBot</span>
+                  </div>
+                  <div class="p-5 space-y-3">
+                    <div class="flex justify-end">
+                      <div class="bg-white text-black rounded-2xl rounded-tr-sm px-3.5 py-2 text-[10px] font-medium max-w-[80%]">
+                        Buatin 5 utasan stack soal tips validasi produk SaaS untuk @ixiera.id, jadwalin tiap 1 jam
+                      </div>
+                    </div>
+
+                    <div class="flex justify-start">
+                      <div class="bg-[#111] border border-[#222] text-[#ddd] rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-[10px] space-y-1.5 max-w-[88%]">
+                        <div class="font-bold text-white">✅ 5 Utasan Stack (15 Part) Dijadwalkan</div>
+                        <div class="text-[#aaa] leading-relaxed">
+                          Akun: <span class="text-white font-mono">@ixiera.id</span><br/>
+                          Slot pertama: Hari ini, 13:00 WIB (berantai 3 part)<br/>
+                          Sumber: Knowledge Base + Gaya Bahasa Utama
+                        </div>
+                        <div class="pt-1 flex gap-1.5">
+                          <span class="bg-[#1a1a1a] border border-[#333] px-2 py-0.5 rounded text-[9px] text-white">📋 Cek Antrean</span>
+                          <span class="bg-[#1a1a1a] border border-[#333] px-2 py-0.5 rounded text-[9px] text-white">🔄 Pindah Akun</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -484,7 +606,7 @@
                 <li>✓ <strong class="text-[var(--text)]">{{ locale === 'id' ? '300.000 Token AI' : '300,000 AI Tokens' }}</strong> {{ locale === 'id' ? '/ bulan' : '/ month' }}</li>
                 <li>✓ <strong class="text-[var(--text)]">{{ locale === 'id' ? 'Maksimal 5 Akun' : 'Up to 5' }}</strong> {{ locale === 'id' ? 'Threads' : 'Threads Accounts' }}</li>
                 <li>✓ Full Auto Reply + Knowledge Base</li>
-                <li>✓ Trending Radar, Discovery & Analytics</li>
+                <li>✓ AI Agent Autopilot, Bulk Stack & Telegram</li>
               </ul>
               <a href="https://app.ixiera.online/login" class="mt-auto block text-center py-3 rounded-full text-sm font-bold bg-[var(--text)] text-[var(--bg)] hover:opacity-90 transition">
                 {{ locale === 'id' ? 'Pilih Pro' : 'Choose Pro' }}
@@ -502,7 +624,7 @@
                 <li>✓ <strong class="text-[var(--text)]">{{ locale === 'id' ? '750.000 Token AI' : '750,000 AI Tokens' }}</strong> {{ locale === 'id' ? '/ bulan' : '/ month' }}</li>
                 <li>✓ <strong class="text-[var(--text)]">{{ locale === 'id' ? 'Maksimal 20 Akun' : 'Up to 20' }}</strong> {{ locale === 'id' ? 'Threads' : 'Threads Accounts' }}</li>
                 <li>✓ {{ locale === 'id' ? 'Semua Fitur Otomatisasi Penuh' : 'All Full Automation Features' }}</li>
-                <li>✓ Smart Inbox, Mentions & Knowledge Base</li>
+                <li>✓ AI Agent Autopilot, Telegram & Knowledge Base</li>
               </ul>
               <a href="https://app.ixiera.online/login" class="mt-auto block text-center py-3 rounded-full text-sm font-bold border border-[var(--line)] hover:bg-[var(--surface-2)] transition">
                 {{ locale === 'id' ? 'Pilih Business' : 'Choose Business' }}
