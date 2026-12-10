@@ -15,6 +15,7 @@ import ActivityLogsView from '../views/settings/ActivityLogsView.vue'
 import LoginView from '../views/LoginView.vue'
 import UpdatePasswordView from '../views/UpdatePasswordView.vue'
 import ComposerView from '../views/ComposerView.vue'
+import VisualStudioView from '../views/content/VisualStudioView.vue'
 import RepurposeView from '../views/RepurposeView.vue'
 import InboxView from '../views/InboxView.vue'
 import PrivacyView from '../views/PrivacyView.vue'
@@ -88,6 +89,7 @@ const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         { path: 'create', name: 'content-create', component: ComposerView },
+        { path: 'studio', name: 'content-studio', component: VisualStudioView },
         { path: 'bulk', name: 'content-bulk', component: BulkContentView },
         { path: 'variant', name: 'content-variant', component: RepurposeView },
         { path: 'queue', name: 'content-queue', component: QueueView },

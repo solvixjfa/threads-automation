@@ -47,13 +47,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, RouterView, RouterLink } from 'vue-router'
-import { PenTool, Plus, Sparkles, Layers, Clock, Flame, ChevronRight, ChevronLeft } from 'lucide-vue-next'
+import { PenTool, Plus, Sparkles, Layers, Clock, Flame, Image, ChevronRight, ChevronLeft } from 'lucide-vue-next'
 
 const route = useRoute()
 const isRoot = computed(() => route.path === '/content' || route.path === '/content/')
 
 const menuItems = [
   { path: '/content/create', icon: Plus, labelKey: 'content.tabs.create', descKey: 'content.desc_create' },
+  { path: '/content/studio', icon: Image, label: 'Visual Studio', desc: 'Ubah utasan jadi visual Story 9:16 & Feed 4:5 siap posting' },
   { path: '/content/bulk', icon: Sparkles, label: 'Bulk AI Generate', desc: 'Generate 5–100 post & utasan stack otomatis' },
   { path: '/content/variant', icon: Layers, labelKey: 'content.tabs.variant', descKey: 'content.desc_variant' },
   { path: '/content/queue', icon: Clock, labelKey: 'content.tabs.queue', descKey: 'content.desc_queue' },
