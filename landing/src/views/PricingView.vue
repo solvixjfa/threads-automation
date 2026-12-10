@@ -248,6 +248,22 @@ const comparisonRows = [
     agency: { id: 'Termasuk', en: 'Included' }
   },
   {
+    feature: { id: 'AI Agent Autopilot & Bulk Utasan Stack', en: 'AI Agent Autopilot & Bulk Stacked Threads' },
+    trial: { id: 'Maks 10 / batch', en: 'Max 10 / batch' },
+    starter: { id: 'Maks 25 / batch', en: 'Max 25 / batch' },
+    pro: { id: 'Maks 50 / batch', en: 'Max 50 / batch' },
+    business: { id: 'Maks 100 / batch', en: 'Max 100 / batch' },
+    agency: { id: 'Maks 100 / batch', en: 'Max 100 / batch' }
+  },
+  {
+    feature: { id: 'Remote Control via Telegram Bot', en: 'Telegram Bot Remote Control' },
+    trial: { id: 'Termasuk', en: 'Included' },
+    starter: { id: 'Termasuk', en: 'Included' },
+    pro: { id: 'Termasuk', en: 'Included' },
+    business: { id: 'Termasuk', en: 'Included' },
+    agency: { id: 'Termasuk', en: 'Included' }
+  },
+  {
     feature: { id: 'Trending Topics, Search & Discovery', en: 'Trending Topics, Search & Discovery' },
     trial: { id: 'Termasuk', en: 'Included' },
     starter: { id: 'Termasuk', en: 'Included' },

@@ -12,3 +12,5 @@
 - Automated Threads post scheduling, location tagging, and cross-posting to Instagram
 - AI comment & mention management (Manual Review and Full Auto modes with custom brand Knowledge Base)
 - Official Threads Trending Topics discovery & account/media performance analytics
+- AI Agent Autopilot with Knowledge Base rotation & bulk stacked thread generation (up to 100 posts per run)
+- Private Telegram Bot integration for remote AI Agent commands, multi-account switching, and live publish notifications

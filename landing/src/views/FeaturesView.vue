@@ -90,6 +90,30 @@
               : 'Discover your best posting hours, highest-converting hooks, and ideal character length computed from your own account.' }}
           </p>
         </a>
+
+        <a href="/features/agent" class="border border-[var(--line)] bg-[var(--surface)] rounded-2xl p-8 hover:border-[var(--text)] transition group">
+          <div class="w-12 h-12 rounded-lg bg-[var(--surface-2)] flex items-center justify-center mb-6 text-[var(--text)]">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+          </div>
+          <h3 class="text-xl font-bold mb-3">AI Agent Autopilot & Bulk Stack</h3>
+          <p class="text-[var(--muted)] text-sm leading-relaxed">
+            {{ locale === 'id'
+              ? 'Generate 5–100 postingan atau utasan berantai otomatis sekaligus, lengkap dengan mode Autopilot yang merotasi Knowledge Base.'
+              : 'Bulk-generate 5–100 single posts or chained stacked threads at once, plus hands-free Autopilot with Knowledge Base rotation.' }}
+          </p>
+        </a>
+
+        <a href="/features/telegram" class="border border-[var(--line)] bg-[var(--surface)] rounded-2xl p-8 hover:border-[var(--text)] transition group">
+          <div class="w-12 h-12 rounded-lg bg-[var(--surface-2)] flex items-center justify-center mb-6 text-[var(--text)]">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+          </div>
+          <h3 class="text-xl font-bold mb-3">Telegram Remote Control</h3>
+          <p class="text-[var(--muted)] text-sm leading-relaxed">
+            {{ locale === 'id'
+              ? 'Perintahkan AI Agent bikin utasan berantai, pindah akun aktif, cek antrean jadwal, dan terima notifikasi tayang langsung di Telegram.'
+              : 'Command your AI Agent to draft stacked threads, switch active accounts, inspect queues, and receive live publish alerts on Telegram.' }}
+          </p>
+        </a>
       </div>
     </main>
     <AppFooter />

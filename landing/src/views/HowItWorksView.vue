@@ -23,8 +23,15 @@
         <div class="border border-[var(--line)] bg-[var(--surface)] rounded-2xl p-8 flex gap-6">
           <div class="w-12 h-12 shrink-0 rounded-full bg-[var(--text)] text-[var(--bg)] flex items-center justify-center text-xl font-bold">3</div>
           <div>
-            <h3 class="text-xl font-bold mb-2">Review & Otomatisasi</h3>
-            <p class="text-[var(--muted)]">Pilih mode Review Manual (setujui dulu sebelum tayang) atau Full Auto. Pantau performanya di halaman Analytics.</p>
+            <h3 class="text-xl font-bold mb-2">Aktifkan AI Agent & Autopilot</h3>
+            <p class="text-[var(--muted)]">Generate hingga 100 utasan berantai sekaligus atau nyalakan mode Autopilot agar AI merotasi Knowledge Base dan mengisi jadwal posting secara otomatis.</p>
+          </div>
+        </div>
+        <div class="border border-[var(--line)] bg-[var(--surface)] rounded-2xl p-8 flex gap-6">
+          <div class="w-12 h-12 shrink-0 rounded-full bg-[var(--text)] text-[var(--bg)] flex items-center justify-center text-xl font-bold">4</div>
+          <div>
+            <h3 class="text-xl font-bold mb-2">Pantau & Kontrol via Telegram</h3>
+            <p class="text-[var(--muted)]">Hubungkan bot Telegram pribadi untuk memberi perintah ke AI Agent, pindah akun aktif, balas komentar otomatis, dan terima notifikasi tayang langsung dari HP.</p>
           </div>
         </div>
       </div>
