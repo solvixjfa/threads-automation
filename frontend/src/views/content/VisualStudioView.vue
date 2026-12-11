@@ -12,7 +12,7 @@
         <p class="text-xs theme-text-muted mt-0.5">
           {{ studioMode === 'video'
             ? 'Gabungkan utasan stack dengan business B-roll footage & musik ambient untuk Reels / TikTok.'
-            : '6 gaya desain editorial, sinkron antrean terjadwal & utasan stack.' }}
+            : '6 gaya desain editorial, sinkron pustaka konten & utasan stack.' }}
         </p>
       </div>
 
@@ -75,24 +75,56 @@
       </div>
     </div>
 
-    <!-- ANTREAN TERJADWAL PICKER -->
-    <div class="card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <div class="flex items-center gap-2 shrink-0">
-        <span class="w-2 h-2 rounded-full" :class="threadStacks.length > 0 ? 'bg-emerald-500' : 'bg-zinc-500'"></span>
-        <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">
-          Antrean Terjadwal ({{ threadStacks.length }}):
-        </span>
+    <!-- SUMBER KONTEN UTASAN (MAX 5 PER QUERY + FILTER KATEGORI + LOAD MORE + UI SELECT) -->
+    <div class="card p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full" :class="threadStacks.length > 0 ? 'bg-emerald-500' : 'bg-zinc-500'"></span>
+          <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted">
+            Sumber Utasan ({{ threadStacks.length }} dimuat)
+          </span>
+        </div>
+
+        <!-- Filter Kategori -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            v-for="cat in sourceCategories"
+            :key="cat.id"
+            type="button"
+            @click="changeSourceFilter(cat.id)"
+            class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition"
+            :class="sourceFilter === cat.id
+              ? 'bg-[var(--text)] text-[var(--bg)] border-transparent'
+              : 'theme-bg-sec theme-border theme-text-muted hover:theme-text'"
+          >
+            {{ cat.label }}
+          </button>
+        </div>
       </div>
-      <div v-if="threadStacks.length > 0" class="flex items-center gap-2 flex-1 min-w-0">
-        <select v-model="selectedStackIndex" @change="loadFromStackSelection" class="input text-xs flex-1 min-w-0">
-          <option v-for="(stack, idx) in threadStacks" :key="stack.id" :value="idx">
-            {{ stack.parts.length > 1 ? `[Utasan Stack • ${stack.parts.length} Part]` : '[Single]' }}
-            {{ formatShortDate(stack.scheduled_for) }} —
-            {{ smartTruncate(stack.parts[0], 68) }}
-          </option>
-        </select>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div class="flex-1 min-w-0">
+          <Select
+            v-model="selectedStackId"
+            :options="stackSelectOptions"
+            :placeholder="isLoadingStacks ? 'Memuat daftar utasan...' : 'Pilih utasan dari akun ini...'"
+            :disabled="isLoadingStacks || threadStacks.length === 0"
+          />
+        </div>
+
+        <Button
+          v-if="hasMoreStacks"
+          variant="secondary"
+          size="sm"
+          type="button"
+          :loading="isLoadingMore"
+          @click="loadMoreStacks"
+          class="shrink-0"
+        >
+          <ChevronDown class="w-3.5 h-3.5 mr-1" />
+          Load More (+5)
+        </Button>
       </div>
-      <span v-else class="text-xs theme-text-muted">Belum ada antrean terjadwal aktif.</span>
     </div>
 
     <!-- KONTROL KHUSUS POSTER PNG -->
@@ -229,11 +261,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { toPng, toBlob } from 'html-to-image'
-import { Sparkles, Download, ImagePlus, Highlighter, ScanLine, Scissors, Image as ImageIcon, Video, Film } from 'lucide-vue-next'
+import { Sparkles, Download, ImagePlus, Highlighter, ScanLine, Scissors, Image as ImageIcon, Video, Film, ChevronDown } from 'lucide-vue-next'
 import Button from '../../components/ui/Button.vue'
+import Select from '../../components/ui/Select.vue'
 import StudioPosterArtboard from '../../components/studio/StudioPosterArtboard.vue'
 import StudioReelPreview from '../../components/studio/StudioReelPreview.vue'
 import { useComposerStore } from '../../stores/composer'
@@ -243,7 +276,7 @@ import type {
   SlideItem, ThreadStack, StudioLayoutId, StudioAccentId,
   StudioThemeMode, StudioFormatMode, DesignTemplateOption, AccentPresetOption
 } from '../../types/studio'
-import { parseTextToSlide, smartTruncate, formatShortDate, imageUrlToDataUrl, buildThreadStacks } from '../../utils/studioText'
+import { parseTextToSlide, smartTruncate, formatShortDate, imageUrlToDataUrl } from '../../utils/studioText'
 
 const router = useRouter()
 const composerStore = useComposerStore()
@@ -270,11 +303,26 @@ const displayName = ref('')
 const avatarDataUrl = ref('')
 const customImages = reactive<Record<number, string>>({})
 
+// Pagination & Filter Sumber Utasan (Max 5 per query)
+const PAGE_SIZE = 5
+const activeAccountUuid = ref('')
+const sourceFilter = ref<'all' | 'scheduled' | 'published' | 'threads_only'>('all')
 const threadStacks = ref<ThreadStack[]>([])
-const selectedStackIndex = ref(0)
+const selectedStackId = ref('')
+const rootOffset = ref(0)
+const hasMoreStacks = ref(false)
+const isLoadingStacks = ref(false)
+const isLoadingMore = ref(false)
+
+const sourceCategories = [
+  { id: 'all' as const, label: 'Semua' },
+  { id: 'scheduled' as const, label: 'Terjadwal' },
+  { id: 'published' as const, label: 'Terpublikasi' },
+  { id: 'threads_only' as const, label: 'Utasan Stack' }
+]
 
 const designTemplates: DesignTemplateOption[] = [
-  { id: 'editorial', code: '01', name: 'Swiss Editorial', tag: 'Serif + Dual Cards' },
+  { id: 'editorial', code: '01', name: 'Swiss Editorial', tag: 'Tipografi & Grid' },
   { id: 'thread', code: '02', name: 'Threads Card', tag: 'UI Utasan Asli' },
   { id: 'brutalist', code: '03', name: 'Kinetic Bold', tag: 'Poster Kontras' },
   { id: 'aurora', code: '04', name: 'Aurora Glass', tag: 'Modern Frosted' },
@@ -291,10 +339,22 @@ const accentPresets: AccentPresetOption[] = [
 ]
 
 const slides = ref<SlideItem[]>([
-  parseTextToSlide('Masukin Threads usahamu.\n\nPostingan dan utasan berantai otomatis terhubung dan siap diubah jadi visual Story & Reels.')
+  parseTextToSlide('Bangun sistem distribusi konten yang konsisten setiap hari.\n\nUbah catatan utasan menjadi visual Story dan Reels siap tayang tanpa proses manual yang panjang.')
 ])
 
 const nativeHeight = computed(() => (currentFormat.value === 'feed' ? 1350 : 1920))
+
+const stackSelectOptions = computed(() => {
+  return threadStacks.value.map(stack => {
+    const statusBadge = stack.status === 'published' ? 'Published' : stack.status === 'scheduled' ? 'Scheduled' : stack.status
+    const typeBadge = stack.parts.length > 1 ? `Stack ${stack.parts.length} Part` : 'Single'
+    const dateStr = formatShortDate(stack.scheduled_for)
+    return {
+      value: stack.id,
+      label: `[${statusBadge} • ${typeBadge}] ${dateStr ? dateStr + ' — ' : ''}${smartTruncate(stack.parts[0], 56)}`
+    }
+  })
+})
 
 function updateScale() {
   const maxW = Math.min(window.innerWidth - 40, 400)
@@ -306,7 +366,7 @@ function onUpdateSlide(idx: number, updated: SlideItem) {
 }
 
 function addSlide() {
-  slides.value.push(parseTextToSlide('Poin lanjutan utasan...\n\nTulis detail atau contoh nyata di bagian ini.'))
+  slides.value.push(parseTextToSlide('Poin lanjutan utasan...\n\nTulis detail atau studi kasus singkat di bagian ini.'))
   currentIndex.value = slides.value.length - 1
 }
 
@@ -362,10 +422,108 @@ async function applyStackToArtboard(stack: ThreadStack) {
   }
 }
 
-async function loadFromStackSelection() {
-  const stack = threadStacks.value[selectedStackIndex.value]
-  if (stack && stack.parts.length > 0) await applyStackToArtboard(stack)
+// Query ringan: ambil maksimal 5 root post + hanya child yang berelasi dengan 5 root tersebut
+async function fetchStacksPage(reset = false) {
+  if (!activeAccountUuid.value) return
+  if (reset) {
+    isLoadingStacks.value = true
+    rootOffset.value = 0
+    threadStacks.value = []
+  } else {
+    isLoadingMore.value = true
+  }
+
+  try {
+    let query = supabase
+      .schema('threads')
+      .from('scheduled_posts')
+      .select('id, text, scheduled_for, status, parent_id, sequence_number, media')
+      .eq('account_id', activeAccountUuid.value)
+      .is('parent_id', null)
+      .order('scheduled_for', { ascending: false })
+      .range(rootOffset.value, rootOffset.value + PAGE_SIZE - 1)
+
+    if (sourceFilter.value === 'scheduled') {
+      query = query.eq('status', 'scheduled')
+    } else if (sourceFilter.value === 'published') {
+      query = query.eq('status', 'published')
+    }
+
+    const { data: roots } = await query
+    const rootRows = roots || []
+    hasMoreStacks.value = rootRows.length === PAGE_SIZE
+    rootOffset.value += rootRows.length
+
+    if (rootRows.length === 0) return
+
+    const rootIds = rootRows.map(r => r.id)
+    const { data: children } = await supabase
+      .schema('threads')
+      .from('scheduled_posts')
+      .select('id, text, scheduled_for, status, parent_id, sequence_number, media')
+      .eq('account_id', activeAccountUuid.value)
+      .in('parent_id', rootIds)
+      .order('sequence_number', { ascending: true })
+
+    const childrenByParent = new Map<string, any[]>()
+    for (const c of children || []) {
+      const list = childrenByParent.get(c.parent_id) || []
+      list.push(c)
+      childrenByParent.set(c.parent_id, list)
+    }
+
+    const newStacks: ThreadStack[] = []
+    for (const root of rootRows) {
+      const kids = (childrenByParent.get(root.id) || []).sort(
+        (a, b) => (a.sequence_number || 0) - (b.sequence_number || 0)
+      )
+      const chain = [root, ...kids]
+      const parts = chain.map(c => (c.text || '').trim()).filter(Boolean)
+      const mediaUrls = chain.map(c => (c.media && typeof c.media === 'object' ? c.media.url || null : null))
+
+      if (parts.length === 0) continue
+      if (sourceFilter.value === 'threads_only' && parts.length <= 1) continue
+
+      newStacks.push({
+        id: root.id,
+        scheduled_for: root.scheduled_for,
+        status: root.status,
+        parts,
+        mediaUrls
+      })
+    }
+
+    threadStacks.value = reset ? newStacks : [...threadStacks.value, ...newStacks]
+    if (reset && threadStacks.value.length > 0 && !selectedStackId.value) {
+      selectedStackId.value = threadStacks.value[0].id
+    }
+  } finally {
+    isLoadingStacks.value = false
+    isLoadingMore.value = false
+  }
 }
+
+async function changeSourceFilter(catId: 'all' | 'scheduled' | 'published' | 'threads_only') {
+  sourceFilter.value = catId
+  selectedStackId.value = ''
+  await fetchStacksPage(true)
+  if (threadStacks.value.length > 0) {
+    selectedStackId.value = threadStacks.value[0].id
+    await applyStackToArtboard(threadStacks.value[0])
+  }
+}
+
+async function loadMoreStacks() {
+  await fetchStacksPage(false)
+}
+
+watch(selectedStackId, async (newId) => {
+  if (!newId) return
+  const found = threadStacks.value.find(s => s.id === newId)
+  if (found && found.parts.length > 0) {
+    await applyStackToArtboard(found)
+  }
+})
 
 async function attachPosterToComposer() {
   const el = posterArtboardRef.value?.artboardEl
@@ -489,6 +647,7 @@ onMounted(async () => {
     accountStore.accounts[0]
 
   if (activeAcc) {
+    activeAccountUuid.value = activeAcc.id
     if (!composerStore.studioUsername && activeAcc.username) {
       displayHandle.value = activeAcc.username.startsWith('@') ? activeAcc.username : `@${activeAcc.username}`
     }
@@ -498,22 +657,10 @@ onMounted(async () => {
       if (picData) avatarDataUrl.value = picData
     }
 
-    const { data: posts } = await supabase
-      .schema('threads')
-      .from('scheduled_posts')
-      .select('id, text, scheduled_for, status, parent_id, sequence_number, media')
-      .eq('account_id', activeAcc.id)
-      .eq('status', 'scheduled')
-      .order('scheduled_for', { ascending: true })
-      .limit(100)
-
-    if (posts && posts.length > 0) {
-      const stacks = buildThreadStacks(posts)
-      threadStacks.value = stacks
-      if (!hasLoadedFromComposer && stacks.length > 0) {
-        selectedStackIndex.value = 0
-        await applyStackToArtboard(stacks[0])
-      }
+    await fetchStacksPage(true)
+    if (!hasLoadedFromComposer && threadStacks.value.length > 0) {
+      selectedStackId.value = threadStacks.value[0].id
+      await applyStackToArtboard(threadStacks.value[0])
     }
   }
 })

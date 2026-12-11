@@ -41,7 +41,7 @@
                 style="font-size: 36px;"
               >{{ displayHandle }}</div>
               <div class="font-tech text-base mt-1 whitespace-nowrap" style="color: var(--text-muted);">
-                {{ displayName || 'Threads Creator' }}
+                {{ displayName || 'Threads Editorial' }}
               </div>
             </div>
           </div>
@@ -54,86 +54,62 @@
           </div>
         </header>
 
-        <!-- 01. SWISS EDITORIAL -->
-        <div v-if="layout === 'editorial'" class="flex-1 flex flex-col justify-between relative z-10" :class="format === 'feed' ? 'my-5' : 'my-7'">
-          <div class="space-y-6">
+        <!-- 01. SWISS EDITORIAL (BERSIH & ORISINAL, TANPA INPUT PALSU ATAU KARTU MIRING) -->
+        <div v-if="layout === 'editorial'" class="flex-1 flex flex-col justify-between relative z-10" :class="format === 'feed' ? 'my-5' : 'my-8'">
+          <div class="space-y-7">
+            <div class="flex items-center gap-4">
+              <span class="h-2.5 w-16 rounded-full shrink-0" style="background-color: var(--accent-color);"></span>
+              <span class="font-tech text-base font-bold uppercase tracking-widest" style="color: var(--text-muted);">
+                {{ slides.length > 1 ? `SERIES • BAGIAN ${String(currentIndex + 1).padStart(2, '0')}` : 'FIELD NOTE' }}
+              </span>
+            </div>
+
             <h1
               contenteditable="true"
               @blur="onEditHeadline"
-              class="font-editorial tracking-tight leading-[1.02] whitespace-pre-line"
+              class="font-editorial tracking-tight leading-[1.04] whitespace-pre-line"
               :style="{ fontSize: dynamicHeadlineSize }"
               v-html="formatHighlightedHtml(currentSlide.headline, autoHighlight)"
             ></h1>
-
-            <div class="rounded-2xl px-7 py-4 border flex items-center justify-between gap-4" style="background-color: var(--bg-card); border-color: var(--border-hairline);">
-              <span class="font-bold whitespace-nowrap" style="font-size: 28px;">{{ displayHandle }}</span>
-              <span class="font-tech text-lg font-bold px-5 py-2 rounded-xl whitespace-nowrap shrink-0" style="background-color: var(--accent-color); color: var(--accent-fg);">
-                {{ slides.length > 1 ? `Utasan (${slides.length} Part)` : 'Baca Utasan' }}
-              </span>
-            </div>
 
             <p
               v-if="cleanSubtext"
               contenteditable="true"
               @blur="onEditSubtext"
-              class="leading-[1.45] whitespace-pre-line font-normal"
-              :style="{ fontSize: format === 'feed' ? '27px' : '32px', color: 'var(--text-secondary)' }"
+              class="leading-[1.48] whitespace-pre-line font-normal"
+              :style="{ fontSize: format === 'feed' ? '28px' : '33px', color: 'var(--text-secondary)' }"
               v-html="formatHighlightedHtml(cleanSubtext, autoHighlight)"
             ></p>
           </div>
 
-          <div v-if="customImage" class="rounded-3xl overflow-hidden border my-4" style="border-color: var(--border-strong); height: 440px;">
+          <div v-if="customImage" class="rounded-3xl overflow-hidden border my-4" style="border-color: var(--border-strong); height: 450px;">
             <img :src="customImage" class="w-full h-full object-cover" />
           </div>
 
-          <div v-else class="grid grid-cols-2 gap-7 pt-5 pb-2 items-stretch">
-            <div
-              class="rounded-[28px] p-8 border flex flex-col justify-between shadow-xl"
-              style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong); transform: rotate(-1.8deg); min-height: 415px;"
-            >
-              <div>
-                <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: rgba(128,128,128,0.28);">
-                  <div class="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center font-bold text-sm border shrink-0" style="border-color: rgba(128,128,128,0.5);">
-                    <img v-if="avatarDataUrl" :src="avatarDataUrl" class="w-full h-full object-cover" />
-                    <span v-else>@</span>
-                  </div>
-                  <span class="font-tech text-xs tracking-wider opacity-65 whitespace-nowrap">{{ previewCardLeft.tag }}</span>
-                </div>
-                <div contenteditable="true" class="font-editorial leading-[1.08] whitespace-pre-line" style="font-size: 42px;">
-                  {{ previewCardLeft.title }}
-                </div>
-                <p v-if="previewCardLeft.desc" contenteditable="true" class="mt-4 leading-[1.4] opacity-80 whitespace-pre-line" style="font-size: 21px;">
-                  {{ previewCardLeft.desc }}
-                </p>
-              </div>
-              <div class="pt-4 mt-5 border-t flex items-center justify-between font-tech text-xs opacity-70" style="border-color: rgba(128,128,128,0.28);">
-                <span class="whitespace-nowrap">{{ displayHandle }}</span>
-                <span>01</span>
-              </div>
+          <!-- Ringkasan Terstruktur / Lanjutan Utasan -->
+          <div v-else class="border-t-2 pt-7 space-y-5" style="border-color: var(--border-strong);">
+            <div class="flex items-center justify-between font-tech text-sm uppercase tracking-widest" style="color: var(--text-muted);">
+              <span>{{ slides.length > 1 ? 'RINGKASAN RANGKAIAN UTASAN' : 'SOROTAN UTAMA' }}</span>
+              <span>{{ displayHandle }}</span>
             </div>
 
-            <div
-              class="rounded-[28px] p-8 border flex flex-col justify-between shadow-xl"
-              style="background-color: var(--invert-bg); color: var(--invert-fg); border-color: var(--border-strong); transform: rotate(1.8deg); min-height: 415px;"
-            >
-              <div>
-                <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: rgba(128,128,128,0.28);">
-                  <div class="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center font-bold text-sm border shrink-0" style="border-color: rgba(128,128,128,0.5);">
-                    <img v-if="avatarDataUrl" :src="avatarDataUrl" class="w-full h-full object-cover" />
-                    <span v-else>@</span>
-                  </div>
-                  <span class="font-tech text-xs tracking-wider opacity-65 whitespace-nowrap">{{ previewCardRight.tag }}</span>
+            <div class="grid grid-cols-2 gap-6">
+              <div class="p-6 rounded-2xl border flex flex-col justify-between space-y-4" style="background-color: var(--bg-card); border-color: var(--border-hairline);">
+                <div class="font-tech text-xs font-bold uppercase tracking-wider" style="color: var(--accent-color);">
+                  {{ editorialHighlights[0].label }}
                 </div>
-                <div contenteditable="true" class="font-editorial leading-[1.08] whitespace-pre-line" style="font-size: 42px;">
-                  {{ previewCardRight.title }}
+                <div contenteditable="true" class="font-semibold leading-[1.35]" style="font-size: 26px;">
+                  {{ editorialHighlights[0].text }}
                 </div>
-                <p v-if="previewCardRight.desc" contenteditable="true" class="mt-4 leading-[1.4] opacity-80 whitespace-pre-line" style="font-size: 21px;">
-                  {{ previewCardRight.desc }}
-                </p>
               </div>
-              <div class="pt-4 mt-5 border-t flex items-center justify-between font-tech text-xs opacity-70" style="border-color: rgba(128,128,128,0.28);">
-                <span class="whitespace-nowrap">{{ displayHandle }}</span>
-                <span>02</span>
+
+              <div class="p-6 rounded-2xl border flex flex-col justify-between space-y-4" style="background-color: var(--bg-card); border-color: var(--border-hairline);">
+                <div class="font-tech text-xs font-bold uppercase tracking-wider" style="color: var(--accent-color);">
+                  {{ editorialHighlights[1].label }}
+                </div>
+                <div contenteditable="true" class="font-semibold leading-[1.35]" style="font-size: 26px;">
+                  {{ editorialHighlights[1].text }}
+                </div>
               </div>
             </div>
           </div>
@@ -184,7 +160,7 @@
                     <span>↻ Repost</span>
                   </div>
                   <span class="font-tech text-sm font-bold px-4 py-2 rounded-full whitespace-nowrap shrink-0" style="background-color: var(--accent-color); color: var(--accent-fg);">
-                    {{ slides.length > 1 && currentIndex < slides.length - 1 ? 'Lanjut Part ' + (currentIndex + 2) + ' →' : 'Simpan Utasan' }}
+                    {{ slides.length > 1 && currentIndex < slides.length - 1 ? 'Part ' + (currentIndex + 2) + ' →' : 'Simpan Utasan' }}
                   </span>
                 </div>
               </div>
@@ -444,50 +420,37 @@ const cleanSubtext = computed(() => {
     .trim()
 })
 
-const previewCardLeft = computed(() => {
+const editorialHighlights = computed(() => {
   const next1 = props.slides[props.currentIndex + 1]
-  if (next1) {
-    return {
-      tag: `PART 0${props.currentIndex + 2}`,
-      title: smartTruncate(next1.headline, 62),
-      desc: smartTruncate(next1.subtext, 92)
-    }
-  }
-  const paragraphs = cleanSubtext.value
-    .split('\n')
-    .map(s => s.replace(/https?:\/\/[^\s]+/gi, '').trim())
-    .filter(s => s.length > 8)
-
-  return {
-    tag: 'POIN 01',
-    title: smartTruncate(paragraphs[0] || currentSlide.value.headline, 60),
-    desc: smartTruncate(paragraphs[1] || 'Insight utama dari pembahasan ini.', 88)
-  }
-})
-
-const previewCardRight = computed(() => {
   const next2 = props.slides[props.currentIndex + 2]
-  if (next2) {
-    return {
-      tag: `PART 0${props.currentIndex + 3}`,
-      title: smartTruncate(next2.headline, 62),
-      desc: smartTruncate(next2.subtext, 92)
-    }
+  if (next1 || next2) {
+    return [
+      {
+        label: `PART 0${props.currentIndex + 2}`,
+        text: smartTruncate(next1?.headline || '', 72)
+      },
+      {
+        label: next2 ? `PART 0${props.currentIndex + 3}` : 'THREAD SERIES',
+        text: next2 ? smartTruncate(next2.headline, 72) : `Baca utasan lengkapnya di ${props.displayHandle}`
+      }
+    ]
   }
+
   const paragraphs = cleanSubtext.value
     .split('\n')
     .map(s => s.replace(/https?:\/\/[^\s]+/gi, '').trim())
     .filter(s => s.length > 8)
 
-  const secondTitle = paragraphs[1] && paragraphs[1] !== paragraphs[0]
-    ? paragraphs[1]
-    : 'Simpan & bagikan utasan lengkapnya.'
-
-  return {
-    tag: 'POIN 02',
-    title: smartTruncate(secondTitle, 60),
-    desc: smartTruncate(paragraphs[2] || `Ikuti pembahasan lengkap di ${props.displayHandle}`, 88)
-  }
+  return [
+    {
+      label: 'POIN 01',
+      text: smartTruncate(paragraphs[0] || currentSlide.value.headline, 72)
+    },
+    {
+      label: 'POIN 02',
+      text: smartTruncate(paragraphs[1] || `Ikuti catatan harian dari ${props.displayHandle}`, 72)
+    }
+  ]
 })
 
 const dynamicHeadlineSize = computed(() => {
