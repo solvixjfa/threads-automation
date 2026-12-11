@@ -677,9 +677,9 @@ function onEditFullBody(e: FocusEvent) {
 
 .safe-top,
 .safe-bottom {
-  background: rgba(14, 165, 233, 0.22);
-  border-color: rgba(14, 165, 233, 0.85);
-  color: #38bdf8;
+  background: rgba(128, 128, 128, 0.16);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
   font-family: 'JetBrains Mono', monospace;
   font-size: 20px;
   font-weight: 700;
@@ -689,8 +689,8 @@ function onEditFullBody(e: FocusEvent) {
   text-align: center;
 }
 
-.safe-top { height: 220px; border-bottom: 3px dashed rgba(14, 165, 233, 0.85); }
-.safe-bottom { height: 260px; border-top: 3px dashed rgba(14, 165, 233, 0.85); }
+.safe-top { height: 220px; border-bottom: 3px dashed var(--border-strong); }
+.safe-bottom { height: 260px; border-top: 3px dashed var(--border-strong); }
 
 [contenteditable="true"] { outline: none; border-radius: 4px; }
 [contenteditable="true"]:hover { box-shadow: 0 0 0 2px rgba(128, 128, 128, 0.35); }

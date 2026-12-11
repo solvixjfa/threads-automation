@@ -177,12 +177,12 @@
             <button type="button" @click="currentTheme = 'dark'" class="px-2.5 py-1 rounded text-xs font-semibold transition" :class="currentTheme === 'dark' ? 'bg-[var(--text)] text-[var(--bg)]' : 'theme-text-muted'">Dark</button>
           </div>
 
-          <button type="button" @click="autoHighlight = !autoHighlight" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5" :class="autoHighlight ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'theme-border theme-text-muted'">
+          <button type="button" @click="autoHighlight = !autoHighlight" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5" :class="autoHighlight ? 'bg-[var(--text)] text-[var(--bg)] border-transparent shadow-sm' : 'theme-border theme-text-muted'">
             <Highlighter class="w-3.5 h-3.5" />
             <span>Highlight: {{ autoHighlight ? 'ON' : 'OFF' }}</span>
           </button>
 
-          <button type="button" @click="showSafeZone = !showSafeZone" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5" :class="showSafeZone ? 'bg-sky-500/15 border-sky-500/50 text-sky-400' : 'theme-border theme-text-muted'">
+          <button type="button" @click="showSafeZone = !showSafeZone" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5" :class="showSafeZone ? 'bg-[var(--text)] text-[var(--bg)] border-transparent shadow-sm' : 'theme-border theme-text-muted'">
             <ScanLine class="w-3.5 h-3.5" />
             <span>Safe-Zone: {{ showSafeZone ? 'ON' : 'OFF' }}</span>
           </button>
