@@ -413,13 +413,6 @@ function handleCustomImage(e: Event) {
 async function applyStackToArtboard(stack: ThreadStack) {
   slides.value = stack.parts.map(parseTextToSlide)
   currentIndex.value = 0
-  for (let i = 0; i < stack.mediaUrls.length; i++) {
-    const mUrl = stack.mediaUrls[i]
-    if (mUrl && !customImages[i]) {
-      const dataUrl = await imageUrlToDataUrl(mUrl)
-      if (dataUrl) customImages[i] = dataUrl
-    }
-  }
 }
 
 // Query ringan: ambil maksimal 5 root post + hanya child yang berelasi dengan 5 root tersebut
