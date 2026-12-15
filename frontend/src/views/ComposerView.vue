@@ -149,15 +149,31 @@
         </select>
       </div>
 
-      <div v-if="mediaUrl" class="relative w-full max-w-sm mb-3 rounded-lg overflow-hidden border theme-border">
-        <img :src="mediaUrl" class="w-full h-auto object-cover" />
-        <button @click="mediaUrl = ''; selectedFile = null" type="button" class="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white hover:bg-black transition">
+      <div v-if="selectedFiles.length > 1" class="mb-3 space-y-1.5">
+        <div class="flex items-center justify-between text-xs font-semibold theme-text-muted">
+          <span>Carousel / Multi-Slide ({{ selectedFiles.length }} media)</span>
+          <button @click="clearAllMedia" type="button" class="underline hover:opacity-80">Hapus Semua</button>
+        </div>
+        <div class="flex gap-2 overflow-x-auto pb-1">
+          <div v-for="(item, idx) in mediaPreviews" :key="idx" class="relative w-24 h-28 shrink-0 rounded-lg overflow-hidden border theme-border">
+            <img :src="item.url" class="w-full h-full object-cover" />
+            <span class="absolute bottom-1 left-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-black/75 text-white">{{ idx + 1 }}</span>
+            <button @click="removeMediaAt(idx)" type="button" class="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-black">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div v-else-if="mediaUrl" class="relative w-full max-w-sm mb-3 rounded-lg overflow-hidden border theme-border">
+        <video v-if="selectedFile?.type?.startsWith('video/')" :src="mediaUrl" controls class="w-full h-auto object-cover" />
+        <img v-else :src="mediaUrl" class="w-full h-auto object-cover" />
+        <button @click="clearAllMedia" type="button" class="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white hover:bg-black transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
 
       <div class="flex items-center gap-2 mb-2">
-        <input type="file" accept="image/jpeg,image/png,image/webp" ref="fileInput" @change="handleFileUpload" class="hidden" />
+        <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" multiple ref="fileInput" @change="handleFileUpload" class="hidden" />
         <Button variant="secondary" size="sm" type="button" @click="fileInput?.click()" :loading="isUploading">
           <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
           {{ isUploading ? 'Uploading...' : 'Tambah Gambar' }}
@@ -371,6 +387,24 @@ const postText = ref('')
 const mediaUrl = ref('')
 const targetImagePart = ref(0)
 const selectedFile = ref<File | null>(null)
+const selectedFiles = ref<File[]>([])
+const mediaPreviews = computed(() =>
+  selectedFiles.value.map((f) => ({
+    url: URL.createObjectURL(f),
+    type: f.type.startsWith('video/') ? ('VIDEO' as const) : ('IMAGE' as const),
+  }))
+)
+function clearAllMedia() {
+  mediaUrl.value = ''
+  selectedFile.value = null
+  selectedFiles.value = []
+  if (fileInput.value) fileInput.value.value = ''
+}
+function removeMediaAt(idx: number) {
+  selectedFiles.value.splice(idx, 1)
+  selectedFile.value = selectedFiles.value[0] || null
+  mediaUrl.value = selectedFile.value ? URL.createObjectURL(selectedFile.value) : ''
+}
 const isUploading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const threadParts = ref<string[]>([])
@@ -757,43 +791,63 @@ async function deepAiScore() {
 
 async function handleFileUpload(event: Event) {
   const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
-  if (!file) return
-  
-  if (file.size > 8 * 1024 * 1024) {
-    showToast('Maksimal ukuran gambar 8MB', 'error')
-    return
+  if (!target.files || target.files.length === 0) return
+
+  const validFiles: File[] = []
+  for (const file of Array.from(target.files).slice(0, 10)) {
+    const maxBytes = file.type.startsWith('video/') ? 50 * 1024 * 1024 : 8 * 1024 * 1024
+    if (file.size > maxBytes) {
+      showToast(`File ${file.name} melebihi batas ukuran`, 'error')
+      continue
+    }
+    validFiles.push(file)
   }
-  
-  selectedFile.value = file
-  mediaUrl.value = URL.createObjectURL(file) // Preview lokal (instan, 0 storage cost)
+
+  if (validFiles.length === 0) return
+  selectedFiles.value = [...selectedFiles.value, ...validFiles].slice(0, 10)
+  selectedFile.value = selectedFiles.value[0] || null
+  if (selectedFile.value) {
+    mediaUrl.value = URL.createObjectURL(selectedFile.value)
+  }
 }
 
 async function schedulePost() {
   if (!postText.value.trim()) { showToast('Write a post first.', 'error'); return }
   if (isUploading.value) return
-  
-  // UPLOAD GAMBAR (Baru dilakuin pas mau Schedule)
-  if (selectedFile.value) {
+
+  const uploadedMediaItems: { url: string; type: 'IMAGE' | 'VIDEO' }[] = []
+  const filesToUpload = selectedFiles.value.length > 0
+    ? selectedFiles.value
+    : (selectedFile.value ? [selectedFile.value] : [])
+
+  if (filesToUpload.length > 0) {
     isUploading.value = true
     try {
-      const file = selectedFile.value
-      const ext = file.name.split('.').pop() || 'jpg'
-      const fileName = `${currentAccountId.value || 'temp'}/${Date.now()}-${crypto.randomUUID()}.${ext}`
-      const { error } = await supabase.storage.from('threads-media').upload(fileName, file)
-      if (error) throw error
-      
-      const { data } = supabase.storage.from('threads-media').getPublicUrl(fileName)
-      mediaUrl.value = data.publicUrl // Ganti preview lokal jadi URL Supabase asli
+      for (const file of filesToUpload) {
+        const ext = file.name.split('.').pop() || 'jpg'
+        const fileName = `${currentAccountId.value || 'temp'}/${Date.now()}-${crypto.randomUUID()}.${ext}`
+        const { error } = await supabase.storage.from('threads-media').upload(fileName, file)
+        if (error) throw error
+
+        const { data } = supabase.storage.from('threads-media').getPublicUrl(fileName)
+        uploadedMediaItems.push({
+          url: data.publicUrl,
+          type: file.type.startsWith('video/') ? 'VIDEO' : 'IMAGE',
+        })
+      }
+      if (uploadedMediaItems[0]) mediaUrl.value = uploadedMediaItems[0].url
     } catch (err: any) {
-      showToast('Gagal upload gambar: ' + err.message, 'error')
+      showToast('Gagal upload media: ' + err.message, 'error')
       isUploading.value = false
-      return // Batal schedule kalau upload gagal
+      return
     }
     isUploading.value = false
+  } else if (mediaUrl.value && !mediaUrl.value.startsWith('blob:')) {
+    uploadedMediaItems.push({ url: mediaUrl.value, type: 'IMAGE' })
   }
+
   if (!scheduledDate.value) { showToast('Select a schedule time.', 'error'); return }
-  
+
   const localDate = new Date(scheduledDate.value)
   if (isNaN(localDate.getTime())) { showToast('Invalid date format.', 'error'); return }
   if (localDate.getTime() <= Date.now()) { showToast('Schedule must be in the future.', 'error'); return }
@@ -807,15 +861,12 @@ async function schedulePost() {
       : null
 
     if (igAccountId) {
-      const igMedia = mediaUrl.value
-        ? [{ url: mediaUrl.value, type: (selectedFile.value?.type?.startsWith('video/') ? 'VIDEO' : 'IMAGE') as 'IMAGE' | 'VIDEO' }]
-        : []
       await scheduleSocialPost({
         socialAccountId: igAccountId,
         platform: 'instagram',
         caption: partsToSchedule.join('\n\n'),
         scheduledForIso: localDate.toISOString(),
-        mediaItems: igMedia,
+        mediaItems: uploadedMediaItems,
       })
     }
 
@@ -848,7 +899,7 @@ async function schedulePost() {
           : `Scheduled ${partsToSchedule.length} thread(s)!`,
       'success'
     )
-    postText.value = ''; mediaUrl.value = ''; selectedFile.value = null; targetImagePart.value = 0; if (fileInput.value) fileInput.value.value = ''; shareToInstagram.value = false; clearSelectedLocation();
+    postText.value = ''; mediaUrl.value = ''; selectedFile.value = null; selectedFiles.value = []; targetImagePart.value = 0; if (fileInput.value) fileInput.value.value = ''; shareToInstagram.value = false; clearSelectedLocation();
     mediaUrl.value = ''
     selectedFile.value = null
     if (fileInput.value) fileInput.value.value = ''
@@ -889,7 +940,13 @@ onMounted(async () => {
   if (savedRepurpose) { postText.value = savedRepurpose; localStorage.removeItem('draft_repurpose') }
   const savedRepurposeImg = localStorage.getItem('draft_repurpose_image')
   if (savedRepurposeImg) { mediaUrl.value = savedRepurposeImg; localStorage.removeItem('draft_repurpose_image') }
-  if (composerStore.studioGeneratedFile) {
+  if (composerStore.studioGeneratedFiles && composerStore.studioGeneratedFiles.length > 0) {
+    selectedFiles.value = [...composerStore.studioGeneratedFiles]
+    selectedFile.value = selectedFiles.value[0]
+    mediaUrl.value = URL.createObjectURL(selectedFile.value)
+    composerStore.setStudioGeneratedFiles([])
+  } else if (composerStore.studioGeneratedFile) {
+    selectedFiles.value = [composerStore.studioGeneratedFile]
     selectedFile.value = composerStore.studioGeneratedFile
     mediaUrl.value = URL.createObjectURL(composerStore.studioGeneratedFile)
     composerStore.setStudioGeneratedFile(null)

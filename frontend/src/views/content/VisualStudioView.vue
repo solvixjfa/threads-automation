@@ -522,21 +522,35 @@ async function attachPosterToComposer() {
   const el = posterArtboardRef.value?.artboardEl
   if (!el) return
   isPosterRendering.value = true
-  await new Promise(r => setTimeout(r, 60))
+  const savedIdx = currentIndex.value
+  const totalSlides = Math.min(slides.value.length || 1, 10)
+  const files: File[] = []
   try {
-    const blob = await toBlob(el, {
-      width: 1080,
-      height: nativeHeight.value,
-      pixelRatio: 2,
-      style: { transform: 'scale(1)', transformOrigin: 'top left', margin: '0' }
-    })
-    if (!blob) throw new Error('Gagal merender visual')
-    const file = new File([blob], `ixiera-studio-${Date.now()}.png`, { type: 'image/png' })
-    composerStore.setStudioGeneratedFile(file)
+    for (let i = 0; i < totalSlides; i++) {
+      if (slides.value.length > 1) {
+        currentIndex.value = i
+        await new Promise(r => setTimeout(r, 150))
+      } else {
+        await new Promise(r => setTimeout(r, 60))
+      }
+      const currentEl = posterArtboardRef.value?.artboardEl
+      if (!currentEl) continue
+      const blob = await toBlob(currentEl, {
+        width: 1080,
+        height: nativeHeight.value,
+        pixelRatio: 2,
+        style: { transform: 'scale(1)', transformOrigin: 'top left', margin: '0' }
+      })
+      if (!blob) throw new Error(`Gagal merender slide ${i + 1}`)
+      files.push(new File([blob], `ixiera-slide-${String(i + 1).padStart(2, '0')}-${Date.now()}.png`, { type: 'image/png' }))
+    }
+    if (files.length === 0) throw new Error('Tidak ada slide yang dirender')
+    composerStore.setStudioGeneratedFiles(files)
     router.push('/content/create')
   } catch (err: any) {
     alert('Gagal memproses gambar: ' + (err.message || err))
   } finally {
+    currentIndex.value = savedIdx
     isPosterRendering.value = false
   }
 }

@@ -25,6 +25,7 @@ export const useComposerStore = defineStore('composer', () => {
   const studioParts = ref<string[]>([])
   const studioUsername = ref<string>('')
   const studioGeneratedFile = ref<File | null>(null)
+  const studioGeneratedFiles = ref<File[]>([])
 
   function setStudioDraft(parts: string[], username = '') {
     studioParts.value = parts.filter(p => p.trim())
@@ -33,6 +34,12 @@ export const useComposerStore = defineStore('composer', () => {
 
   function setStudioGeneratedFile(file: File | null) {
     studioGeneratedFile.value = file
+    studioGeneratedFiles.value = file ? [file] : []
+  }
+
+  function setStudioGeneratedFiles(files: File[]) {
+    studioGeneratedFiles.value = files
+    studioGeneratedFile.value = files[0] || null
   }
 
   async function scoreDraft(text: string, accountId: string) {
@@ -122,8 +129,10 @@ export const useComposerStore = defineStore('composer', () => {
     studioParts,
     studioUsername,
     studioGeneratedFile,
+    studioGeneratedFiles,
     setStudioDraft,
     setStudioGeneratedFile,
+    setStudioGeneratedFiles,
     scoreDraft,
     createScheduledPost,
     fetchScheduledPosts
