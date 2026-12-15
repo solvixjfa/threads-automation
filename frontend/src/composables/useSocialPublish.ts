@@ -12,7 +12,6 @@ export interface ScheduleSocialParams {
   scheduledForIso: string
   mediaItems: SocialMediaItem[]
   postType?: 'single' | 'carousel' | 'reel'
-  metadata?: Record<string, any>
 }
 
 export function useSocialPublish() {
@@ -49,7 +48,6 @@ export function useSocialPublish() {
         media_items: cleanMedia,
         scheduled_for: params.scheduledForIso,
         status: 'scheduled',
-        metadata: params.metadata || {},
       })
       .select()
       .single()
