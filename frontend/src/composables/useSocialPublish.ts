@@ -26,7 +26,7 @@ export function useSocialPublish() {
     )
 
     if (params.platform === 'instagram' && cleanMedia.length === 0) {
-      throw new Error('Instagram membutuhkan minimal 1 gambar/video (tambahkan media atau buat slide di Visual Studio).')
+      throw new Error('Instagram membutuhkan minimal 1 gambar/video.')
     }
 
     const inferredType =
@@ -49,7 +49,6 @@ export function useSocialPublish() {
         media_items: cleanMedia,
         scheduled_for: params.scheduledForIso,
         status: 'scheduled',
-        idempotency_key: crypto.randomUUID(),
         metadata: params.metadata || {},
       })
       .select()

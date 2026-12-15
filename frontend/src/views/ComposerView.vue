@@ -248,42 +248,6 @@
         </div>
       </div>
 
-      <div
-        @click="shareToInstagram = !shareToInstagram"
-        role="switch"
-        :aria-checked="shareToInstagram"
-        tabindex="0"
-        @keydown.space.prevent="shareToInstagram = !shareToInstagram"
-        class="mt-4 flex items-center justify-between gap-3 p-3.5 rounded-xl border theme-border theme-bg-sec cursor-pointer select-none transition hover:opacity-95"
-      >
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-lg border theme-border flex items-center justify-center shrink-0" style="background: var(--bg);">
-            <svg class="w-4 h-4 theme-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-            </svg>
-          </div>
-          <div class="min-w-0">
-            <p class="text-xs font-bold theme-text truncate">{{ $t('content.composer.share_ig_title') }}</p>
-            <p class="text-[11px] theme-text-muted truncate">{{ $t('content.composer.share_ig_desc') }}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          @click.stop="shareToInstagram = !shareToInstagram"
-          class="relative w-11 h-6 rounded-full transition-colors shrink-0 border theme-border"
-          :style="shareToInstagram ? 'background: var(--accent);' : 'background: var(--bg);'"
-          :aria-label="$t('content.composer.share_ig_title')"
-        >
-          <span
-            class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform"
-            :class="shareToInstagram ? 'translate-x-5' : 'translate-x-0'"
-            :style="shareToInstagram ? 'background: var(--accent-text);' : 'background: var(--text-muted, #888);'"
-          ></span>
-        </button>
-      </div>
-
       <div v-if="threadParts.length > 1" class="space-y-3 pt-3 divider mt-4">
         <span class="text-xs font-bold uppercase tracking-wide">{{ $t('content.composer.split_preview') }} ({{ threadParts.length }})</span>
         <div v-for="(part, idx) in threadParts" :key="idx" class="p-3 rounded-xl theme-bg-sec border theme-border space-y-1.5">
@@ -296,6 +260,19 @@
       </div>
 
       <SocialTargetSelector v-model="publishTarget" class="mt-4" />
+
+      <div v-if="publishTarget.startsWith('both:')" class="mt-3 p-3 rounded-xl border theme-border theme-bg-sec space-y-2">
+        <label class="flex items-center gap-2 text-xs font-semibold theme-text cursor-pointer select-none">
+          <input type="checkbox" v-model="useSeparateIgCaption" class="rounded" />
+          <span>Bedakan caption untuk Instagram (hashtag / CTA)</span>
+        </label>
+        <Textarea
+          v-if="useSeparateIgCaption"
+          v-model="instagramCaption"
+          :rows="4"
+          placeholder="Tulis caption khusus Instagram beserta hashtag..."
+        />
+      </div>
 
       <div class="flex flex-wrap items-center gap-3 mt-4">
         <Button variant="secondary" @click="checkScore" :disabled="isChecking || !postText">
@@ -411,6 +388,8 @@ const threadParts = ref<string[]>([])
 const scheduledDate = ref('')
 const shareToInstagram = ref(false)
 const publishTarget = ref('threads_only')
+const useSeparateIgCaption = ref(false)
+const instagramCaption = ref('')
 const { scheduleSocialPost } = useSocialPublish()
 const locationQuery = ref('')
 const locationResults = ref<any[]>([])
@@ -864,7 +843,7 @@ async function schedulePost() {
       await scheduleSocialPost({
         socialAccountId: igAccountId,
         platform: 'instagram',
-        caption: partsToSchedule.join('\n\n'),
+        caption: (publishTarget.value.startsWith('both:') && useSeparateIgCaption && instagramCaption.value.trim()) ? instagramCaption.value.trim() : partsToSchedule.join('\n\n'),
         scheduledForIso: localDate.toISOString(),
         mediaItems: uploadedMediaItems,
       })
@@ -899,7 +878,7 @@ async function schedulePost() {
           : `Scheduled ${partsToSchedule.length} thread(s)!`,
       'success'
     )
-    postText.value = ''; mediaUrl.value = ''; selectedFile.value = null; selectedFiles.value = []; targetImagePart.value = 0; if (fileInput.value) fileInput.value.value = ''; shareToInstagram.value = false; clearSelectedLocation();
+    postText.value = ''; mediaUrl.value = ''; selectedFile.value = null; selectedFiles.value = []; targetImagePart.value = 0; if (fileInput.value) fileInput.value.value = ''; shareToInstagram.value = false; instagramCaption.value = ''; useSeparateIgCaption.value = false; clearSelectedLocation();
     mediaUrl.value = ''
     selectedFile.value = null
     if (fileInput.value) fileInput.value.value = ''
@@ -944,6 +923,9 @@ onMounted(async () => {
     selectedFiles.value = [...composerStore.studioGeneratedFiles]
     selectedFile.value = selectedFiles.value[0]
     mediaUrl.value = URL.createObjectURL(selectedFile.value)
+    if (!postText.value.trim() && composerStore.studioParts.length > 0) {
+      postText.value = composerStore.studioParts.join('\n\n')
+    }
     composerStore.setStudioGeneratedFiles([])
   } else if (composerStore.studioGeneratedFile) {
     selectedFiles.value = [composerStore.studioGeneratedFile]
