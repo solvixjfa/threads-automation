@@ -1,161 +1,102 @@
 <template>
   <div class="space-y-5">
     <div>
-      <h2 class="text-lg font-bold">{{ $t('settings.tabs.integrations') }}</h2>
-      <p class="text-xs theme-text-muted mt-0.5">{{ $t('profile.desc_integrations') }}</p>
+      <h2 class="text-lg font-bold">{{ $locale === 'id' ? 'Notifikasi & Webhook' : 'Notifications & Webhooks' }}</h2>
+      <p class="text-xs theme-text-muted mt-0.5">
+        {{ $locale === 'id' ? 'Atur bot Telegram, laporan harian, dan integrasi webhook eksternal.' : 'Configure Telegram bot, daily reports, and external webhooks.' }}
+      </p>
     </div>
 
-    <div v-if="igFeedback" class="card p-3 text-xs font-medium flex items-center justify-between gap-2">
-      <span>{{ igFeedback }}</span>
-      <button type="button" @click="igFeedback = ''" class="text-[11px] underline theme-text-muted">
-        {{ $locale === 'id' ? 'Tutup' : 'Dismiss' }}
-      </button>
-    </div>
-
-    <!-- Daftar Konektor -->
-    <div class="space-y-2.5">
-      <!-- Konektor Aktif: Instagram Business / Creator -->
-      <div class="card p-4 space-y-3">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-xl flex items-center justify-center border theme-border theme-bg-sec shrink-0">
-              <Instagram class="w-5 h-5" />
-            </div>
-            <div class="min-w-0">
-              <div class="text-sm font-bold flex items-center gap-2">
-                <span>Instagram</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border theme-border theme-text-muted">
-                  Business / Creator
-                </span>
-              </div>
-              <div class="text-xs theme-text-muted truncate">
-                {{
-                  igAccounts.length > 0
-                    ? ($locale === 'id' ? `${igAccounts.length} akun terhubung · Carousel, Reels & Auto-DM` : `${igAccounts.length} connected · Carousel, Reels & Auto-DM`)
-                    : ($locale === 'id' ? 'Publikasi Carousel, Reels, dan auto-reply komentar/DM' : 'Publish Carousels, Reels, and auto-reply comments/DM')
-                }}
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            @click="connectInstagram"
-            :disabled="connectingIg"
-            class="px-3 py-1.5 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-black text-xs font-bold hover:opacity-90 disabled:opacity-40 shrink-0"
-          >
-            {{
-              connectingIg
-                ? $t('common.processing')
-                : igAccounts.length > 0
-                  ? ($locale === 'id' ? '+ Tambah Akun' : '+ Add Account')
-                  : ($locale === 'id' ? 'Hubungkan' : 'Connect')
-            }}
-          </button>
+    <!-- Banner Info Akun Sosial Media -->
+    <div class="card p-3.5 flex items-center justify-between gap-3 bg-[var(--surface-2)]">
+      <div class="min-w-0">
+        <div class="text-xs font-bold">
+          {{ $locale === 'id' ? 'Koneksi Akun Sosial Media (Threads & Instagram)' : 'Social Media Accounts (Threads & Instagram)' }}
         </div>
-
-        <!-- Daftar Akun IG yang Terhubung -->
-        <div v-if="igAccounts.length > 0" class="pt-2 border-t theme-border space-y-2">
-          <div
-            v-for="ig in igAccounts"
-            :key="ig.id"
-            class="flex items-center justify-between gap-3 py-1.5 px-2.5 rounded-lg theme-bg-sec border theme-border"
-          >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <img
-                v-if="ig.profile_picture_url"
-                :src="ig.profile_picture_url"
-                :alt="ig.username || 'Instagram'"
-                class="w-7 h-7 rounded-full object-cover border theme-border shrink-0"
-              />
-              <div
-                v-else
-                class="w-7 h-7 rounded-full flex items-center justify-center border theme-border text-[11px] font-bold shrink-0"
-              >
-                {{ (ig.username || 'IG').slice(0, 2).toUpperCase() }}
-              </div>
-              <div class="min-w-0">
-                <div class="text-xs font-bold truncate">@{{ ig.username }}</div>
-                <div class="text-[10px] theme-text-muted truncate">
-                  {{ ig.connection_status === 'connected' ? ($locale === 'id' ? 'Aktif · Siap Publish' : 'Active · Ready') : ig.connection_status }}
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              @click="handleDisconnectIg(ig.id, ig.username)"
-              :disabled="disconnectingId === ig.id"
-              class="px-2.5 py-1 rounded border theme-border text-[11px] font-semibold theme-text-muted hover:text-red-500 disabled:opacity-40 shrink-0"
-            >
-              {{ disconnectingId === ig.id ? '...' : ($locale === 'id' ? 'Putuskan' : 'Disconnect') }}
-            </button>
-          </div>
+        <div class="text-[11px] theme-text-muted truncate">
+          {{
+            $locale === 'id'
+              ? `${accountStore.accounts.length} Threads · ${socialStore.instagramAccounts.length} Instagram terhubung`
+              : `${accountStore.accounts.length} Threads · ${socialStore.instagramAccounts.length} Instagram connected`
+          }}
         </div>
       </div>
-
-      <!-- Konektor Aktif: Telegram -->
-      <div class="card p-4 space-y-3">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-xl flex items-center justify-center border theme-border theme-bg-sec shrink-0">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" />
-              </svg>
-            </div>
-            <div class="min-w-0">
-              <div class="text-sm font-bold flex items-center gap-2">
-                <span>Telegram</span>
-              </div>
-              <div class="text-xs theme-text-muted truncate">{{ statusLabel }}</div>
-            </div>
-          </div>
-
-          <span
-            class="px-2.5 py-1 rounded text-[11px] font-semibold border theme-border shrink-0"
-            :class="connected ? 'bg-zinc-900 text-white dark:bg-white dark:text-black' : 'theme-text-muted'"
-          >
-            {{ connected ? ($locale === 'id' ? 'Terhubung' : 'Connected') : ($locale === 'id' ? 'Belum Terhubung' : 'Disconnected') }}
-          </span>
-        </div>
-
-        <div class="flex flex-wrap gap-2 pt-1">
-          <button
-            type="button"
-            @click="sendDailyNow"
-            :disabled="!connected || sendingReport"
-            class="px-3 py-1.5 rounded-lg border theme-border text-xs font-semibold hover:bg-zinc-500/10 disabled:opacity-40"
-          >
-            {{ sendingReport ? $t('common.processing') : ($locale === 'id' ? 'Kirim Laporan Harian Sekarang' : 'Send Daily Report Now') }}
-          </button>
-          <button
-            type="button"
-            @click="loadNotifications"
-            class="px-3 py-1.5 rounded-lg border theme-border text-xs font-semibold hover:bg-zinc-500/10"
-          >
-            {{ $t('common.refresh') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Konektor Coming Soon: TikTok, LinkedIn, YouTube Shorts, WhatsApp, Webhook -->
-      <div
-        v-for="item in upcomingConnectors"
-        :key="item.id"
-        class="card p-4 flex items-center justify-between gap-3 opacity-75"
+      <RouterLink
+        to="/profile/account"
+        class="px-3 py-1.5 rounded-lg border theme-border text-xs font-bold hover:theme-bg-hover transition shrink-0"
       >
+        {{ $locale === 'id' ? 'Kelola Akun →' : 'Manage Accounts →' }}
+      </RouterLink>
+    </div>
+
+    <!-- Konektor Aktif: Telegram -->
+    <div class="card p-4 space-y-3">
+      <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-10 h-10 rounded-xl flex items-center justify-center border theme-border theme-bg-sec shrink-0">
-            <component :is="item.icon" class="w-5 h-5 theme-text-muted" />
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" />
+            </svg>
           </div>
           <div class="min-w-0">
-            <div class="text-sm font-bold">{{ item.name }}</div>
-            <div class="text-xs theme-text-muted truncate">{{ item.desc }}</div>
+            <div class="text-sm font-bold">Telegram Bot</div>
+            <div class="text-xs theme-text-muted truncate">{{ statusLabel }}</div>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded text-[11px] font-semibold border theme-border theme-text-muted shrink-0">
-          {{ $locale === 'id' ? 'Segera Hadir' : 'Coming Soon' }}
+
+        <span
+          class="px-2.5 py-1 rounded text-[11px] font-semibold border theme-border shrink-0"
+          :class="connected ? 'bg-zinc-900 text-white dark:bg-white dark:text-black' : 'theme-text-muted'"
+        >
+          {{ connected ? ($locale === 'id' ? 'Terhubung' : 'Connected') : ($locale === 'id' ? 'Belum Terhubung' : 'Disconnected') }}
         </span>
+      </div>
+
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button
+          type="button"
+          @click="sendDailyNow"
+          :disabled="!connected || sendingReport"
+          class="px-3 py-1.5 rounded-lg border theme-border text-xs font-semibold hover:bg-zinc-500/10 disabled:opacity-40"
+        >
+          {{ sendingReport ? $t('common.processing') : ($locale === 'id' ? 'Kirim Laporan Harian Sekarang' : 'Send Daily Report Now') }}
+        </button>
+        <button
+          type="button"
+          @click="loadNotifications"
+          class="px-3 py-1.5 rounded-lg border theme-border text-xs font-semibold hover:bg-zinc-500/10"
+        >
+          {{ $t('common.refresh') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Konektor Notifikasi Segera Hadir -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div class="card p-4 flex items-center justify-between gap-3 opacity-75">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center border theme-border theme-bg-sec shrink-0">
+            <MessageSquare class="w-4 h-4 theme-text-muted" />
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-bold">WhatsApp Alert</div>
+            <div class="text-[11px] theme-text-muted truncate">{{ $locale === 'id' ? 'Notifikasi langsung ke WhatsApp' : 'Direct WhatsApp alerts' }}</div>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-semibold border theme-border theme-text-muted shrink-0">Soon</span>
+      </div>
+
+      <div class="card p-4 flex items-center justify-between gap-3 opacity-75">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center border theme-border theme-bg-sec shrink-0">
+            <Webhook class="w-4 h-4 theme-text-muted" />
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-bold">Webhook / API</div>
+            <div class="text-[11px] theme-text-muted truncate">{{ $locale === 'id' ? 'Kirim event ke endpoint eksternal' : 'Dispatch events to external URL' }}</div>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-semibold border theme-border theme-text-muted shrink-0">Soon</span>
       </div>
     </div>
 
@@ -212,16 +153,14 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Instagram, MessageSquare, Webhook, Video, Briefcase, Youtube } from 'lucide-vue-next'
+import { MessageSquare, Webhook } from 'lucide-vue-next'
 import { useAccountStore } from '../../stores/accounts'
 import { useSocialAccountStore } from '../../stores/socialAccounts'
 
 const { locale } = useI18n()
 const $locale = computed(() => locale.value)
-const route = useRoute()
-const router = useRouter()
 const accountStore = useAccountStore()
 const socialStore = useSocialAccountStore()
 const API_BASE = `${import.meta.env.VITE_API_URL || 'https://api.ixiera.online'}/api/v1/assistant`
@@ -241,45 +180,6 @@ const saving = ref(false)
 const sendingReport = ref(false)
 const bannerMsg = ref('')
 
-const connectingIg = ref(false)
-const disconnectingId = ref('')
-const igFeedback = ref('')
-
-const igAccounts = computed(() => socialStore.instagramAccounts)
-
-const upcomingConnectors = computed(() => [
-  {
-    id: 'tiktok',
-    name: 'TikTok',
-    icon: Video,
-    desc: locale.value === 'id' ? 'Direct post video Reels & Photo Carousel' : 'Direct video Reels & Photo Carousel publishing',
-  },
-  {
-    id: 'linkedin',
-    name: 'LinkedIn',
-    icon: Briefcase,
-    desc: locale.value === 'id' ? 'Auto-publish post & PDF Carousel ke profil/halaman' : 'Auto-publish posts & PDF Carousels to profile/page',
-  },
-  {
-    id: 'youtube',
-    name: 'YouTube Shorts',
-    icon: Youtube,
-    desc: locale.value === 'id' ? 'Upload otomatis video vertikal 9:16 dari Visual Studio' : 'Auto-upload 9:16 vertical videos from Visual Studio',
-  },
-  {
-    id: 'whatsapp',
-    name: 'WhatsApp',
-    icon: MessageSquare,
-    desc: locale.value === 'id' ? 'Notifikasi & alur pesan WhatsApp' : 'WhatsApp alerts & message workflows',
-  },
-  {
-    id: 'webhook',
-    name: 'Webhook / API',
-    icon: Webhook,
-    desc: locale.value === 'id' ? 'Kirim event sistem ke endpoint eksternal' : 'Dispatch system events to external endpoints',
-  },
-])
-
 const statusLabel = computed(() => {
   if (!connected.value) {
     return locale.value === 'id'
@@ -290,32 +190,6 @@ const statusLabel = computed(() => {
     ? (locale.value === 'id' ? `Terhubung · Chat ID: ${chatId.value}` : `Connected · Chat ID: ${chatId.value}`)
     : (locale.value === 'id' ? 'Terhubung' : 'Connected')
 })
-
-async function connectInstagram() {
-  connectingIg.value = true
-  igFeedback.value = ''
-  try {
-    await socialStore.startInstagramOAuth('/settings/integrations')
-  } catch (err: any) {
-    igFeedback.value = err?.message || (locale.value === 'id' ? 'Gagal menghubungkan Instagram.' : 'Failed to connect Instagram.')
-    connectingIg.value = false
-  }
-}
-
-async function handleDisconnectIg(id: string, username: string | null) {
-  disconnectingId.value = id
-  igFeedback.value = ''
-  try {
-    await socialStore.disconnectAccount(id)
-    igFeedback.value = locale.value === 'id'
-      ? `Akun @${username || 'Instagram'} berhasil diputuskan.`
-      : `Disconnected @${username || 'Instagram'}.`
-  } catch (err: any) {
-    igFeedback.value = err?.message || 'Gagal memutuskan akun.'
-  } finally {
-    disconnectingId.value = ''
-  }
-}
 
 function ruleTitle(key: string) {
   const idMap: Record<string, string> = {
@@ -384,7 +258,7 @@ async function loadNotifications() {
       mergeRules(data.rules)
     }
   } catch {
-    // tetap pakai DEFAULT_RULES agar sakelar tidak hilang
+    // silent
   }
 }
 
@@ -434,21 +308,7 @@ async function sendDailyNow() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadNotifications(), socialStore.fetchSocialAccounts(true)])
-
-  const igConnected = route.query.ig_connected
-  const igUsername = route.query.ig_username
-  const igError = route.query.ig_error
-
-  if (igConnected === 'true') {
-    igFeedback.value = locale.value === 'id'
-      ? `Akun Instagram @${igUsername || ''} berhasil terhubung.`
-      : `Instagram account @${igUsername || ''} connected.`
-    router.replace({ query: {} })
-  } else if (typeof igError === 'string' && igError) {
-    igFeedback.value = decodeURIComponent(igError)
-    router.replace({ query: {} })
-  }
+  await Promise.all([loadNotifications(), socialStore.fetchSocialAccounts()])
 })
 
 watch(() => accountStore.activeAccountId, loadNotifications)

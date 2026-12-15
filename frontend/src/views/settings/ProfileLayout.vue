@@ -4,7 +4,9 @@
     <div v-if="isRoot">
       <div class="mb-6">
         <h1 class="text-2xl font-bold tracking-tight">{{ $t('menu.profile') }}</h1>
-        <p class="text-sm theme-text-muted mt-1">{{ $t('settings.subtitle') }}</p>
+        <p class="text-sm theme-text-muted mt-1">
+          {{ $i18n.locale === 'id' ? 'Kelola akun sosial media, notifikasi, otomasi, dan langganan workspace.' : 'Manage social accounts, notifications, automation, and workspace subscription.' }}
+        </p>
       </div>
 
       <div class="space-y-2">
@@ -19,8 +21,8 @@
               <component :is="item.icon" class="w-4 h-4 theme-text-muted" />
             </div>
             <div>
-              <p class="text-sm font-bold">{{ $t(item.labelKey) }}</p>
-              <p class="text-[11px] theme-text-muted">{{ $t(item.descKey) }}</p>
+              <p class="text-sm font-bold">{{ item.label }}</p>
+              <p class="text-[11px] theme-text-muted">{{ item.desc }}</p>
             </div>
           </div>
           <ChevronRight class="w-4 h-4 theme-text-muted opacity-50 group-hover:opacity-100 transition" />
@@ -55,25 +57,75 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter, RouterView, RouterLink } from 'vue-router'
-import { Compass, User, Plug, Sparkles, History, MessageSquare, LayoutTemplate, BookOpen, CreditCard, LogOut, ChevronRight, ChevronLeft } from 'lucide-vue-next'
+import { useI18n } from 'vue-i18n'
+import { Compass, Users, BellRing, Sparkles, History, MessageSquare, LayoutTemplate, BookOpen, CreditCard, LogOut, ChevronRight, ChevronLeft } from 'lucide-vue-next'
 import { supabase } from '../../lib/supabase'
 
 const route = useRoute()
 const router = useRouter()
+const { t, locale } = useI18n()
 
 const isRoot = computed(() => route.path === '/profile' || route.path === '/profile/')
 
-const menuItems = [
-  { path: '/tutorial', icon: Compass, labelKey: 'menu.tutorial', descKey: 'profile.desc_tutorial' },
-  { path: '/profile/account', icon: User, labelKey: 'settings.tabs.account', descKey: 'profile.desc_account' },
-  { path: '/profile/integrations', icon: Plug, labelKey: 'settings.tabs.integrations', descKey: 'profile.desc_integrations' },
-  { path: '/profile/automation', icon: Sparkles, labelKey: 'settings.tabs.automation', descKey: 'profile.desc_automation' },
-  { path: '/profile/activity-logs', icon: History, labelKey: 'settings.tabs.logs', descKey: 'profile.desc_logs' },
-  { path: '/profile/auto-reply', icon: MessageSquare, labelKey: 'settings.tabs.auto_reply', descKey: 'profile.desc_auto_reply' },
-  { path: '/profile/templates', icon: LayoutTemplate, labelKey: 'settings.tabs.templates', descKey: 'profile.desc_templates' },
-  { path: '/profile/knowledge', icon: BookOpen, labelKey: 'settings.tabs.knowledge', descKey: 'profile.desc_knowledge' },
-  { path: '/profile/ai', icon: CreditCard, labelKey: 'settings.tabs.ai', descKey: 'profile.desc_ai' },
-]
+const menuItems = computed(() => {
+  const isId = locale.value === 'id'
+  return [
+    {
+      path: '/tutorial',
+      icon: Compass,
+      label: t('menu.tutorial'),
+      desc: t('profile.desc_tutorial'),
+    },
+    {
+      path: '/profile/account',
+      icon: Users,
+      label: isId ? 'Akun Sosial & Profil' : 'Social Accounts & Profile',
+      desc: isId ? 'Hubungkan akun Threads, Instagram, dan kelola keamanan akun' : 'Connect Threads, Instagram accounts, and manage account security',
+    },
+    {
+      path: '/profile/integrations',
+      icon: BellRing,
+      label: isId ? 'Notifikasi & Webhook' : 'Notifications & Webhooks',
+      desc: isId ? 'Bot Telegram, aturan alert harian, dan webhook eksternal' : 'Telegram bot, daily alert rules, and external webhooks',
+    },
+    {
+      path: '/profile/automation',
+      icon: Sparkles,
+      label: t('settings.tabs.automation'),
+      desc: t('profile.desc_automation'),
+    },
+    {
+      path: '/profile/activity-logs',
+      icon: History,
+      label: t('settings.tabs.logs'),
+      desc: t('profile.desc_logs'),
+    },
+    {
+      path: '/profile/auto-reply',
+      icon: MessageSquare,
+      label: t('settings.tabs.auto_reply'),
+      desc: t('profile.desc_auto_reply'),
+    },
+    {
+      path: '/profile/templates',
+      icon: LayoutTemplate,
+      label: t('settings.tabs.templates'),
+      desc: t('profile.desc_templates'),
+    },
+    {
+      path: '/profile/knowledge',
+      icon: BookOpen,
+      label: t('settings.tabs.knowledge'),
+      desc: t('profile.desc_knowledge'),
+    },
+    {
+      path: '/profile/ai',
+      icon: CreditCard,
+      label: t('settings.tabs.ai'),
+      desc: t('profile.desc_ai'),
+    },
+  ]
+})
 
 function goBack() {
   router.push('/profile')
