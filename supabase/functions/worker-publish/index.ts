@@ -277,17 +277,17 @@ serve(async (req) => {
         await supabase
           .schema("threads")
           .from("social_scheduled_posts")
-          .update({ status: "failed", last_error: "Missing Instagram access_token or platform_user_id" })
+          .update({ status: "failed", error_message: "Missing Instagram access_token or platform_user_id" })
           .eq("id", sPost.id);
         results.push({ platform: "instagram", post_id: sPost.id, status: "error", error: "Missing IG credentials" });
         continue;
       }
 
-      const nextAttempt = (sPost.attempts || 0) + 1;
+      const nextAttempt = (sPost.retry_count || 0) + 1;
       await supabase
         .schema("threads")
         .from("social_scheduled_posts")
-        .update({ status: "processing", attempts: nextAttempt })
+        .update({ status: "processing", retry_count: nextAttempt })
         .eq("id", sPost.id);
 
       try {
@@ -298,14 +298,16 @@ serve(async (req) => {
           .from("social_scheduled_posts")
           .update({
             status: "published",
-            published_media_id: mediaId,
-            published_permalink: permalink,
-            last_error: null,
+            published_at: new Date().toISOString(),
+            platform_post_id: mediaId,
+            platform_permalink: permalink,
+            error_message: null,
             updated_at: new Date().toISOString(),
           })
           .eq("id", sPost.id);
 
-        results.push({ platform: "instagram", post_id: sPost.id, status: "published", media_id: mediaId, permalink });
+        results.push({ platform: "instagram", post_id: sPost.id, status: "published",
+            published_at: new Date().toISOString(), media_id: mediaId, permalink });
       } catch (err: any) {
         const isFailedPermanently = nextAttempt >= 5;
         await supabase
@@ -313,7 +315,7 @@ serve(async (req) => {
           .from("social_scheduled_posts")
           .update({
             status: isFailedPermanently ? "failed" : "pending",
-            last_error: err.message,
+            error_message: err.message,
             updated_at: new Date().toISOString(),
           })
           .eq("id", sPost.id);
