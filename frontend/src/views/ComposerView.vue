@@ -279,6 +279,8 @@
         </div>
       </div>
 
+      <SocialTargetSelector v-model="publishTarget" class="mt-4" />
+
       <div class="flex flex-wrap items-center gap-3 mt-4">
         <Button variant="secondary" @click="checkScore" :disabled="isChecking || !postText">
           {{ isChecking ? $t('content.composer.checking') : $t('content.composer.check_score') }}
@@ -351,6 +353,8 @@ import { supabase } from '../lib/supabase'
 import { useNotify } from '../composables/useNotify'
 import { useI18n } from 'vue-i18n'
 import BestTimeChip from '../components/BestTimeChip.vue'
+import SocialTargetSelector from '../components/SocialTargetSelector.vue'
+import { useSocialPublish } from '../composables/useSocialPublish'
 import { Card, Button, Input, Textarea, Badge, Select } from '../components/ui'
 import { useRouter } from 'vue-router'
 import { useAccountStore } from '../stores/accounts'
@@ -372,6 +376,8 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const threadParts = ref<string[]>([])
 const scheduledDate = ref('')
 const shareToInstagram = ref(false)
+const publishTarget = ref('threads_only')
+const { scheduleSocialPost } = useSocialPublish()
 const locationQuery = ref('')
 const locationResults = ref<any[]>([])
 const selectedLocation = ref<any | null>(null)
@@ -794,27 +800,54 @@ async function schedulePost() {
 
   isSaving.value = true
   try {
-    const targetAccountId = await ensureComposerAccountId()
-
     const partsToSchedule = threadParts.value.length > 0 ? threadParts.value : [postText.value]
-    let parentId = null
-    for (let i = 0; i < partsToSchedule.length; i++) {                 
-      let partMedia: Record<string, any> | null = null
-      if (i === targetImagePart.value && mediaUrl.value) {
-        partMedia = { url: mediaUrl.value, type: 'IMAGE' }
+    const isIgOnly = publishTarget.value.startsWith('ig:')
+    const igAccountId = publishTarget.value.startsWith('ig:') || publishTarget.value.startsWith('both:')
+      ? publishTarget.value.split(':')[1]
+      : null
+
+    if (igAccountId) {
+      const igMedia = mediaUrl.value
+        ? [{ url: mediaUrl.value, type: (selectedFile.value?.type?.startsWith('video/') ? 'VIDEO' : 'IMAGE') as 'IMAGE' | 'VIDEO' }]
+        : []
+      await scheduleSocialPost({
+        socialAccountId: igAccountId,
+        platform: 'instagram',
+        caption: partsToSchedule.join('\n\n'),
+        scheduledForIso: localDate.toISOString(),
+        mediaItems: igMedia,
+      })
+    }
+
+    if (!isIgOnly) {
+      const targetAccountId = await ensureComposerAccountId()
+      let parentId = null
+      for (let i = 0; i < partsToSchedule.length; i++) {
+        let partMedia: Record<string, any> | null = null
+        if (i === targetImagePart.value && mediaUrl.value) {
+          partMedia = { url: mediaUrl.value, type: 'IMAGE' }
+        }
+        if (i === 0 && selectedLocation.value) {
+          partMedia = { ...(partMedia || {}), location_id: selectedLocation.value.id, location_name: selectedLocation.value.name }
+        }
+        const { data: insertedPart, error: insertError } = await supabase.schema('threads').from('scheduled_posts').insert({
+          account_id: targetAccountId, text: partsToSchedule[i], scheduled_for: localDate.toISOString(), media: partMedia,
+          status: 'scheduled', share_to_instagram: i === 0 ? shareToInstagram.value : false, parent_id: parentId, sequence_number: i + 1, idempotency_key: crypto.randomUUID()
+        }).select().single()
+
+        if (insertError) throw insertError
+        parentId = insertedPart.id
       }
-      if (i === 0 && selectedLocation.value) {
-        partMedia = { ...(partMedia || {}), location_id: selectedLocation.value.id, location_name: selectedLocation.value.name }
-      }
-      const { data: insertedPart, error: insertError } = await supabase.schema('threads').from('scheduled_posts').insert({
-        account_id: targetAccountId, text: partsToSchedule[i], scheduled_for: localDate.toISOString(), media: partMedia,
-        status: 'scheduled', share_to_instagram: i === 0 ? shareToInstagram.value : false, parent_id: parentId, sequence_number: i + 1, idempotency_key: crypto.randomUUID()
-      }).select().single()                                                  
-      if (insertError) throw insertError                                 
-      parentId = insertedPart.id
-    }                                                              
-    
-    showToast(`Scheduled ${partsToSchedule.length} thread(s)!`, 'success')
+    }
+
+    showToast(
+      igAccountId && !isIgOnly
+        ? `Scheduled to Threads (${partsToSchedule.length}) + Instagram!`
+        : igAccountId
+          ? 'Scheduled to Instagram!'
+          : `Scheduled ${partsToSchedule.length} thread(s)!`,
+      'success'
+    )
     postText.value = ''; mediaUrl.value = ''; selectedFile.value = null; targetImagePart.value = 0; if (fileInput.value) fileInput.value.value = ''; shareToInstagram.value = false; clearSelectedLocation();
     mediaUrl.value = ''
     selectedFile.value = null
