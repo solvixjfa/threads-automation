@@ -261,7 +261,7 @@ serve(async (req) => {
       .from("social_scheduled_posts")
       .select("*, social_accounts(*)")
       .eq("platform", "instagram")
-      .eq("status", "scheduled")
+      .eq("status", "pending")
       .lte("scheduled_for", now)
       .order("scheduled_for", { ascending: true })
       .limit(10);
@@ -287,7 +287,7 @@ serve(async (req) => {
       await supabase
         .schema("threads")
         .from("social_scheduled_posts")
-        .update({ status: "publishing", attempts: nextAttempt })
+        .update({ status: "processing", attempts: nextAttempt })
         .eq("id", sPost.id);
 
       try {
@@ -312,7 +312,7 @@ serve(async (req) => {
           .schema("threads")
           .from("social_scheduled_posts")
           .update({
-            status: isFailedPermanently ? "failed" : "scheduled",
+            status: isFailedPermanently ? "failed" : "pending",
             last_error: err.message,
             updated_at: new Date().toISOString(),
           })

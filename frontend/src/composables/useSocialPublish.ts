@@ -47,7 +47,7 @@ export function useSocialPublish() {
         caption: params.caption || '',
         media_items: cleanMedia,
         scheduled_for: params.scheduledForIso,
-        status: 'scheduled',
+        status: 'pending',
       })
       .select()
       .single()
