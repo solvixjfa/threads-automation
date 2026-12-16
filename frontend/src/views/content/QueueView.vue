@@ -68,7 +68,9 @@
                   />
                   <div class="flex-1 space-y-1 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
+                      <Badge v-if="post._platform && post._platform !== 'threads'" variant="default" class="uppercase">{{ post._platform }}</Badge>
                       <Badge :variant="statusVariant(post.status)">{{ post.status }}</Badge>
+                      <span v-if="post._slideCount > 1" class="text-[10px] font-bold theme-text-muted">{{ post._slideCount }} slides</span>
                       <span v-if="post.sequence_number > 1" class="text-[10px] font-bold theme-text-muted">Part {{ post.sequence_number }}</span>
                     </div>
                     <p class="text-sm font-medium whitespace-pre-wrap break-words">{{ post.text }}</p>
@@ -87,13 +89,18 @@
 
                   <div v-if="post.status === 'scheduled'" class="flex items-center gap-2 flex-wrap">
                     <Button variant="secondary" size="sm" @click="openEditModal(post)">{{ $t('content.queue.edit') }}</Button>
-                    <Button variant="danger" size="sm" @click="confirmDeletePost(post.id)">{{ $t('content.queue.delete') }}</Button>
+                    <Button variant="danger" size="sm" @click="confirmDeletePost(post)">{{ $t('content.queue.delete') }}</Button>
                   </div>
                   <div v-else-if="post.status !== 'published'" class="flex items-center gap-2 flex-wrap">
-                    <Button size="sm" @click="handleRetryPost(post.id)" :loading="retryingId === post.id">{{ $t('content.queue.retry') }}</Button>
-                    <Button variant="danger" size="sm" @click="confirmDeletePost(post.id)">{{ $t('content.queue.delete') }}</Button>
+                    <Button size="sm" @click="handleRetryPost(post)" :loading="retryingId === post.id">{{ $t('content.queue.retry') }}</Button>
+                    <Button variant="danger" size="sm" @click="confirmDeletePost(post)">{{ $t('content.queue.delete') }}</Button>
                   </div>
-                  <div v-else-if="post.published_media_id" class="flex items-center gap-3 flex-wrap">
+                  <div v-else-if="post._isSocial && post.published_permalink" class="flex items-center gap-3 flex-wrap">
+                    <a :href="post.published_permalink" target="_blank" rel="noopener" class="text-xs font-bold hover:underline">
+                      View on Instagram
+                    </a>
+                  </div>
+                  <div v-else-if="!post._isSocial && post.published_media_id" class="flex items-center gap-3 flex-wrap">
                     <a :href="'https://www.threads.net/post/' + post.published_media_id" target="_blank" class="text-xs font-bold hover:underline">
                       {{ $t('content.queue.view_threads') }}
                     </a>
@@ -320,19 +327,58 @@ async function ensureAccount() {
   return account.id
 }
 
+function normalizeSocialPost(row: any) {
+  const mediaList = Array.isArray(row.media_items) ? row.media_items : []
+  const mappedStatus =
+    row.status === 'pending' || row.status === 'processing'
+      ? 'scheduled'
+      : row.status === 'published'
+        ? 'published'
+        : 'failed'
+  return {
+    id: row.id,
+    text: row.caption || '',
+    status: mappedStatus,
+    raw_status: row.status,
+    scheduled_for: row.scheduled_for,
+    last_error: row.error_message || null,
+    media: mediaList[0] || null,
+    published_media_id: row.platform_post_id || null,
+    published_permalink: row.platform_permalink || null,
+    sequence_number: 1,
+    parent_id: null,
+    _isSocial: true,
+    _platform: row.platform || 'instagram',
+    _slideCount: mediaList.length,
+  }
+}
+
+async function getCurrentUserId() {
+  const { data: { session } } = await supabase.auth.getSession()
+  return session?.user?.id || null
+}
+
 async function loadCounts(accountId: string) {
   const base = () => supabase.schema('threads').from('scheduled_posts').select('*', { count: 'exact', head: true }).eq('account_id', accountId)
-  const [schedRes, pubRes, failRes, allRes] = await Promise.all([
+  const userId = await getCurrentUserId()
+  const sBase = () => supabase.schema('threads').from('social_scheduled_posts').select('*', { count: 'exact', head: true }).eq('user_id', userId || '')
+
+  const [schedRes, pubRes, failRes, allRes, sSched, sPub, sFail, sAll] = await Promise.all([
     base().eq('status', 'scheduled'),
     base().eq('status', 'published'),
     base().not('status', 'in', '("scheduled","published")'),
-    base()
+    base(),
+    userId ? sBase().in('status', ['pending', 'processing']) : Promise.resolve({ count: 0 }),
+    userId ? sBase().eq('status', 'published') : Promise.resolve({ count: 0 }),
+    userId ? sBase().in('status', ['failed', 'cancelled']) : Promise.resolve({ count: 0 }),
+    userId ? sBase() : Promise.resolve({ count: 0 }),
   ])
+
   counts.value = {
-    scheduled: schedRes.count || 0,
-    published: pubRes.count || 0,
-    failed: failRes.count || 0,
-    all: allRes.count || 0
+    scheduled: (schedRes.count || 0) + (sSched.count || 0),
+    published: (pubRes.count || 0) + (sPub.count || 0),
+    failed: (failRes.count || 0) + (sFail.count || 0),
+    all: (allRes.count || 0) + (sAll.count || 0)
   }
 }
 
@@ -349,6 +395,23 @@ function buildFilteredQuery(accountId: string, offset: number) {
   if (activeFilter.value === 'scheduled') q = q.eq('status', 'scheduled')
   else if (activeFilter.value === 'published') q = q.eq('status', 'published')
   else if (activeFilter.value === 'failed') q = q.not('status', 'in', '("scheduled","published")')
+
+  return q
+}
+
+function buildSocialFilteredQuery(userId: string, offset: number) {
+  const isAscending = activeFilter.value === 'scheduled'
+  let q = supabase
+    .schema('threads')
+    .from('social_scheduled_posts')
+    .select('*')
+    .eq('user_id', userId)
+    .order('scheduled_for', { ascending: isAscending })
+    .range(offset, offset + PAGE_SIZE - 1)
+
+  if (activeFilter.value === 'scheduled') q = q.in('status', ['pending', 'processing'])
+  else if (activeFilter.value === 'published') q = q.eq('status', 'published')
+  else if (activeFilter.value === 'failed') q = q.in('status', ['failed', 'cancelled'])
 
   return q
 }
@@ -370,14 +433,23 @@ async function loadPosts(reset = true) {
     return
   }
 
-  const offset = reset ? 0 : posts.value.length
-  const { data } = await buildFilteredQuery(accountId, offset)
-  const rows = data || []
+  const userId = await getCurrentUserId()
+  const offset = reset ? 0 : posts.value.filter(p => !p._isSocial).length
+  const socialOffset = reset ? 0 : posts.value.filter(p => p._isSocial).length
 
-  if (reset) posts.value = rows
-  else posts.value = [...posts.value, ...rows]
+  const [threadsRes, socialRes] = await Promise.all([
+    buildFilteredQuery(accountId, offset),
+    userId ? buildSocialFilteredQuery(userId, socialOffset) : Promise.resolve({ data: [] }),
+  ])
 
-  hasMore.value = rows.length === PAGE_SIZE
+  const threadsRows = (threadsRes.data || []).map((r: any) => ({ ...r, _isSocial: false, _platform: 'threads' }))
+  const socialRows = (socialRes.data || []).map(normalizeSocialPost)
+  const merged = [...threadsRows, ...socialRows]
+
+  if (reset) posts.value = merged
+  else posts.value = [...posts.value, ...merged]
+
+  hasMore.value = threadsRows.length === PAGE_SIZE || socialRows.length === PAGE_SIZE
   loading.value = false
   loadingMore.value = false
 }
@@ -400,33 +472,51 @@ async function refreshAll() {
 }
 
 async function handleBulkDelete() {
-  const allIds: string[] = []
+  const threadsIds: string[] = []
+  const socialIds: string[] = []
   groupedPosts.value.forEach(group => {
     if (selectedThreads.value.has(group.id)) {
-      group.parts.forEach((p: any) => allIds.push(p.id))
+      group.parts.forEach((p: any) => {
+        if (p._isSocial) socialIds.push(p.id)
+        else threadsIds.push(p.id)
+      })
     } else {
       group.parts.forEach((p: any) => {
-        if (selectedPosts.value.has(p.id)) allIds.push(p.id)
+        if (selectedPosts.value.has(p.id)) {
+          if (p._isSocial) socialIds.push(p.id)
+          else threadsIds.push(p.id)
+        }
       })
     }
   })
 
-  if (allIds.length === 0) return
+  const totalCount = threadsIds.length + socialIds.length
+  if (totalCount === 0) return
 
   askConfirm({
     title: 'Delete Selected Posts',
-    message: `Are you sure you want to delete ${allIds.length} post(s)?`,
+    message: `Are you sure you want to delete ${totalCount} post(s)?`,
     confirmText: 'Delete',
     onConfirm: async () => {
       isBulkDeleting.value = true
       try {
-        const res = await fetch('https://api.ixiera.online/api/v1/queue/bulk-delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ post_ids: allIds })
-        })
-        if (!res.ok) throw new Error('Bulk delete failed')
-        showToast(`${allIds.length} posts deleted.`, 'info')
+        if (threadsIds.length > 0) {
+          const res = await fetch('https://api.ixiera.online/api/v1/queue/bulk-delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ post_ids: threadsIds })
+          })
+          if (!res.ok) throw new Error('Bulk delete failed')
+        }
+        if (socialIds.length > 0) {
+          const { error } = await supabase
+            .schema('threads')
+            .from('social_scheduled_posts')
+            .delete()
+            .in('id', socialIds)
+          if (error) throw new Error(error.message)
+        }
+        showToast(`${totalCount} posts deleted.`, 'info')
         selectedPosts.value.clear()
         selectedThreads.value.clear()
         await refreshAll()
@@ -453,16 +543,29 @@ async function saveEdit() {
   isUpdating.value = true
   try {
     const localDate = new Date(editForm.value.scheduled_for)
-    const res = await fetch('https://api.ixiera.online/api/v1/queue/edit', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        post_id: editingPost.value.id,
-        text: editForm.value.text,
-        scheduled_for: localDate.toISOString()
+    if (editingPost.value._isSocial) {
+      const { error } = await supabase
+        .schema('threads')
+        .from('social_scheduled_posts')
+        .update({
+          caption: editForm.value.text,
+          scheduled_for: localDate.toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', editingPost.value.id)
+      if (error) throw new Error(error.message)
+    } else {
+      const res = await fetch('https://api.ixiera.online/api/v1/queue/edit', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          post_id: editingPost.value.id,
+          text: editForm.value.text,
+          scheduled_for: localDate.toISOString()
+        })
       })
-    })
-    if (!res.ok) throw new Error('Update failed')
+      if (!res.ok) throw new Error('Update failed')
+    }
     editingPost.value = null
     showToast('Post updated successfully.', 'success')
     await refreshAll()
@@ -498,19 +601,28 @@ async function magicRewrite() {
   }
 }
 
-function confirmDeletePost(id: string) {
+function confirmDeletePost(post: any) {
   askConfirm({
     title: 'Delete Scheduled Post',
     message: 'Are you sure you want to delete this post?',
     confirmText: 'Delete Post',
-    onConfirm: () => deletePost(id)
+    onConfirm: () => deletePost(post)
   })
 }
 
-async function deletePost(id: string) {
+async function deletePost(post: any) {
   try {
-    const res = await fetch(`https://api.ixiera.online/api/v1/queue/${id}`, { method: 'DELETE' })
-    if (!res.ok) throw new Error('Failed to delete')
+    if (post._isSocial) {
+      const { error } = await supabase
+        .schema('threads')
+        .from('social_scheduled_posts')
+        .delete()
+        .eq('id', post.id)
+      if (error) throw new Error(error.message)
+    } else {
+      const res = await fetch(`https://api.ixiera.online/api/v1/queue/${post.id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('Failed to delete')
+    }
     showToast('Post deleted.', 'info')
     await refreshAll()
   } catch (err: any) {
@@ -518,15 +630,28 @@ async function deletePost(id: string) {
   }
 }
 
-async function handleRetryPost(id: string) {
-  retryingId.value = id
+async function handleRetryPost(post: any) {
+  retryingId.value = post.id
   try {
-    const res = await fetch('https://api.ixiera.online/api/v1/queue/retry', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ post_id: id })
-    })
-    if (!res.ok) throw new Error('Failed to retry')
+    if (post._isSocial) {
+      const { error } = await supabase
+        .schema('threads')
+        .from('social_scheduled_posts')
+        .update({
+          status: 'pending',
+          error_message: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', post.id)
+      if (error) throw new Error(error.message)
+    } else {
+      const res = await fetch('https://api.ixiera.online/api/v1/queue/retry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ post_id: post.id })
+      })
+      if (!res.ok) throw new Error('Failed to retry')
+    }
     showToast('Post re-queued for publishing.', 'success')
     await refreshAll()
   } catch (err: any) {
