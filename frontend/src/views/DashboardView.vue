@@ -430,13 +430,39 @@ function formatDayLabel(dateStr: string) {
 }
 
 async function fetchQueueMetricsAndFailed(accountId: string) {
-  const { data } = await supabase.schema('threads').from('scheduled_posts').select('*').eq('account_id', accountId)
-  if (data) {
-    queueMetrics.value.scheduled = data.filter(p => p.status === 'scheduled').length
-    queueMetrics.value.published = data.filter(p => p.status === 'published').length
-    queueMetrics.value.failed = data.filter(p => ['error', 'failed', 'quota_exceeded'].includes(p.status)).length
-    failedPosts.value = data.filter(p => ['error', 'failed', 'quota_exceeded'].includes(p.status))
-  }
+  const { data: { session } } = await supabase.auth.getSession()
+  const userId = session?.user?.id
+
+  const [threadsRes, socialRes] = await Promise.all([
+    supabase.schema('threads').from('scheduled_posts').select('*').eq('account_id', accountId),
+    userId
+      ? supabase.schema('threads').from('social_scheduled_posts').select('id, platform, status, caption, scheduled_at, error_message, published_at, created_at').eq('user_id', userId)
+      : Promise.resolve({ data: [] as any[] }),
+  ])
+
+  const threadsPosts = (threadsRes.data || []) as any[]
+  const socialPosts = (socialRes.data || []) as any[]
+
+  const threadsScheduled = threadsPosts.filter(p => p.status === 'scheduled')
+  const socialScheduled = socialPosts.filter(p => ['pending', 'processing'].includes(p.status))
+
+  const threadsPublished = threadsPosts.filter(p => p.status === 'published')
+  const socialPublished = socialPosts.filter(p => p.status === 'published')
+
+  const threadsFailed = threadsPosts.filter(p => ['error', 'failed', 'quota_exceeded'].includes(p.status))
+  const socialFailed = socialPosts
+    .filter(p => p.status === 'failed')
+    .map(p => ({
+      ...p,
+      text: p.caption || '',
+      last_error: p.error_message || '',
+      _platform: p.platform || 'instagram',
+    }))
+
+  queueMetrics.value.scheduled = threadsScheduled.length + socialScheduled.length
+  queueMetrics.value.published = threadsPublished.length + socialPublished.length
+  queueMetrics.value.failed = threadsFailed.length + socialFailed.length
+  failedPosts.value = [...threadsFailed, ...socialFailed]
 }
 
 async function fetchDailyInsights(accountId: string) {
