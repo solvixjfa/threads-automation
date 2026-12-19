@@ -9,7 +9,7 @@
         <button @click="refreshAll" class="text-xs font-bold hover:underline">{{ $t('common.refresh') }}</button>
       </div>
 
-      <div class="flex gap-2 px-5 pt-4 pb-3 overflow-x-auto hide-scrollbar w-full">
+      <div class="flex gap-2 px-5 pt-4 pb-2 overflow-x-auto hide-scrollbar w-full">
         <button
           v-for="tab in tabs"
           :key="tab.value"
@@ -18,6 +18,18 @@
           :class="activeFilter === tab.value ? 'theme-accent' : 'theme-bg-sec theme-text-muted hover:theme-text'"
         >
           {{ $t(tab.labelKey) }} ({{ counts[tab.value] }})
+        </button>
+      </div>
+
+      <div class="flex gap-1.5 px-5 pb-3 overflow-x-auto hide-scrollbar w-full">
+        <button
+          v-for="pf in platformFilters"
+          :key="pf.value"
+          @click="platformFilter = pf.value"
+          class="px-2.5 py-1 text-[11px] font-bold rounded-full border transition whitespace-nowrap flex-shrink-0"
+          :class="platformFilter === pf.value ? 'theme-accent border-transparent' : 'theme-border theme-text-muted hover:theme-text'"
+        >
+          {{ pf.label }}
         </button>
       </div>
 
@@ -231,9 +243,18 @@ const tabs = [
   { labelKey: 'content.queue.tab_all', value: 'all' as const },
 ]
 
+const platformFilter = ref<'all' | 'threads' | 'instagram'>('all')
+const platformFilters = [
+  { label: 'All Platforms', value: 'all' as const },
+  { label: 'Threads', value: 'threads' as const },
+  { label: 'Instagram', value: 'instagram' as const },
+]
+
 const groupedPosts = computed(() => {
   const groups = new Map()
   posts.value.forEach(post => {
+    const plat = post._platform || 'threads'
+    if (platformFilter.value !== 'all' && plat !== platformFilter.value) return
     const groupId = post.parent_id || post.id
     if (!groups.has(groupId)) {
       groups.set(groupId, { id: groupId, parts: [], isThread: false })
