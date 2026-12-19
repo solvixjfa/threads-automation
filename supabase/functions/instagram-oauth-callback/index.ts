@@ -36,6 +36,10 @@ serve(async (req) => {
       return Response.redirect(`${appBaseUrl}${redirectPath}?ig_error=Invalid_or_expired_state`, 302);
     }
 
+    if (stateData.expires_at && new Date(stateData.expires_at).getTime() < Date.now()) {
+      return Response.redirect(`${appBaseUrl}${redirectPath}?ig_error=Invalid_or_expired_state`, 302);
+    }
+
     if (stateData.redirect_after) {
       redirectPath = stateData.redirect_after;
     }
