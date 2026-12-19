@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { supabase } from '../lib/supabase'
+import { useNotify } from '../composables/useNotify'
 
 export interface SocialAccount {
   id: string
@@ -52,11 +53,16 @@ export const useSocialAccountStore = defineStore('socialAccounts', () => {
 
       if (error) {
         console.warn('[useSocialAccountStore] fetch error:', error.message)
+        useNotify().showToast(`Gagal memuat akun sosial: ${error.message}`, 'error')
         return accounts.value
       }
 
       accounts.value = (data || []) as SocialAccount[]
       initialized.value = true
+      return accounts.value
+    } catch (err: any) {
+      console.warn('[useSocialAccountStore] fetch exception:', err?.message)
+      useNotify().showToast(`Gagal memuat akun sosial: ${err?.message || 'Unknown error'}`, 'error')
       return accounts.value
     } finally {
       loading.value = false

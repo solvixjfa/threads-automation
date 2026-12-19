@@ -437,8 +437,15 @@ async function fetchQueueMetricsAndFailed(accountId: string) {
     supabase.schema('threads').from('scheduled_posts').select('*').eq('account_id', accountId),
     userId
       ? supabase.schema('threads').from('social_scheduled_posts').select('id, platform, status, caption, scheduled_at, error_message, published_at, created_at').eq('user_id', userId)
-      : Promise.resolve({ data: [] as any[] }),
+      : Promise.resolve({ data: [] as any[], error: null as { message: string } | null }),
   ])
+
+  const queueErrors: string[] = []
+  if (threadsRes.error) queueErrors.push(`Threads: ${threadsRes.error.message}`)
+  if (socialRes.error) queueErrors.push(`Sosial: ${socialRes.error.message}`)
+  if (queueErrors.length) {
+    useNotify().showToast(`Gagal memuat antrean (${queueErrors.join(' | ')})`, 'error')
+  }
 
   const threadsPosts = (threadsRes.data || []) as any[]
   const socialPosts = (socialRes.data || []) as any[]
