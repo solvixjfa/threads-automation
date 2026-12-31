@@ -266,6 +266,7 @@ async function fetchInvoices() {
     const { data } = await supabase
       .schema('threads')
       .from('payment_invoices')
+      .in('status', ['paid', 'pending'])
       .select('*')
       .eq('user_id', session.user.id)
       .order('created_at', { ascending: false })

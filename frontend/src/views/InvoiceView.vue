@@ -126,6 +126,18 @@
             </div>
           </div>
 
+                    <!-- Gambar QRIS Langsung -->
+          <div v-if="invoice.payment_method === 'SP' && invoice.qr_string && invoice.status === 'pending'" class="flex flex-col items-center gap-3 p-4 rounded-xl border theme-border bg-white">
+            <img
+              :src="`https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(invoice.qr_string)}`"
+              alt="QRIS Code"
+              class="w-60 h-60 sm:w-64 sm:h-64 rounded-lg"
+            />
+            <p class="text-[11px] text-zinc-600 text-center">
+              {{ isEn ? 'Scan with GoPay, OVO, DANA, ShopeePay, or any M-Banking app' : 'Scan dengan GoPay, OVO, DANA, ShopeePay, atau aplikasi M-Banking apa saja' }}
+            </p>
+          </div>
+
           <!-- Tombol Buka Halaman QRIS / E-Wallet Duitku -->
           <a
             v-if="(invoice.payment_method === 'SP' || invoice.payment_method === 'OV' || !invoice.va_number) && invoice.payment_url && invoice.status === 'pending'"

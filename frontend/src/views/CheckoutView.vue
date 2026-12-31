@@ -100,10 +100,42 @@
           </button>
         </div>
 
+        <!-- QRIS (Aktif) -->
+        <div v-if="qrisMethods.length" class="card p-4 sm:p-5 border-2 border-black dark:border-white space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold">QRIS (Semua E-Wallet & M-Banking)</h2>
+              <p class="text-[11px] theme-text-muted mt-0.5">{{ isEn ? 'Instant scan via GoPay, OVO, DANA, ShopeePay & M-Banking' : 'Scan instan via GoPay, OVO, DANA, ShopeePay & M-Banking' }}</p>
+            </div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Instan</span>
+          </div>
+          <div class="grid grid-cols-1 gap-2.5">
+            <button
+              v-for="m in qrisMethods"
+              :key="m.code"
+              type="button"
+              @click="selectedMethod = m.code"
+              class="p-3 rounded-xl border text-left transition flex items-center justify-between gap-2.5"
+              :class="selectedMethod === m.code ? 'border-black dark:border-white bg-black/5 dark:bg-white/5 ring-1 ring-black dark:ring-white' : 'theme-border theme-bg-sec hover:opacity-90'"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <BankLogo :code="m.code" />
+                <div class="min-w-0">
+                  <div class="text-xs font-bold">{{ m.name }}</div>
+                  <p class="text-[10px] theme-text-muted mt-0.5">{{ isEn ? m.descEn : m.descId }}</p>
+                </div>
+              </div>
+              <span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0" :class="selectedMethod === m.code ? 'border-black dark:border-white' : 'theme-border'">
+                <span v-if="selectedMethod === m.code" class="w-2 h-2 rounded-full bg-black dark:bg-white"></span>
+              </span>
+            </button>
+          </div>
+        </div>
+
         <!-- Coming Soon -->
         <div class="card p-4 sm:p-5 border theme-border space-y-3 opacity-80">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold">QRIS & E-Wallet</h2>
+            <h2 class="text-sm font-bold">E-Wallet (Direct)</h2>
             <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border theme-border">Coming Soon</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -212,6 +244,7 @@ const planKey = computed(() => {
 const selectedPlanInfo = computed(() => PLAN_CATALOG[planKey.value])
 const vaMethods = computed(() => PAYMENT_METHODS.filter((m) => m.category === 'va'))
 const retailMethods = computed(() => PAYMENT_METHODS.filter((m) => m.category === 'retail'))
+const qrisMethods = computed(() => PAYMENT_METHODS.filter(m => m.category === 'qris'))
 const comingSoonMethods = computed(() => PAYMENT_METHODS.filter((m) => m.category === 'coming_soon'))
 const selectedMethodSpec = computed(() => getMethodByCode(selectedMethod.value))
 

@@ -359,6 +359,7 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
             "payment_method": payload.payment_method,
             "va_number": va_number,
             "payment_url": payment_url,
+            "qr_string": data.get("qrString") or "",
             "amount": amount,
             "status": "pending",
             "expires_at": expires_at,
