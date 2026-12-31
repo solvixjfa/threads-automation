@@ -195,7 +195,7 @@ const currentPlan = ref<string>('free')
 const paymentSuccess = ref(false)
 
 const pendingCheckout = ref<{ plan: string; label: string; amount: number } | null>(null)
-const selectedMethod = ref<string>('M2')
+const selectedMethod = ref<string>('SP')
 
 const paymentMethods = [
   { code: 'M2', name: 'Mandiri Virtual Account', desc: 'Verifikasi otomatis instan 24 jam', comingSoon: false },

@@ -20,7 +20,7 @@ export interface PaymentMethodSpec {
   descId: string
   descEn: string
   bankCode?: string
-  category: 'va' | 'retail' | 'coming_soon'
+  category: 'qris' | 'va' | 'ewallet' | 'retail' | 'coming_soon'
   instructions?: InstructionTab[]
 }
 
@@ -56,6 +56,30 @@ export const PLAN_CATALOG: Record<string, PlanSpec> = {
 }
 
 export const PAYMENT_METHODS: PaymentMethodSpec[] = [
+  {
+    code: 'SP',
+    name: 'QRIS All Payment',
+    shortName: 'QRIS',
+    descId: 'Scan via GoPay, OVO, DANA, ShopeePay & semua M-Banking',
+    descEn: 'Scan via GoPay, OVO, DANA, ShopeePay & all M-Banking',
+    category: 'qris',
+    instructions: [
+      {
+        key: 'qris',
+        label: 'Scan QRIS',
+        stepsId: (_va, amt) => [
+          'Klik tombol "Buka Kode QRIS" untuk membuka kode QRIS resmi Duitku.',
+          'Buka aplikasi M-Banking (BCA, Mandiri, BRI, BNI, dll.) atau E-Wallet (GoPay, OVO, DANA, ShopeePay, LinkAja).',
+          `Pilih menu Scan QR / QRIS, pastikan nominal ${amt} dan merchant Ixiera sudah sesuai, lalu konfirmasi PIN.`,
+        ],
+        stepsEn: (_va, amt) => [
+          'Tap "Open QRIS Code" to view the official Duitku QRIS code.',
+          'Open any M-Banking app or E-Wallet (GoPay, OVO, DANA, ShopeePay, LinkAja).',
+          `Select Scan QR / QRIS, verify amount ${amt} and merchant Ixiera, then confirm with your PIN.`,
+        ],
+      },
+    ],
+  },
   {
     code: 'M2',
     bankCode: '008',
@@ -281,14 +305,7 @@ export const PAYMENT_METHODS: PaymentMethodSpec[] = [
       },
     ],
   },
-  {
-    code: 'SP',
-    name: 'QRIS All Payment',
-    shortName: 'QRIS',
-    descId: 'Scan via M-Banking & E-Wallet',
-    descEn: 'Scan via M-Banking & E-Wallet',
-    category: 'coming_soon',
-  },
+
   {
     code: 'OV',
     name: 'OVO / DANA / ShopeePay',

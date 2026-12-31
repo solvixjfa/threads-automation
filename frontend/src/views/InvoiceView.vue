@@ -107,7 +107,7 @@
           </div>
 
           <!-- Nomor VA -->
-          <div class="space-y-1.5">
+          <div v-if="invoice.va_number" class="space-y-1.5">
             <div class="text-xs theme-text-muted">
               {{ isEn ? 'Virtual Account / Payment Code' : 'Nomor Virtual Account / Kode Bayar' }}
             </div>
@@ -125,6 +125,19 @@
               </button>
             </div>
           </div>
+
+          <!-- Tombol Buka Halaman QRIS / E-Wallet Duitku -->
+          <a
+            v-if="(invoice.payment_method === 'SP' || invoice.payment_method === 'OV' || !invoice.va_number) && invoice.payment_url && invoice.status === 'pending'"
+            :href="invoice.payment_url"
+            target="_blank"
+            rel="noopener"
+            class="block w-full text-center py-3 rounded-xl text-sm font-black bg-black text-white dark:bg-white dark:text-black hover:opacity-90 transition"
+          >
+            {{ invoice.payment_method === 'SP'
+              ? (isEn ? 'Open QRIS Code' : 'Buka Kode QRIS')
+              : (isEn ? 'Pay Now' : 'Bayar Sekarang') }}
+          </a>
 
           <!-- Detail Nama VA & Nominal -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

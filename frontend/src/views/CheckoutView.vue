@@ -192,7 +192,7 @@ const loading = ref(true)
 const isProcessing = ref(false)
 const userEmail = ref('')
 const currentPlan = ref('free')
-const selectedMethod = ref('M2')
+const selectedMethod = ref('SP')
 
 const detectInitialEn = () => {
   const saved = localStorage.getItem('ixiera_lang') || localStorage.getItem('lang') || ''

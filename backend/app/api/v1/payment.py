@@ -32,6 +32,40 @@ CODE_TO_PLAN = {
 }
 
 METHOD_GUIDES = {
+    "SP": {
+        "label": "QRIS All Payment (E-Wallet & M-Banking)",
+        "id": [
+            ("Scan QRIS", [
+                "Buka halaman pembayaran Duitku melalui tombol yang tersedia untuk menampilkan kode <b>QRIS</b>.",
+                "Buka aplikasi M-Banking (BCA, Mandiri, BRI, BNI, dll.) atau E-Wallet (GoPay, OVO, DANA, ShopeePay, LinkAja).",
+                "Pilih menu <b>Scan QR / QRIS</b>, arahkan kamera ke kode QR (atau unggah screenshot QRIS), lalu konfirmasi pembayaran.",
+            ]),
+        ],
+        "en": [
+            ("Scan QRIS", [
+                "Open the Duitku payment page via the button provided to display the <b>QRIS</b> code.",
+                "Open any M-Banking app or E-Wallet (GoPay, OVO, DANA, ShopeePay, LinkAja).",
+                "Select <b>Scan QR / QRIS</b>, scan the QR code (or upload a screenshot), and confirm payment.",
+            ]),
+        ],
+    },
+    "OV": {
+        "label": "OVO",
+        "id": [
+            ("Aplikasi OVO", [
+                "Buka halaman pembayaran Duitku melalui tombol yang tersedia.",
+                "Masukkan nomor HP yang terdaftar di aplikasi <b>OVO</b>.",
+                "Buka notifikasi pada aplikasi OVO Anda dan konfirmasi pembayaran sebelum waktu habis.",
+            ]),
+        ],
+        "en": [
+            ("OVO App", [
+                "Open the Duitku payment page via the button provided.",
+                "Enter the phone number registered to your <b>OVO</b> account.",
+                "Open the notification in your OVO app and confirm payment before it expires.",
+            ]),
+        ],
+    },
     "M2": {
         "label": "Mandiri Virtual Account",
         "id": [
@@ -394,6 +428,7 @@ async def create_invoice(payload: CreateInvoiceRequest, authorization: Optional[
         "merchantOrderId": merchant_order_id,
         "vaNumber": va_number,
         "paymentUrl": payment_url,
+        "qrString": data.get("qrString") or "",
         "amount": amount,
         "expiresAt": expires_at,
     }
