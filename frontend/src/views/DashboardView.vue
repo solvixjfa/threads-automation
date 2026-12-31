@@ -436,7 +436,7 @@ async function fetchQueueMetricsAndFailed(accountId: string) {
   const [threadsRes, socialRes] = await Promise.all([
     supabase.schema('threads').from('scheduled_posts').select('*').eq('account_id', accountId),
     userId
-      ? supabase.schema('threads').from('social_scheduled_posts').select('id, platform, status, caption, scheduled_at, error_message, published_at, created_at').eq('user_id', userId)
+      ? supabase.schema('threads').from('social_scheduled_posts').select('id, platform, status, caption, scheduled_for, error_message, published_at, created_at').eq('user_id', userId)
       : Promise.resolve({ data: [] as any[], error: null as { message: string } | null }),
   ])
 
